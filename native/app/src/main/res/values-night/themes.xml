@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SelfCareHeroNative" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/cairn_paper_dark</item>
+    </style>
+
+    <style name="Theme.Cairn.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/cairn_paper_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_foreground_dark</item>
+        <item name="postSplashScreenTheme">@style/Theme.SelfCareHeroNative</item>
+    </style>
+</resources>

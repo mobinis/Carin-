@@ -1,0 +1,206 @@
+{
+  "schema_version": "1.0",
+  "repository": "mobinis/Self-care-and-life-changing-v3",
+  "baseline_commit": "3f57e83b3e7c6a4e90685df3c1aacdded609ab93",
+  "baseline_ci_runs": {
+    "repository_checks": "50980784874",
+    "android_qa_emulator": "50980784781",
+    "pages_deploy": "50980784837"
+  },
+  "updated_at": "2026-12-22",
+  "latest_remote_commit": "10a61293c76a928e90664c6facbb53369010501b",
+  "latest_remote_ci_runs": {
+    "repository_checks": "50992431888",
+    "android_qa_emulator": "50992431866"
+  },
+  "issues": [
+    {
+      "id": "QA-DIAG-TRUNC-01",
+      "title": "CI failure reporters truncated uiSnapshot diagnostics at 240/400/500 characters",
+      "severity": "HIGH",
+      "status": "VERIFIED",
+      "area": "scripts/quality/*, androidTest",
+      "evidence": "Run 50962003041 clipped Issue #74 at 'uiSnapshot=[nodes=1'; Run 50971666463 returned the full unclipped uiSnapshot (nodes=19) on both API 34 and API 35.",
+      "fix": "Raised caps to 1500 chars in run-android-instrumentation-fast.py, generate-bug-report.py, and sync-bugs-to-github-issues.js. Reordered waitForHomeChromeWithDiagnostics so uiSnapshot appears before cause=.",
+      "verification": "VERIFIED in CI Runs 50971666463 and 50980784781."
+    },
+    {
+      "id": "QA-RUN26-API34-LOCK-SYNC",
+      "github_issue": 74,
+      "title": "API 34 and API 35 post_recreate_unlock timeout: vm=[isUnlocked=true] while UI still displays Locked / PIN entry 0 of 4 digits",
+      "severity": "HIGH",
+      "status": "OPEN_DEFERRED_TO_STABILIZATION",
+      "blocks_other_tasks": false,
+      "deferred_to_stabilization": true,
+      "affected_revisions": [
+        "e490c6c283b2d58190685df3c1aacdded609ab93 (Run 50846562274: API 34 fail)",
+        "5f278f4f1f (Run 50971666463: API 34 & API 35 fail)",
+        "3f57e83b3e7c6a4e90685df3c1aacdded609ab93 (Run 50980784781: passed 9/9 — intermittent!)",
+        "10a61293c76a928e90664c6facbb53369010501b (Run 50992431866: API 34 & API 35 FAIL)"
+      ],
+      "affected_features": ["App Launch PIN Lock Gate", "PIN Unlock After Activity Recreation"],
+      "area": "native/app/src/androidTest, PinLockScreen.kt, MainActivity.kt, SanctuaryViewModel.kt",
+      "classification": "CONFIRMED_DEFECT",
+      "reproduction_steps": "Run CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen on API 34 or API 35 emulator: enable PIN, recreate Activity, enter valid 4-digit PIN, assert More Options chrome appears.",
+      "evidence": "Run 50992431866 (10a61293c7) failed on BOTH API 34 (2026-12-22T06:51:27Z) and API 35 (2026-12-22T06:52:37Z) with smoking-gun contradiction: vm=[isUnlocked=true,pinEnabled=true,lockLaunch=true,hashPresent=true,hashMatchesSeed=true,prefsFailed=0,lockedOut=false,vault=Ready,loading=false]; entryTrace=[sawFour=true,sawVerifying=true,sawIncorrect=false,sawLockout=false,sawUnlocked=false]; uiSnapshot=[nodes=19: desc=[Locked] | text=[Cairn] | desc=[PIN entry 0 of 4 digits] ...].",
+      "hypotheses": [
+        "Stale/desynced isUnlocked collection or duplicate SanctuaryViewModel instance between MainActivity and test harness across recreate().",
+        "Compose recomposition/lifecycle state race after Activity.recreate() leaving PinLockGateScreen mounted even after ViewModel._isUnlocked emits true.",
+        "PinLockScreen cleared pinInput (0 of 4 digits) on unlock without MainActivity transitioning away from PinLockGateScreen."
+      ],
+      "fix": "Preserved unweakened and DEFERRED to dedicated stabilization stage per owner directive ('finish remaining phases first, then resolve issues one by one'). Do NOT claim fixed.",
+      "verification": "UNRESOLVED / REPRODUCED on 10a61293c7 (Run 50992431866)."
+    },
+    {
+      "id": "N-BUG-38",
+      "title": "PinLockScreen isVerifying flag not cleared in finally block and callbacks not wrapped in rememberUpdatedState",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PinLockScreen.kt",
+      "evidence": "Lines 131-147 originally cleared isVerifying outside finally; async PBKDF2 completion also invoked raw onAttemptPin/onUnlocked lambdas.",
+      "fix": "Wrapped verification call in try/finally and added rememberUpdatedState for onAttemptPin and onUnlocked.",
+      "verification": "VERIFIED on commit 3f57e83b3e (CI 50980784781, 9/9 PASS)."
+    },
+    {
+      "id": "N-BUG-39",
+      "title": "SettingsScreen Confirm Factory Reset dialog called verifyPinWithRateLimit without try/finally",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/SettingsScreen.kt:1120-1128",
+      "evidence": "Sibling sweep across verifyPinWithRateLimit callers found verifyingPin = false executed outside try/finally.",
+      "fix": "Wrapped viewModel.verifyPinWithRateLimit(pinInput) in try/finally { verifyingPin = false }.",
+      "verification": "VERIFIED on commit 3f57e83b3e (CI 50980784781, 9/9 PASS)."
+    },
+    {
+      "id": "N-BUG-40",
+      "title": "11 empty catch blocks in AlarmKlaxonPlayer, AlarmRingingService, BootReceiver, and SelfCareHeroWidgetProvider",
+      "severity": "MEDIUM",
+      "status": "FIXED_UNVERIFIED",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/*, widget/*, native/scripts/check_static_quality.py",
+      "evidence": "Multi-line scan found 11 empty catches (7 AlarmKlaxonPlayer, 1 AlarmRingingService, 2 BootReceiver, 1 SelfCareHeroWidgetProvider; 0 in src/).",
+      "fix": "Replaced all 11 empty catches with sanitized Log.w(TAG, ...simpleName) and persistent DeviceProtectedAlarmStore EVENT_ERROR on critical alarm/boot/WakeLock failures. Added static policy Rule #8 and JVM regression test p3Batch01_bootReceiverRecordsSanitizedErrorWithoutLeakingMessage.",
+      "verification": "Included in 10a61293c7 (Run 50992431866): Static QA, JVM 1,049 @Test, Build APKs, API 26, and API 35 Exploration PASSED; API 34/35 failed only on #74."
+    },
+    {
+      "id": "P3-TB-01",
+      "title": "Time Blocking DST wall duration, overnight split/sorting, shutdown rollover, actuals preservation, journal mood clamp & alarm resync",
+      "severity": "HIGH",
+      "status": "FIXED_UNVERIFIED",
+      "area": "domain/{DateTimeUtils,TimeBlockingEngine,TimeBlockLifecycleEngine,CircadianSleepEngine}.kt, ui/SanctuaryViewModelTimeBlocking.kt",
+      "evidence": "Source audit found: (1) resizeTimeBlock & RescheduleTarget.Time overwrote recorded actualDurationMinutes on completed blocks; (2) splitTimeBlock kept Part 2 on yesterday's date past midnight; (3) sortTimeBlockTasksChronologically & autoSlotBestSkyWindow didn't unwrap midnight plannedEndTime; (4) prepareDailyShutdownRollover rolled skipped/cancelled/retired blocks onto tomorrow; (5) checkUnplannedTimeOverlap/autoSlotBestSkyWindow/computeCircadianFitPercent counted inactive blocks & missed prev-day spillover; (6) computePlannedVsElapsed clamped overnight active blocks to 0m; (7) createConsecutiveBlockSeries lacked 5..480 clamp; (8) syncDayNoteToJournal didn't clamp moodRating on update; (9) start/resume/recovery/variant-switch skipped rescheduleAlarms = true.",
+      "fix": "Patched all 9 root causes cleanly with zero schema/Room 5.json changes and added 7 regression tests in TimeBlockingEdgeCasesAndSyncTest.kt (1,058 unit @Test total).",
+      "verification": "Local static/syntax/policy/inventory/tier-1 checks pending run; JDK 17 Gradle & emulator verification CI_PENDING."
+    },
+    {
+      "id": "CONTENT-SAMPLE-VIDEO-01",
+      "title": "All 7 seeded Library videos point to Google sample cartoon MP4 URLs",
+      "severity": "MEDIUM",
+      "status": "AWAITING_OWNER_APPROVAL",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/domain/PinSecurityAndBackupEngine.kt:970-978",
+      "evidence": "All 7 VideoResourceItem entries reference BigBuckBunny.mp4, ForBiggerBlazes.mp4, ElephantsDream.mp4, or TearsOfSteel.mp4 while displaying self-care titles.",
+      "fix": "Do not mutate default seeded Library content without owner sign-off on replacement curated URLs or offline guide mode (P3-CONTENT-01).",
+      "verification": "Awaiting owner decision."
+    },
+    {
+      "id": "P3-QA-01",
+      "title": "40 cairn-auto-qa GitHub issues (#63-#102) stay open after CLEAN CI runs",
+      "severity": "LOW",
+      "status": "READY",
+      "area": "scripts/quality/sync-bugs-to-github-issues.js",
+      "evidence": "Issues #74 and #101 received CLEAN comments without auto-closing; 40 issues remain state=open.",
+      "fix": "Requires owner approval before bulk-closing existing issues; add opt-in all-lane CLEAN auto-close.",
+      "verification": "Documented in POST_PHASE_3_TASK_REGISTRY.json."
+    },
+    {
+      "id": "QA-CHAOS-03",
+      "github_issue": 101,
+      "title": "Recovered OS Pixel Launcher ANR still caused chaos exploration lane exit code 1",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "scripts/quality/run-aggressive-emulator-chaos.sh",
+      "evidence": "Run 50971666463 job 157360065748 and Run 50980784781 job 157390283844 PASSED; Issue #101 marked CLEAN.",
+      "fix": "Record recovered non-Cairn OS modals as WARN_INFRA_RECOVERED without failing Cairn exit code; hard-fail all Cairn defects and unrecovered infra incidents.",
+      "verification": "VERIFIED in CI Runs 50971666463 and 50980784781."
+    },
+    {
+      "id": "ASSET-BLOAT-01",
+      "title": "52.9 MB of unreferenced legacy ZIP, AI Studio dump, and unused web images bloated repo and Vite dist/",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "public/downloads/, public/assets/aistudio/, src/assets/images/",
+      "evidence": "Grep confirmed zero code/CI/test references for BloomQuest-App-Release.zip (23M), public/assets/aistudio/ (22M, 101 files), and 12 JPGs in src/assets/images/ (7.9M).",
+      "fix": "Removed all three unused directories. public/ now has 0 files and Vite dist/ is ~1.7M.",
+      "verification": "Verified in local bun run build and Chromium; confirmed removed on remote commit 5f278f4f1f."
+    },
+    {
+      "id": "BRAND-01",
+      "title": "Outdated 'BloomQuest' dual brand label in Web Companion About settings card",
+      "severity": "LOW",
+      "status": "VERIFIED",
+      "area": "src/views/InsightsReflectSettings.tsx:1373",
+      "evidence": "Rendered heading 'Cairn / BloomQuest Native Companion'. Remaining main/ hit is PinSecurityAndBackupEngine.kt:125 LEGACY_SALT = 'bloomquest_salt_v1' (KEEP for v1 PIN backward compatibility).",
+      "fix": "Updated to 'Cairn Native Companion'.",
+      "verification": "bun run lint, bun run test (64/64), bun run build, and Chromium smoke test passed."
+    },
+    {
+      "id": "BRAND-02",
+      "title": "metadata.json retains legacy name 'BloomQuest'",
+      "severity": "LOW",
+      "status": "ACCEPTED_RISK",
+      "area": "metadata.json",
+      "evidence": "metadata.json line 2 uses 'name': 'BloomQuest'.",
+      "fix": "Intentionally preserved per AI Studio platform constraint forbidding renaming metadata.json after initial turn.",
+      "verification": "Documented platform constraint."
+    },
+    {
+      "id": "GH-PRESENCE-01",
+      "title": "GitHub Pages site elevation, repo metadata, license file, and README sync",
+      "severity": "MEDIUM",
+      "status": "FIXED_UNVERIFIED",
+      "area": "docs/site/, .github/workflows/pages.yml, README.md, GitHub repo settings",
+      "evidence": "Live GitHub Pages confirmed at https://mobinis.github.io/Self-care-and-life-changing-v3/ (HTTP/2 200, deployed by run 50971666444, 0 errors, 4/4 images loaded). Repo About description ('Google gemini '), homepage URL, and missing LICENSE file still require owner action.",
+      "fix": "Retained and elevated docs/site/ with Run 50971666463 ledger, 1,048 JVM test count, conceptual Full-Energy/MVD switcher (safe DOM APIs), animated SVG local-first data-flow diagram, and scroll reveals; synced /README.md with live Pages URL.",
+      "verification": "Live v1 verified at 1440x900; elevated local v2 verified in Chromium (1440x900 light/dark & 390x844 mobile, 0 errors, 0 overflow). Live redeploy awaits owner push."
+    },
+    {
+      "id": "SITE-MOBILE-OVERFLOW-01",
+      "title": "Initial docs/site mobile layout overflowed to 635px and lost 24px side gutters on hero-grid/spec-row",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "docs/site/styles.css",
+      "evidence": "Round 1 Playwright 390x844 check reported scrollW=635, innerW=390 and shorthand padding overrode .wrap horizontal padding.",
+      "fix": "Added min-width: 0 on grid children/code/table wrappers, overflow-x: clip on root, and switched .hero-grid / .spec-row to padding-block.",
+      "verification": "Re-verified on elevated v2 at 390x844 (scrollW=390, innerW=390, 0 console errors)."
+    },
+    {
+      "id": "BUILD-ESM-WARN-01",
+      "title": "Vite 8 warning: ESM syntax in vite.config.ts without package.json type=module",
+      "severity": "LOW",
+      "status": "ACCEPTED_RISK",
+      "area": "package.json, vite.config.ts",
+      "evidence": "vite build emits native configLoader warning.",
+      "fix": "Deferred changing package.json type=module to avoid breaking CommonJS QA scripts like sync-bugs-to-github-issues.js.",
+      "verification": "Build succeeds cleanly."
+    },
+    {
+      "id": "BUILD-ACT-NODE20-01",
+      "title": "GitHub Actions deprecation notices for Node 20 runtime on selected workflow actions",
+      "severity": "LOW",
+      "status": "ACCEPTED_RISK",
+      "area": ".github/workflows/cairn-qa-emulator.yml, .github/workflows/pages.yml",
+      "evidence": "Workflows use checkout@v7, setup-java@v6, cache@v6, setup-gradle@v6, upload-artifact@v6, download-artifact@v6, github-script@v8, android-emulator-runner@v2, configure-pages@v5, upload-pages-artifact@v3, deploy-pages@v4. CI annotations noted Node 20 deprecation.",
+      "fix": "Deferred action pin bumps until upstream Node 24 tags are explicitly verified.",
+      "verification": "DEFER / ACCEPTED_RISK."
+    },
+    {
+      "id": "ANDROID-RELEASE-ENV-01",
+      "title": "Local sandbox lacks JDK 17, Android SDK 36, adb, emulator, KVM, and release keystore",
+      "severity": "INFO",
+      "status": "BLOCKED",
+      "area": "Environment / Release pipeline",
+      "evidence": "JAVA_HOME and ANDROID_HOME unset; no javac/gradle/adb; no signing keystore in repo.",
+      "fix": "Run Android builds/tests in GitHub Actions (cairn-qa-emulator.yml & native.yml) and verify release signing/physical TalkBack manually.",
+      "verification": "Reported honestly as SKIP_ENVIRONMENT in run-qa.sh --tier 3."
+    }
+  ]
+}

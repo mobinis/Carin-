@@ -1,0 +1,37 @@
+{
+  "branch": "main",
+  "lastUpdated": "2026-12-26",
+  "baseCommit": "9fb173ff47dbe0e996ba172621ee8e6a027326ec",
+  "currentCommit": "9df59fe",
+  "syncStatus": "IN_SYNC (working tree clean; CI verification pending on push)",
+  "currentPhase": "Prompt 2 complete (CI compile/static verified); Prompt 5 shared foundations in progress (Global Capture Inbox implemented); Prompts 3/4/6-10 pending",
+  "localToolchain": {
+    "python": "3.12.3",
+    "node": "v24.23.0",
+    "npm": "11.21.3",
+    "jdk17": "ABSENT",
+    "androidSdk": "ABSENT",
+    "adb": "ABSENT",
+    "devKvm": "ABSENT"
+  },
+  "ciBaseline": {
+    "latestObservedRun": "65a208b (Repository Checks PASS; Native APK JVM 1264/1265; API 31 instrumentation 92/93; 2 stale 5-tab test contracts fixed locally pending CI re-run)",
+    "jvmUnitTests": "FAIL (1 stale Back to Home assertion at ComposeNavigationAndDeepLinkRobolectricTest.kt:129; fixed locally to Back to Learn)",
+    "api31Instrumentation": "FAIL (1 stale Courses & Library Studio expectation in CairnShareAndResourceImportInstrumentationTest; fixed locally to Vault -> Resources)",
+    "kotlinCompile": "PASS (Build App Debug APK + Build Instrumentation Test APK)",
+    "lintDebug": "PASS (0 lint errors)",
+    "htmlQaLabGate": "FAIL (upstream stale test failures by design)"
+  },
+  "openBlockers": [
+    "OPEN-001 browser localStorage recovery from original browser profile is owner-side; preview source deleted per Prompt 2",
+    "golden Room v5 backup fixture before schema cutover (OPEN-003)",
+    "release keystore continuity (OPEN-007)",
+    "RECORD_AUDIO manifest permission timing (OPEN-004)",
+    ".cxext / plugin IDE retirement + export format (OPEN-005)",
+    "F-06 SanctuaryRepository fail-closed corrupt vault UX, F-07 AndroidKeystoreJournalCipher, F-09 Gemini model IDs (OPEN-006)"
+  ],
+  "nextActions": [
+    "verify CI for pushed commits (e8e8be9, 8106c55, 7554c51, 6bd27ca, 4b4fd25, 9df59fe); triage any real failures"
+  ],
+  "notes": "Native Android runtime verification is BLOCKED locally; CI is the verification path. DEC-011 owns durable captures in AppState.captureInbox via CaptureInboxEngine; Room stays v5."
+}
