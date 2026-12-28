@@ -794,6 +794,19 @@ object PersonalDevelopmentEcosystemEngine {
         val resolvedDomainId = lesson?.domainId
             ?: domainId?.takeIf { PersonalDevelopmentCurriculumCatalog.domainById(it) != null }
             ?: eco.activeDomainId
+        val normalizedContext = contextLabel.trim().ifBlank { "Everyday life" }.take(80)
+        val normalizedNote = trimmedNote.take(400)
+        val recentIdentical = eco.appliedChallenges.any { existing ->
+            existing.domainId == resolvedDomainId &&
+                existing.lessonId == lesson?.id.orEmpty() &&
+                existing.contextLabel == normalizedContext &&
+                existing.outcomeNote == normalizedNote &&
+                nowMs >= existing.createdAtMs &&
+                (nowMs - existing.createdAtMs) <= 1_500L
+        }
+        if (recentIdentical) {
+            return LearningCascadeResult(false, "Real-world attempt already saved.", state, duplicateIgnored = true)
+        }
         val compId = lesson?.competencyIds?.firstOrNull()
             ?: PersonalDevelopmentCurriculumCatalog.domainById(resolvedDomainId)?.competencies?.firstOrNull()?.id.orEmpty()
 

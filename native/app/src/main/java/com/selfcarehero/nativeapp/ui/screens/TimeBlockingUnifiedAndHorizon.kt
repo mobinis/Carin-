@@ -678,7 +678,7 @@ private fun UnifiedAgendaBlockRow(
             // Completion checkbox or live Now dot (48dp touch target)
             Box(
                 modifier = Modifier
-                    .sizeIn(minWidth = 40.dp, minHeight = 48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(style.smallCorner))
                     .clickable { onToggleComplete() }
                     .semantics {
@@ -831,7 +831,7 @@ private fun UnifiedAgendaBlockRow(
                         }
                         IconButton(
                             onClick = onMove,
-                            modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 48.dp)
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             Icon(
                                 imageVector = CairnIcons.ChevronDown,
@@ -936,15 +936,15 @@ fun HorizonPlanContent(
                     )
                     IconButton(
                         onClick = { onSelectDate(DateTimeUtils.addDays(horizon.selectedDate, -1)) },
-                        modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp)
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
-                        Icon(CairnIcons.ChevronLeft, contentDescription = "Previous day", tint = style.text3, modifier = Modifier.size(16.dp))
+                        Icon(CairnIcons.ChevronLeft, contentDescription = "Previous day", tint = style.text2, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
                         onClick = { onSelectDate(DateTimeUtils.addDays(horizon.selectedDate, 1)) },
-                        modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp)
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
-                        Icon(CairnIcons.ChevronRight, contentDescription = "Next day", tint = style.text3, modifier = Modifier.size(16.dp))
+                        Icon(CairnIcons.ChevronRight, contentDescription = "Next day", tint = style.text2, modifier = Modifier.size(16.dp))
                     }
                 }
             }

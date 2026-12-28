@@ -113,3 +113,21 @@ Remaining verification gaps (require CI or external environment):
 - New engine files have no dedicated unit tests yet (they will be compile-verified by CI).
 - Physical-device verification blocked.
 - LearnHubScreen concept exploration/search and YouHubScreen progress dashboard/insights/self-assessment remain to be implemented.
+
+---
+
+## 5. Phase 8 Hardening Status & Live Inventory (`2026-12-28`)
+
+- **Executed locally (`PASS`):**
+  - `python3 .github/scripts/verify_agent_skills.py`: `16` skill files, `4` licenses, `3` workflow docs `OK`.
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: `0` syntax/duplicate traps across `393` Kotlin files.
+  - `python3 native/scripts/check_static_quality.py`: `0` static quality violations across `248` main, `130` unit test, and `15` androidTest files.
+  - `python3 scripts/quality/validate-test-inventory.py`: **`130` unit test files (`1,250` `@Test` annotations)** and **`15` instrumentation files (`81` `@Test` annotations / `81` discovered methods)**, `errors: []`.
+  - `bash scripts/quality/run-qa.sh --tier 1`: **`20/20 PASS`** (`OVERALL: OK`).
+- **Added / Strengthened in Phase 8 (Local Static Verified Only — JDK 17 CI Pending):**
+  - `Phase8IntegrationAndPolishTest.kt`: 48dp workout stepper & Horizon touch targets, `#0B0F17` & `SageSanctuary*ColorScheme` removal checks, `FLAG_IMMUTABLE` across alarm/widget `PendingIntent`s, PDF §12.2 Case 2 (archived Vault resource preservation), Case 5 (rapid challenge double-submit dedup), Case 7 (midnight block split & rollover), Case 9 (hide Home widget preserves searchable task), Case 10 (Home journal-lock privacy mask), Case 13 (stale Understand hypotheses + user-correction preservation), and compassionate non-punitive Care skip.
+  - `AccessibilityAndScaleComplianceTest.kt`: `SanctuaryStatePanel` rendering across warm light + `compact` density + `0.85x` font scale and charcoal dark + `spacious` density + `reducedMotion = true` (`>= 48dp` CTA).
+- **Still Blocked / Requires GitHub Actions CI & Physical Device:**
+  - `./gradlew :app:testDebugUnitTest --no-daemon`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` (R8 + signing secrets).
+  - API `35`, `34`, `26` instrumentation suites + Accessibility Test Framework (ATF requires API 34+ device/emulator; Robolectric ATF is inconclusive).
+  - Hardware BiometricPrompt, Direct Boot physical reboot, OEM Doze battery killers, and low/mid-range Android frame profiling.

@@ -15,7 +15,7 @@
     "NOT RE-TESTED",
     "NOT APPLICABLE"
   ],
-  "environment_note": "Static checks TST-0001 through TST-0007 (including untruncated node --test 17/17) and TST-0101 (bash scripts/quality/run-qa.sh --tier 1, 20/20 pass) ran locally with exit=0. Android compile, unit, lint, instrumentation, and device checks (TST-0102–TST-0109) remain BLOCKED.",
+  "environment_note": "Static checks TST-0001 through TST-0007 (including untruncated node --test 17/17; live inventory 248 main, 130 unit / 1,250 @Test, 15 androidTest / 81 @Test, 393 Kotlin files) and TST-0101 (bash scripts/quality/run-qa.sh --tier 1, 20/20 pass) ran locally with exit=0 after Phase 8 edits. Android compile, unit, lint, instrumentation, and device checks (TST-0102–TST-0109) remain BLOCKED.",
   "items": [
     {
       "id": "HIST-RUN-109",
@@ -138,10 +138,10 @@
       "id": "VM-Prompt9-01",
       "source": "docs/quality/BUG_REGISTER.md (EL-Prompt9)",
       "title": "Prompt 9 AI gateway refactor (retired 20+ legacy AI files -> AiGatewayEngine, AiGatewayTransport, SensitiveDataSanitizer.kt, SafeJsonSupport.kt)",
-      "recorded_status": "CONTRADICTORY (header: VERIFIED, body: PARTIALLY VERIFIED)",
-      "classification": "UNRESOLVED",
-      "current_evidence": "Internal status contradiction recorded as FND-0004; compile/unit/instrumentation tests have not run since Prompt 9/10 edits.",
-      "next_action": "Reconcile BUG_REGISTER.md status and execute full CI gates under TASK-0002."
+      "recorded_status": "PARTIALLY VERIFIED (header & body aligned in BUG_REGISTER.md)",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Contradictory header (VERIFIED) reconciled to PARTIALLY VERIFIED in BUG_REGISTER.md during Phase 8 (FND-0004 doc contradiction resolved); compile/unit/instrumentation tests have not run locally (TST-0103 BLOCKED).",
+      "next_action": "Execute full CI gates (:app:testDebugUnitTest, :app:lintDebug, instrumentation) under TASK-0002 / GitHub Actions CI."
     },
     {
       "id": "PROMPT10-EL01",
@@ -237,10 +237,10 @@
       "id": "FND-0004",
       "source": "05_FINDINGS_REGISTER.md",
       "title": "VM-Prompt9-01 contradictory header (VERIFIED) vs body (PARTIALLY VERIFIED)",
-      "recorded_status": "verified defect (HIGH)",
-      "classification": "UNRESOLVED",
-      "current_evidence": "Confirmed in docs/quality/BUG_REGISTER.md.",
-      "next_action": "Reconcile status after CI execution in TASK-0002."
+      "recorded_status": "RECONCILED_PARTIALLY_VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "BUG_REGISTER.md header reconciled to 'PARTIALLY VERIFIED' during Phase 8, eliminating the status contradiction; runtime verification of Prompt 9 AI gateway code remains blocked on GitHub Actions CI.",
+      "next_action": "Execute full unit/lint/instrumentation CI baseline in TASK-0002."
     },
     {
       "id": "FND-0005",
@@ -263,11 +263,11 @@
     {
       "id": "FND-0007",
       "source": "05_FINDINGS_REGISTER.md; docs/quality/TEST_GAPS.md",
-      "title": "TEST_GAPS.md drift (stale counts 129/1,261, 131/1,274, 132/1,278 vs live 124/1,204 & 15/81; claims src/ deleted; missing prune_legacy_files.sh; duplicate item 10.)",
-      "recorded_status": "verified defect (MEDIUM)",
+      "title": "TEST_GAPS.md drift (stale historical prose vs live 248 main, 130 unit / 1,250 @Test & 15 androidTest / 81 @Test; historical note on src/)",
+      "recorded_status": "PARTIALLY VERIFIED (Phase 8 Section 5 snapshot appended)",
       "classification": "UNRESOLVED",
-      "current_evidence": "Verified directly against live TST-0002 and filesystem.",
-      "next_action": "Refresh historical QA docs once CI baseline runs (TASK-0002 / TASK-0011)."
+      "current_evidence": "Added verified Phase 8 Section 5 live-inventory snapshot (248 main, 130 unit / 1,250 @Test, 15 androidTest / 81 @Test, 393 Kotlin files) in docs/quality/TEST_GAPS.md while leaving earlier historical sections and root src/ decision intact.",
+      "next_action": "Finalize historical QA cleanup once CI baseline runs in GitHub Actions."
     },
     {
       "id": "FND-0008",
@@ -281,11 +281,11 @@
     {
       "id": "FND-0009",
       "source": "05_FINDINGS_REGISTER.md; ThemePresets.kt; Theme.kt; Type.kt",
-      "title": "NordicDarkBg = #0B0F17 is near pure black vs PDF charcoal dark foundation rule; unused SageSanctuary*ColorScheme in Theme.kt; single bold fallback in Type.kt",
-      "recorded_status": "verified defect (MEDIUM)",
-      "classification": "UNRESOLVED",
-      "current_evidence": "Verified in ui/theme/ThemePresets.kt, Theme.kt, and Type.kt (236L); conflicts with approved charcoal/non-black dark foundation rule.",
-      "next_action": "Approve final numeric charcoal dark tokens and typography in TASK-0004 / OQ-0003."
+      "title": "NordicDarkBg = #0B0F17 lifted to charcoal #171D26 (Phase 1); dead SageSanctuary*ColorScheme removed from Theme.kt (Phase 8 / N-BUG-51)",
+      "recorded_status": "IMPLEMENTED_UNVERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "NordicDarkBg (#171D26), SolarisDarkBg (#1D1814), CozyPastel tokens, and cozy_playful typography implemented in Phase 1; dead SageSanctuaryLightColorScheme/SageSanctuaryDarkColorScheme removed in Phase 8 (N-BUG-51). Static checks pass 20/20; Gradle build/visual ATF await GitHub Actions CI.",
+      "next_action": "Verify theme compilation and visual contrast snapshots in GitHub Actions CI."
     },
     {
       "id": "FND-0010",

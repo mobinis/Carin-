@@ -35,6 +35,8 @@ import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryExpandableSpaceDock
+import com.selfcarehero.nativeapp.ui.components.SanctuaryStateKind
+import com.selfcarehero.nativeapp.ui.components.SanctuaryStatePanel
 import com.selfcarehero.nativeapp.ui.screens.AlarmHealthCheckSection
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 import org.junit.After
@@ -225,5 +227,51 @@ class AccessibilityAndScaleComplianceTest {
             .assertIsDisplayed()
         composeTestRule.onNode(hasText("tap Fix Notifications", substring = true))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun sanctuaryStatePanelRendersCleanlyAcrossDensityThemeAndFontScaleMatrix() {
+        composeTestRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale = 0.85f)) {
+                SelfCareHeroNativeTheme(
+                    isDarkMode = false,
+                    themeSettings = ThemePersonalizationSettings(
+                        layoutDensity = "compact",
+                        reducedMotion = true
+                    )
+                ) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        SanctuaryStatePanel(
+                            kind = SanctuaryStateKind.EMPTY,
+                            title = "No captures waiting",
+                            message = "Quick thoughts captured from any space land here first.",
+                            primaryActionLabel = "Capture Thought",
+                            onPrimaryAction = {}
+                        )
+                        SelfCareHeroNativeTheme(
+                            isDarkMode = true,
+                            themeSettings = ThemePersonalizationSettings(
+                                layoutDensity = "spacious",
+                                reducedMotion = true
+                            )
+                        ) {
+                            SanctuaryStatePanel(
+                                kind = SanctuaryStateKind.OFFLINE,
+                                title = "Offline backup ready",
+                                message = "Saved notes, tasks, and lessons remain fully usable offline.",
+                                primaryActionLabel = "Retry Sync",
+                                onPrimaryAction = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("No captures waiting").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Offline backup ready").assertIsDisplayed()
+        val actionBounds = composeTestRule.onNodeWithText("Retry Sync").getUnclippedBoundsInRoot()
+        assertTrue("State primary button height ${actionBounds.height} must be >= 48.dp", actionBounds.height >= 48.dp)
     }
 }

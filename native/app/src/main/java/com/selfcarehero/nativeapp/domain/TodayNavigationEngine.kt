@@ -577,7 +577,8 @@ object TodayNavigationEngine {
         todayStr: String = DateTimeUtils.todayStr(),
         nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
         nowMs: Long = System.currentTimeMillis(),
-        activeAlertsCount: Int? = null
+        activeAlertsCount: Int? = null,
+        isUnlocked: Boolean = true
     ): TodayCommandCenterState {
         val lowEnergyMode = state.lowEnergyMode || state.mvdModeEnabled == true
         val tbTasks = TimeBlockingEngine.syncTimeBlockingFromAppState(state).tasks
@@ -731,7 +732,8 @@ object TodayNavigationEngine {
         } else {
             pendingAdvanced
         }
-        val journalTodayCount = state.jr.count { it.d == todayStr }
+        val isJournalLocked = state.pinLockEnabled && state.lockJournal && !isUnlocked
+        val journalTodayCount = if (isJournalLocked) 0 else state.jr.count { it.d == todayStr }
         val mindMapNodes = state.nodes.count { it.isArchived != true }
 
         val (headline, subcopy) = buildAdaptiveCopy(

@@ -181,6 +181,8 @@ fun TodayScreen(
 ) {
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
+    val isUnlocked by viewModel.isUnlocked.collectAsState()
+    val isJournalLocked = appState.pinLockEnabled && appState.lockJournal && !isUnlocked
     val alarmHealth by viewModel.alarmHealth.collectAsState()
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
@@ -216,12 +218,13 @@ fun TodayScreen(
         appState.rm.count { it.active != false } +
             appState.multiDayAlarms.orEmpty().count { it.enabled }
     }
-    val cmd = remember(appState, today, nowMinutes, activeAlertsCount) {
+    val cmd = remember(appState, today, nowMinutes, activeAlertsCount, isUnlocked) {
         TodayNavigationEngine.buildTodayCommandCenterState(
             state = appState,
             todayStr = today,
             nowMinutes = nowMinutes,
-            activeAlertsCount = activeAlertsCount
+            activeAlertsCount = activeAlertsCount,
+            isUnlocked = isUnlocked
         )
     }
     val progression = remember(appState.ev) {
@@ -306,8 +309,8 @@ fun TodayScreen(
             .mapValues { (_, list) -> list.sumOf { it.c } }
     }
     val habitsDoneCount = habits.count { h -> (habitCountsToday[h.id] ?: 0) >= h.g }
-    val latestJournalToday = remember(appState.jr, today) {
-        appState.jr.firstOrNull { it.d == today }
+    val latestJournalToday = remember(appState.jr, today, isJournalLocked) {
+        if (isJournalLocked) null else appState.jr.firstOrNull { it.d == today }
     }
 
     val tbCats = remember(appState.customCategories) {
@@ -2782,7 +2785,7 @@ fun TodayScreen(
                     )
                     QuickAccessTile(
                         title = "Journal Hub",
-                        subtitle = "${cmd.quickStats.journalTodayCount} today",
+                        subtitle = if (isJournalLocked) "Locked" else "${cmd.quickStats.journalTodayCount} today",
                         icon = CairnIcons.BookOpen,
                         categoryKey = "rest",
                         onClick = { onNavigate(SanctuaryRoute.REFLECT) },

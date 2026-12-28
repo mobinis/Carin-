@@ -1,7 +1,7 @@
 # 01_PROJECT_STATE — Verified Live Snapshot
 
-**Last audited:** 2026-12-27 (Phase 0 read-only audit)  
-**Audit scope:** Strictly read-only on application code, Room schema, tests, assets, and CI workflows.
+**Last audited:** 2026-12-28 (Post-Phase 8 snapshot)  
+**Audit scope:** Phase 0–8 implemented under `native/` & `docs/`; Room schema v5, Keystore/Direct Boot/manifest invariants untouched; GitHub Actions CI pending push.
 
 ---
 
@@ -24,13 +24,13 @@
 
 | Category | Verified Count | Source |
 |---|---|---|
-| Main Kotlin files (`native/app/src/main`) | `237` | `python3 native/scripts/check_static_quality.py` |
-| — `ui/screens/` | `61` | Live directory breakdown (`MainActivity.kt` 1, `SelfCareHeroApp.kt` 1, `alarms` 12, `data` 9, `domain` 93, `importexport` 1, `plugins` 13, `ui` 26, `ui/components` 19, `ui/screens` 61, `widget` 1 = `237`) |
-| — `ui/components/` | `19` | Live directory breakdown |
-| — Other `main` Kotlin files (`ui`, `domain`, `plugins`, `alarms`, `data`, root, `importexport`, `widget`) | `157` | Exact sum verified: `26 + 93 + 13 + 12 + 9 + 2 + 1 + 1 = 157`; `61 + 19 + 157 = 237` (`OQ-0012` resolved) |
-| Unit test Kotlin files (`native/app/src/test`) | `124` (`1,204` `@Test` annotations) | `python3 scripts/quality/validate-test-inventory.py` |
+| Main Kotlin files (`native/app/src/main`) | `248` | `python3 native/scripts/check_static_quality.py` (includes 11 pure Phase 1–8 engines/VM extensions/state primitives) |
+| — `ui/screens/` | `61` | Preserved UI screen count (`ui/components` +`3` in Phase 1–8: `SanctuaryStatePrimitives`, `HomeLayoutCustomizeDialog`, `YouPdfSanctuaryViews`) |
+| — `ui/components/` | `22` | `19` baseline + `3` added in Phases 1, 2, and 6 |
+| — Other `main` Kotlin files (`ui`, `domain`, `plugins`, `alarms`, `data`, root, `importexport`, `widget`) | `165` | `157` baseline + `8` domain/ViewModel files added in Phases 2–7 |
+| Unit test Kotlin files (`native/app/src/test`) | `130` (`1,250` `@Test` annotations) | `python3 scripts/quality/validate-test-inventory.py` |
 | Instrumentation test Kotlin files (`native/app/src/androidTest`) | `15` (`81` `@Test` annotations / `81` discovered methods) | `python3 scripts/quality/validate-test-inventory.py` |
-| Total Kotlin files checked for syntax | `376` (`237 + 124 + 15`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
+| Total Kotlin files checked for syntax | `393` (`248 + 130 + 15`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
 | Root `src/` (Vite/React import files) | `16` | Direct inspection (separate from `native/` Android app) |
 | Root web config files | `package.json` (24L), `vite.config.ts` (13L), `src/App.tsx` (208L) | Read in prior audit turn |
 | CI workflows | `3` (`.github/workflows/native.yml` 497L, `.github/workflows/cairn-qa-emulator.yml` 801L, `.github/workflows/repo-checks.yml` 101L) | Read in prior audit turn |
@@ -87,4 +87,4 @@
 | Phase 5 | Vault (knowledge studio + focused Knowledge Map) | **`IMPLEMENTED_UNVERIFIED`** (`KnowledgeGraphIntegrityEngine`, idempotent Capture double-tap guard, exact 7 PDF p. 150 primary Vault areas `Explore`/`Capture`/`Notes`/`Collections`/`Connections`/`Knowledge Map`/`Recent` + `More:` row preserving `Journal`/`Playbooks`/`Records`/`Resources`, provenance badges & persisted rejection state, focused-by-default Knowledge Map with full-network toggle & list/search alternative, `KnowledgeGraphIntegrityEngineTest.kt` `8` `@Test`s; `run-qa.sh --tier 1` `20/20 PASS`; awaiting GitHub Actions CI) |
 | Phase 6 | You (Understand, Care, Connect, Develop, Growth Evidence, 12/14/16 domain resolution) | **`IMPLEMENTED_UNVERIFIED`** (`YouSanctuaryStudioEngine`, `SanctuaryViewModelYou`, `YouPdfSanctuaryViews`, updated `YouWorkspaceEngine`, `YouHubScreen`, `YouSectionViews`, `GrowthHubBodyAndMindMap`, `SelfCareHeroWidgetProvider`, and `YouSanctuaryStudioEngineTest` (`6` `@Test`s); `run-qa.sh --tier 1` `20/20 PASS`; awaiting GitHub Actions CI) |
 | Phase 7 | Cross-space integration & 7 canonical journeys | **`IMPLEMENTED_UNVERIFIED`** (`CrossSpaceIntegrationEngine`, `EntityRelationEngine.deleteRoadmapGoalAndCascade`, `TodayNavigationEngine.resolveSafeDeepLink`, `AdaptiveReminderEngine` dedup hook, expanded `GlobalSearchEngine.searchWithFilters` + workspace/status/date facets + Care indexing, idempotent `UniversalQuickAdd` + `"project"` routing, `VaultSectionViews` + `VaultHubScreen` `"Connected Across Cairn"` + `VaultReturnContext` restoration, `MainActivity` safe deep-link + search navigation, Direct-Boot notification privacy redaction in `NativeAlarmScheduler`/`AlarmReceiver`/`AlarmRingingService`, and `CrossSpaceIntegrationEngineTest`; `run-qa.sh --tier 1` `20/20 PASS`; awaiting GitHub Actions CI) |
-| Phase 8 | Visual, accessibility, performance & reliability hardening | `NOT_STARTED` |
+| Phase 8 | Visual, accessibility, performance & reliability hardening | **`IMPLEMENTED_UNVERIFIED`** (Fixed `N-BUG-48` 48dp workout/Horizon touch targets & day-chevron contrast, `N-BUG-49` Home journal-lock privacy leakage in `TodayScreen` + `TodayNavigationEngine`, `N-BUG-50` 1,500ms double-tap challenge dedup in `PersonalDevelopmentEcosystemEngine` + `SanctuaryViewModelPersonalDev`, and `N-BUG-51`/`FND-0009` dead `SageSanctuary*ColorScheme` removal in `Theme.kt`; reconciled `VM-Prompt9-01` (`FND-0004`); expanded `Phase8IntegrationAndPolishTest` & `AccessibilityAndScaleComplianceTest`; `run-qa.sh --tier 1` `20/20 PASS` across `393` Kotlin files / `1,250` unit + `81` androidTest `@Test`; awaiting GitHub Actions CI for Gradle/lint/release/emulator verification) |

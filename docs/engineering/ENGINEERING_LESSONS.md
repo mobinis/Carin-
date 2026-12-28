@@ -1482,3 +1482,18 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Verification status:** PARTIALLY VERIFIED locally; CI compile pending for the AiGatewaySection import fix.
 - **Reusable prevention rule:** Every new state field needs a writer and every new engine needs a caller in the same change; if a UI element reads state, grep for assignments before calling the feature done.
 - **Related incidents:** N-P10ORPHAN-01, N-P9SECTION-MEMBERIMPORT-01.
+
+---
+
+### EL-074: Phase 8 Accessibility, Home Privacy Lock, Double-Submit Dedup & Multi-Line Modifier Audits (2026-12-28)
+- **Bug IDs:** `N-BUG-48`, `N-BUG-49`, `N-BUG-50`, `N-BUG-51` (`FND-0004` doc reconciliation in `BUG_REGISTER.md`)
+- **Root cause & technical explanation:**
+  1. **Multi-line 44dp/40dp/36dp touch targets (`N-BUG-48`):** Earlier Phase 8 test assertions checked `.size(44.dp)` and `.heightIn(min = 36/38/40.dp)`, missing `.sizeIn(minWidth = 44.dp, minHeight = 44.dp)` on workout steppers (`GrowthHubBodyAndMindMap.kt`) and `.sizeIn(minWidth = 40.dp, ...)` / `.sizeIn(minWidth = 36.dp, ...)` on timeline checkbox, move button, and day navigation arrows (`TimeBlockingUnifiedAndHorizon.kt`).
+  2. **Home surface privacy leak (`N-BUG-49`):** `TodayScreen` did not collect `viewModel.isUnlocked`, allowing Home's Quick Mood Check-In selection and `Journal Hub` today-count badge to expose journal state when `pinLockEnabled && lockJournal && !isUnlocked`.
+  3. **Unkeyed challenge double-tap (`N-BUG-50`):** `logPersonalDevAppliedChallenge` did not pass a deterministic submission key and `wrapExistingCascadeWithRipple` wrapped rejected cascades identically.
+- **Why previous safeguards failed:** Narrow regex checks on single modifier shapes (`heightIn`) and narrow 4-line context windows missed 7-line `CairnSecondaryButton` calls and `sizeIn(minWidth = ..., minHeight = ...)`.
+- **Incorrect assumption/pattern:** Assuming Global Search / Vault privacy checks automatically protect Home quick-access and mood check-in cards, or that small icon-button modifiers with `40.dp` minWidth inside a `48.dp` row satisfy 48x48dp touch targets.
+- **Actual correction:** Upgraded all 8 targets to `minWidth = 48.dp, minHeight = 48.dp` (and `style.text2` icon contrast), enforced `isJournalLocked` across `TodayNavigationEngine.buildTodayCommandCenterState` + `TodayScreen`, added a 1,500ms identical-submission dedup window inside `PersonalDevelopmentEcosystemEngine.logAppliedChallengeCascade` + `!cascade.accepted` guard in `SanctuaryViewModelPersonalDev`, removed dead `SageSanctuary*ColorScheme` in `Theme.kt`, and added Phase 8 regression tests (`Phase8IntegrationAndPolishTest`, `AccessibilityAndScaleComplianceTest`).
+- **Verification status:** `PARTIALLY VERIFIED` locally (`verify_agent_skills.py`, `check_kotlin_syntax.py` 393 files, `check_static_quality.py` 248/130/15, `validate-test-inventory.py` 1,250 unit / 81 androidTest, `run-qa.sh --tier 1` 20/20 PASS). JDK 17 compilation, `:app:testDebugUnitTest`, `:app:lintDebug`, API 34+ ATF, and R8 release build remain `CI_PENDING`.
+- **Affected components:** `GrowthHubBodyAndMindMap.kt`, `TimeBlockingUnifiedAndHorizon.kt`, `TodayScreen.kt`, `TodayNavigationEngine.kt`, `PersonalDevelopmentEcosystemEngine.kt`, `SanctuaryViewModelPersonalDev.kt`, `Theme.kt`, `Phase8IntegrationAndPolishTest.kt`, `AccessibilityAndScaleComplianceTest.kt`.
+- **Reusable prevention rule:** Scan the entire UI tree for ALL `.sizeIn`/`.heightIn`/`.widthIn`/`.size` values `< 48.dp` independent of surrounding line count, and pass `isUnlocked` cleanly to every workspace surface (including Home) that summarizes protected records.

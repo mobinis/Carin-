@@ -345,17 +345,21 @@ fun SanctuaryViewModel.logPersonalDevAppliedChallenge(
             todayStr = today,
             nowMs = now
         )
-        EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
-            state = s,
-            sourceHub = "library",
-            actionTitle = "Real-World Practice",
-            summary = cascade.summaryToast,
-            affectedHubs = listOf("library", "insights") + cascade.triggeredLinks,
-            xpDelta = cascade.xpDelta,
-            coinsDelta = cascade.coinsDelta,
-            nowMs = now,
-            todayStr = today
-        ) { cascade.nextState }
+        if (!cascade.accepted) {
+            s
+        } else {
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "library",
+                actionTitle = "Real-World Practice",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("library", "insights") + cascade.triggeredLinks,
+                xpDelta = cascade.xpDelta,
+                coinsDelta = cascade.coinsDelta,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
+        }
     }
     return true
 }

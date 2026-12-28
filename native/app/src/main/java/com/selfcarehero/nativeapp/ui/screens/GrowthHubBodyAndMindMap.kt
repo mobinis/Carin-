@@ -1561,7 +1561,7 @@ fun WorkoutPlayerDialog(
                                                     exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             ) { Text("-", modifier = Modifier.semantics { contentDescription = "Decrease reps for ${currentLog.exerciseName} set ${st.setNumber}" }) }
                                             Text(
                                                 text = "${st.reps}r",
@@ -1577,7 +1577,7 @@ fun WorkoutPlayerDialog(
                                                     exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             ) { Text("+", modifier = Modifier.semantics { contentDescription = "Increase reps for ${currentLog.exerciseName} set ${st.setNumber}" }) }
                                         }
 
@@ -1594,7 +1594,7 @@ fun WorkoutPlayerDialog(
                                                     exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             ) { Text("-2.5") }
                                             Text(
                                                 text = "${st.weightKg.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }}kg",
@@ -1610,7 +1610,7 @@ fun WorkoutPlayerDialog(
                                                     exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             ) { Text("+2.5") }
                                         }
                                     }

@@ -3,8 +3,6 @@ package com.selfcarehero.nativeapp.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
@@ -12,56 +10,6 @@ import androidx.core.view.WindowCompat
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.plugins.PluginFontPack
 import com.selfcarehero.nativeapp.plugins.PluginThemePack
-
-private val SageSanctuaryLightColorScheme = lightColorScheme(
-    primary = InkEmberLightPrimary,
-    onPrimary = InkEmberLightOnPrimary,
-    primaryContainer = InkEmberLightSunken,
-    onPrimaryContainer = InkEmberLightText,
-    secondary = InkEmberLightEmber,
-    onSecondary = InkEmberLightOnEmber,
-    secondaryContainer = InkEmberLightEmberSoft,
-    onSecondaryContainer = InkEmberLightEmberText,
-    tertiary = InkEmberLightOk,
-    onTertiary = InkEmberLightOnPrimary,
-    background = InkEmberLightBg,
-    onBackground = InkEmberLightText,
-    surface = InkEmberLightSurface,
-    onSurface = InkEmberLightText,
-    surfaceVariant = InkEmberLightSunken,
-    onSurfaceVariant = InkEmberLightText2,
-    outline = InkEmberLightLine,
-    outlineVariant = InkEmberLightLineStrong,
-    error = InkEmberLightDanger,
-    onError = InkEmberLightOnPrimary,
-    errorContainer = InkEmberLightDangerSoft,
-    onErrorContainer = InkEmberLightDanger
-)
-
-private val SageSanctuaryDarkColorScheme = darkColorScheme(
-    primary = InkEmberDarkPrimary,
-    onPrimary = InkEmberDarkOnPrimary,
-    primaryContainer = InkEmberDarkSurfaceRaised,
-    onPrimaryContainer = InkEmberDarkText,
-    secondary = InkEmberDarkEmber,
-    onSecondary = InkEmberDarkOnEmber,
-    secondaryContainer = InkEmberDarkEmberSoft,
-    onSecondaryContainer = InkEmberDarkEmberText,
-    tertiary = InkEmberDarkOk,
-    onTertiary = InkEmberDarkOnPrimary,
-    background = InkEmberDarkBg,
-    onBackground = InkEmberDarkText,
-    surface = InkEmberDarkSurface,
-    onSurface = InkEmberDarkText,
-    surfaceVariant = InkEmberDarkSunken,
-    onSurfaceVariant = InkEmberDarkText2,
-    outline = InkEmberDarkLine,
-    outlineVariant = InkEmberDarkLineStrong,
-    error = InkEmberDarkDanger,
-    onError = InkEmberDarkOnPrimary,
-    errorContainer = InkEmberDarkDangerSoft,
-    onErrorContainer = InkEmberDarkDanger
-)
 
 @Composable
 fun SelfCareHeroNativeTheme(
