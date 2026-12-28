@@ -30,6 +30,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.selfcarehero.nativeapp.domain.CaptureStatus
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.EdgeProvenance
+import com.selfcarehero.nativeapp.domain.KnowledgeGraphIntegrityEngine
 import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
 import com.selfcarehero.nativeapp.domain.VaultSection
@@ -37,6 +39,7 @@ import com.selfcarehero.nativeapp.domain.VaultWorkspaceEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.approveVaultSuggestedEdge
 import com.selfcarehero.nativeapp.ui.components.CairnBannerTone
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
@@ -45,20 +48,33 @@ import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openResourceCapture
 import com.selfcarehero.nativeapp.ui.practiceEnglishPlaybook
+import com.selfcarehero.nativeapp.ui.rejectVaultSuggestedEdge
 import com.selfcarehero.nativeapp.ui.selectClxPackage
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 /**
- * Reconstructed Vault workspace organizing Cairn's five personal-information areas
+ * Hybrid Vault knowledge studio organizing Cairn's personal-information spaces
  * without duplicating storage or bypassing existing PIN/biometric locks:
- * - Journal & Reflections (privacy-redacted counts only; unlocks solely in ReflectScreen)
- * - Notes & Knowledge (Fieldbook, Things I Learned, book quotes, explorations)
- * - Life Records (Life Atlas canonical summary; no fabricated categories)
- * - Mind Map & Knowledge Structure (roots, active nodes, preserved relationships)
- * - Saved Resources (same canonical Library/Courses/.clx/Video/Exploration records as Learn)
- *
- * Intentionally excludes global search (handled in a separate implementation).
+ * - Primary PDF p. 150 areas: Explore, Capture, Notes, Collections, Connections, Knowledge Map, Recent
+ * - Preserved Cairn sections: Journal (privacy-redacted), Playbooks, Records (Life Atlas), Resources
  */
+private val PRIMARY_VAULT_SECTIONS = listOf(
+    VaultSection.OVERVIEW to "Explore",
+    VaultSection.INBOX to "Capture",
+    VaultSection.KNOWLEDGE to "Notes",
+    VaultSection.COLLECTIONS to "Collections",
+    VaultSection.CONNECTIONS to "Connections",
+    VaultSection.STRUCTURE to "Knowledge Map",
+    VaultSection.RECENT to "Recent"
+)
+
+private val MORE_VAULT_SECTIONS = listOf(
+    VaultSection.JOURNAL to "Journal",
+    VaultSection.PLAYBOOKS to "Playbooks",
+    VaultSection.RECORDS to "Records",
+    VaultSection.RESOURCES to "Resources"
+)
+
 @Composable
 fun VaultHubScreen(
     viewModel: SanctuaryViewModel,
@@ -82,6 +98,12 @@ fun VaultHubScreen(
     var resourceStatusId by rememberSaveable { mutableStateOf(VaultResourceStatusFilter.ALL.id) }
     var playbookCategoryId by rememberSaveable { mutableStateOf("all") }
     var expandedPlaybookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var connectionProvenanceFilterId by rememberSaveable { mutableStateOf<String?>(null) }
+    var connectionQuery by rememberSaveable { mutableStateOf("") }
+    var mapFocusedNodeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mapShowFullNetwork by rememberSaveable { mutableStateOf(false) }
+    var mapDepth by rememberSaveable { mutableStateOf(1) }
+    var mapListQuery by rememberSaveable { mutableStateOf("") }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val freshToday = DateTimeUtils.todayStr()
@@ -92,6 +114,7 @@ fun VaultHubScreen(
 
     val activeSection = VaultSection.entries.firstOrNull { it.id == activeSectionId } ?: VaultSection.OVERVIEW
     val inboxStatus = CaptureStatus.entries.firstOrNull { it.id == inboxStatusId } ?: CaptureStatus.INBOX
+    val connectionProvenanceFilter = EdgeProvenance.fromId(connectionProvenanceFilterId)
     val vaultSectionRequest by viewModel.vaultSectionRequest.collectAsState()
     LaunchedEffect(vaultSectionRequest) {
         val requested = vaultSectionRequest ?: return@LaunchedEffect
@@ -113,6 +136,18 @@ fun VaultHubScreen(
             biometricPrefsEnabled = prefs.biometricUnlockEnabled,
             todayStr = todayStr
         )
+    }
+    val collections = remember(appState.fieldbookCollections, appState.fieldbookGuides) {
+        KnowledgeGraphIntegrityEngine.buildCollectionsSummary(appState)
+    }
+    val connections = remember(appState.nodes, appState.habitStacks, appState.fieldbookGuides, appState.learnedItems, appState.bookResources, appState.userSettings) {
+        KnowledgeGraphIntegrityEngine.buildCanonicalConnections(appState, includeArchived = false)
+    }
+    val rejectedEdgeCount = remember(appState.userSettings) {
+        KnowledgeGraphIntegrityEngine.readRejectedEdgeKeys(appState.userSettings).size
+    }
+    val recentItems = remember(appState.captureInbox, appState.fieldbookGuides, appState.learnedItems) {
+        KnowledgeGraphIntegrityEngine.buildRecentVaultItems(appState)
     }
 
     if (isStateLoading && !snapshot.hasAnyKnowledgeContent && !snapshot.hasAnyRecordsContent && !snapshot.hasAnyStructureContent && !snapshot.hasAnyInboxContent) {
@@ -179,14 +214,36 @@ fun VaultHubScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(VaultSection.entries, key = { it.id }) { section ->
+                    items(PRIMARY_VAULT_SECTIONS, key = { it.first.id }) { (section, displayLabel) ->
                         val label = if (section == VaultSection.INBOX && snapshot.inbox.counts.inbox > 0) {
-                            "${section.label} (${snapshot.inbox.counts.inbox})"
+                            "$displayLabel (${snapshot.inbox.counts.inbox})"
                         } else {
-                            section.label
+                            displayLabel
                         }
                         CairnSelectChip(
                             label = label,
+                            selected = activeSection == section,
+                            onClick = { activeSectionId = section.id },
+                            isEmberHighlight = activeSection == section
+                        )
+                    }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item(key = "vault_more_label") {
+                        Text(
+                            text = "More:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text3,
+                            modifier = Modifier.padding(end = 2.dp)
+                        )
+                    }
+                    items(MORE_VAULT_SECTIONS, key = { "more_${it.first.id}" }) { (section, displayLabel) ->
+                        CairnSelectChip(
+                            label = displayLabel,
                             selected = activeSection == section,
                             onClick = { activeSectionId = section.id },
                             isEmberHighlight = activeSection == section
@@ -233,6 +290,34 @@ fun VaultHubScreen(
                 onNavigateGrowth = onNavigateGrowth
             )
 
+            VaultSection.COLLECTIONS -> vaultCollectionsSection(
+                collections = collections,
+                onOpenFieldbook = { guideId -> viewModel.openFieldbook(guideId) }
+            )
+
+            VaultSection.CONNECTIONS -> vaultConnectionsSection(
+                connections = connections,
+                selectedProvenance = connectionProvenanceFilter,
+                onSelectProvenance = { connectionProvenanceFilterId = it?.id },
+                query = connectionQuery,
+                onQueryChange = { connectionQuery = it },
+                rejectedCount = rejectedEdgeCount,
+                onRemoveManualEdge = { sourceId, targetId ->
+                    viewModel.removeMindMapRelationship(sourceId, targetId)
+                },
+                onApproveSuggestedEdge = { edgeKey -> viewModel.approveVaultSuggestedEdge(edgeKey) },
+                onRejectSuggestedEdge = { edgeKey -> viewModel.rejectVaultSuggestedEdge(edgeKey) },
+                onOpenFieldbook = { guideId -> viewModel.openFieldbook(guideId) },
+                onOpenKnowledgeMap = { activeSectionId = VaultSection.STRUCTURE.id }
+            )
+
+            VaultSection.RECENT -> vaultRecentSection(
+                items = recentItems,
+                onOpenCaptureInbox = { activeSectionId = VaultSection.INBOX.id },
+                onOpenFieldbook = { guideId -> viewModel.openFieldbook(guideId) },
+                onNavigateGrowth = onNavigateGrowth
+            )
+
             VaultSection.PLAYBOOKS -> vaultPlaybooksSection(
                 completedPlaybookIds = appState.englishPracticeStudio?.completedPlaybookIds.orEmpty(),
                 selectedCategoryId = playbookCategoryId,
@@ -251,7 +336,21 @@ fun VaultHubScreen(
 
             VaultSection.STRUCTURE -> vaultStructureSection(
                 snapshot = snapshot,
-                onNavigateGrowth = onNavigateGrowth
+                onNavigateGrowth = onNavigateGrowth,
+                nodes = appState.nodes,
+                habitStacks = appState.habitStacks,
+                focusedNodeId = mapFocusedNodeId,
+                onFocusNode = {
+                    mapFocusedNodeId = it
+                    mapDepth = 1
+                },
+                showFullNetwork = mapShowFullNetwork,
+                onToggleFullNetwork = { mapShowFullNetwork = it },
+                neighborhoodDepth = mapDepth,
+                onExpandDepth = { mapDepth = (mapDepth + 1).coerceAtMost(6) },
+                listQuery = mapListQuery,
+                onListQueryChange = { mapListQuery = it },
+                onOpenConnections = { activeSectionId = VaultSection.CONNECTIONS.id }
             )
 
             VaultSection.RESOURCES -> vaultResourcesSection(

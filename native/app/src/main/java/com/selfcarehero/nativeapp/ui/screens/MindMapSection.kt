@@ -1120,6 +1120,11 @@ fun MindMapStudioSection(
                         color = style.text2
                     )
                 } else {
+                    Text(
+                        text = "Removing a link only removes the edge — both connected concepts stay intact.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text3
+                    )
                     relationships.forEach { rel ->
                         val other = if (rel.direction == "outgoing") rel.targetNode else rel.sourceNode
                         val arrow = if (rel.direction == "outgoing") "→" else "←"
@@ -1150,7 +1155,7 @@ fun MindMapStudioSection(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = rel.relationLabel,
+                                        text = "${rel.relationLabel} · Confirmed (you)",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = relationshipAccent
                                     )
@@ -1166,7 +1171,7 @@ fun MindMapStudioSection(
                                 ) {
                                     Icon(
                                         CairnIcons.Trash2,
-                                        contentDescription = "Remove link with ${other?.n ?: "concept"}",
+                                        contentDescription = "Remove link with ${other?.n ?: "concept"} (keeps both nodes)",
                                         modifier = Modifier.size(16.dp),
                                         tint = style.danger
                                     )

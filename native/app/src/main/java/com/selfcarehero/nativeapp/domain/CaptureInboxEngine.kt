@@ -62,6 +62,7 @@ object CaptureInboxEngine {
     const val MAX_CAPTURE_LENGTH = 4000
     const val CREATED_RECORD_TITLE_LIMIT = 120
     const val MIN_TASK_DURATION_MINUTES = 30
+    const val DOUBLE_TAP_WINDOW_MS = 5_000L
 
     fun captures(state: AppState): List<CaptureRecord> = state.captureInbox.orEmpty()
 
@@ -98,17 +99,29 @@ object CaptureInboxEngine {
                 "Capture is too long (${clean.length}/$MAX_CAPTURE_LENGTH characters)."
             )
         }
+        val cleanSource = sourceSurface.trim().ifBlank { "quick_add" }
+        val existing = captures(state)
+        val recentDuplicate = existing.firstOrNull { item ->
+            CaptureStatus.fromId(item.status) == CaptureStatus.INBOX &&
+                item.text.trim() == clean &&
+                item.sourceSurface == cleanSource &&
+                nowMs >= item.createdAtMs &&
+                (nowMs - item.createdAtMs) <= DOUBLE_TAP_WINDOW_MS
+        }
+        if (recentDuplicate != null) {
+            return CaptureInboxMutation(state, "Already saved to Inbox", recentDuplicate.id)
+        }
         val record = CaptureRecord(
             id = DateTimeUtils.nextUniqueId("cap", nowMs),
             text = clean,
             kindHint = CaptureClass.fromId(kindHint).id,
             status = CaptureStatus.INBOX.id,
-            sourceSurface = sourceSurface.trim().ifBlank { "quick_add" },
+            sourceSurface = cleanSource,
             createdDateStr = dateStr,
             createdAtMs = nowMs,
             updatedAtMs = nowMs
         )
-        val next = state.copy(captureInbox = listOf(record) + captures(state))
+        val next = state.copy(captureInbox = listOf(record) + existing)
         return CaptureInboxMutation(next, "Saved to Inbox", record.id)
     }
 

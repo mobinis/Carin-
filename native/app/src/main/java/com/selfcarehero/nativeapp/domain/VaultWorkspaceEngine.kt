@@ -22,11 +22,14 @@ package com.selfcarehero.nativeapp.domain
 enum class VaultSection(val id: String, val label: String) {
     OVERVIEW("overview", "Overview"),
     INBOX("inbox", "Inbox"),
-    JOURNAL("journal", "Journal"),
     KNOWLEDGE("knowledge", "Notes"),
+    COLLECTIONS("collections", "Collections"),
+    CONNECTIONS("connections", "Connections"),
+    STRUCTURE("structure", "Mind Map"),
+    RECENT("recent", "Recent"),
+    JOURNAL("journal", "Journal"),
     PLAYBOOKS("playbooks", "Playbooks"),
     RECORDS("records", "Records"),
-    STRUCTURE("structure", "Mind Map"),
     RESOURCES("resources", "Resources")
 }
 

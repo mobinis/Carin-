@@ -34,14 +34,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.CanonicalConnectionItem
 import com.selfcarehero.nativeapp.domain.CaptureClass
 import com.selfcarehero.nativeapp.domain.CaptureRecord
 import com.selfcarehero.nativeapp.domain.CaptureStatus
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
+import com.selfcarehero.nativeapp.domain.EdgeProvenance
 import com.selfcarehero.nativeapp.domain.EnglishFlagshipCurriculumCatalog
+import com.selfcarehero.nativeapp.domain.HabitStackLink
+import com.selfcarehero.nativeapp.domain.KnowledgeGraphIntegrityEngine
+import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.RecentVaultItem
+import com.selfcarehero.nativeapp.domain.RecentVaultSourceKind
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryEngine
 import com.selfcarehero.nativeapp.domain.ResearchDiscoveryFilters
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
+import com.selfcarehero.nativeapp.domain.VaultCollectionRow
 import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
 import com.selfcarehero.nativeapp.domain.VaultSavedResourceItem
@@ -863,17 +871,52 @@ fun LazyListScope.vaultRecordsSection(
 @OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.vaultStructureSection(
     snapshot: VaultWorkspaceSnapshot,
-    onNavigateGrowth: (GrowthHub) -> Unit
+    onNavigateGrowth: (GrowthHub) -> Unit,
+    nodes: List<NodeItem> = emptyList(),
+    habitStacks: List<HabitStackLink> = emptyList(),
+    focusedNodeId: String? = null,
+    onFocusNode: (String?) -> Unit = {},
+    showFullNetwork: Boolean = false,
+    onToggleFullNetwork: (Boolean) -> Unit = {},
+    neighborhoodDepth: Int = 1,
+    onExpandDepth: () -> Unit = {},
+    listQuery: String = "",
+    onListQueryChange: (String) -> Unit = {},
+    onOpenConnections: () -> Unit = {}
 ) {
     val structure = snapshot.structure
     val stats = structure.stats
+    val activeNodes = nodes.filter { it.isArchived != true }
+    val resolvedFocusId = focusedNodeId?.takeIf { id -> activeNodes.any { it.id == id } }
+        ?: activeNodes.firstOrNull { it.p == "0" }?.id
+        ?: activeNodes.firstOrNull()?.id
+    val neighborhood = KnowledgeGraphIntegrityEngine.buildFocusedNeighborhood(
+        nodes = nodes,
+        habitStacks = habitStacks,
+        centerNodeId = resolvedFocusId,
+        depth = neighborhoodDepth,
+        includeArchived = false
+    )
+    val q = listQuery.trim().lowercase()
+    val visibleNodes = activeNodes.filter { node ->
+        val scopeOk = showFullNetwork || neighborhood.visibleNodeIds.isEmpty() || node.id in neighborhood.visibleNodeIds
+        val queryOk = q.isEmpty() ||
+            node.n.lowercase().contains(q) ||
+            node.nature.lowercase().contains(q) ||
+            node.description.orEmpty().lowercase().contains(q)
+        if (q.isNotEmpty()) queryOk else scopeOk
+    }.sortedBy { it.n.lowercase() }
 
     item(key = "vault_structure_header") {
         val style = LocalSanctuaryStyle.current
         CairnCard(borderColor = style.categoryPalette("systems").border) {
             CairnSectionTitle(
-                title = "Mind Map & Knowledge Structure",
-                subtitle = "Hierarchical branches, nodes & preserved cross-links",
+                title = "Knowledge Map & Structure",
+                subtitle = if (showFullNetwork) {
+                    "Full-network overview with searchable list alternative"
+                } else {
+                    "Focused neighborhood by default — expand or switch to full network anytime"
+                },
                 categoryKey = "systems",
                 icon = CairnIcons.Layers,
                 badgeText = "${stats.activeNodeCount} nodes"
@@ -882,23 +925,73 @@ fun LazyListScope.vaultStructureSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                CairnSelectChip(
+                    label = "Focused",
+                    selected = !showFullNetwork,
+                    onClick = { onToggleFullNetwork(false) },
+                    isEmberHighlight = !showFullNetwork
+                )
+                CairnSelectChip(
+                    label = "Full network",
+                    selected = showFullNetwork,
+                    onClick = { onToggleFullNetwork(true) },
+                    isEmberHighlight = showFullNetwork
+                )
+                if (!showFullNetwork && neighborhood.isFilteredByFocus) {
+                    CairnSecondaryButton(onClick = onExpandDepth) {
+                        Text("Expand neighbors (${neighborhoodDepth + 1} hops)")
+                    }
+                }
+            }
+            if (focusedNodeId != null && !neighborhood.centerExists) {
+                CairnSunkenBox {
+                    Text(
+                        text = "The previously focused node is no longer available. Showing root branches instead.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+            }
+            CairnSearchField(
+                query = listQuery,
+                onQueryChange = onListQueryChange,
+                placeholder = "List & search nodes across Knowledge Map…"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 CairnTagBadge(text = "${stats.rootCount} roots")
-                CairnTagBadge(text = "${stats.activeNodeCount} active nodes")
+                CairnTagBadge(
+                    text = if (showFullNetwork) {
+                        "${stats.activeNodeCount} shown"
+                    } else {
+                        "${neighborhood.visibleNodeIds.size} of ${neighborhood.totalActiveCount} focused"
+                    }
+                )
                 CairnTagBadge(text = "${structure.relationshipCount} relationships")
                 if (stats.archivedCount > 0) {
                     CairnTagBadge(text = "${stats.archivedCount} archived")
                 }
             }
-            CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }) {
-                Text("Open Mind Map Studio")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }) {
+                    Text("Open Mind Map Studio")
+                }
+                CairnSecondaryButton(onClick = onOpenConnections) {
+                    Text("Review Connections")
+                }
             }
         }
     }
 
-    if (structure.rootNodes.isEmpty()) {
+    if (structure.rootNodes.isEmpty() && activeNodes.isEmpty()) {
         item(key = "vault_structure_empty") {
             CairnEmptyState(
-                title = "No Mind Map nodes yet",
+                title = "No Knowledge Map nodes yet",
                 message = "Open Mind Map to create your first pillar or concept node and connect relationships.",
                 icon = CairnIcons.Layers,
                 categoryKey = "systems",
@@ -909,7 +1002,38 @@ fun LazyListScope.vaultStructureSection(
                 }
             )
         }
-    } else {
+    } else if (visibleNodes.isNotEmpty()) {
+        item(key = "vault_structure_list_heading") {
+            VaultSubHeading(
+                if (q.isNotEmpty()) {
+                    "Search results (${visibleNodes.size})"
+                } else if (showFullNetwork) {
+                    "Accessible list · Full network (${visibleNodes.size})"
+                } else {
+                    "Focused neighborhood (${visibleNodes.size})"
+                }
+            )
+        }
+        items(visibleNodes.take(40), key = { "mm_node_${it.id}" }) { node ->
+            val isFocusCenter = node.id == resolvedFocusId && !showFullNetwork
+            val degree = habitStacks.count { it.triggerHabitId == node.id || it.followUpHabitId == node.id }
+            VaultCompactRow(
+                title = "${node.e.ifBlank { "🌿" }} ${node.n.ifBlank { "Untitled concept" }}",
+                subtitle = "${node.nature.replaceFirstChar { it.uppercase() }} · $degree manual link(s)${if (isFocusCenter) " · Focus center" else ""}",
+                badge = if (isFocusCenter) "Focused" else if (node.p == "0") "Root" else "Focus",
+                categoryKey = "systems",
+                icon = CairnIcons.Layers,
+                onClick = {
+                    if (isFocusCenter) {
+                        onNavigateGrowth(GrowthHub.MINDMAP)
+                    } else {
+                        onFocusNode(node.id)
+                        onToggleFullNetwork(false)
+                    }
+                }
+            )
+        }
+    } else if (structure.rootNodes.isNotEmpty()) {
         item(key = "vault_structure_roots_heading") {
             VaultSubHeading("Root Branches")
         }
@@ -921,6 +1045,348 @@ fun LazyListScope.vaultStructureSection(
                 categoryKey = "systems",
                 icon = CairnIcons.Layers,
                 onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultCollectionsSection(
+    collections: List<VaultCollectionRow>,
+    onOpenFieldbook: (String?) -> Unit
+) {
+    item(key = "vault_collections_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("learning").border) {
+            CairnSectionTitle(
+                title = "Collections",
+                subtitle = "Canonical guide groups — zero duplicated records",
+                categoryKey = "learning",
+                icon = CairnIcons.FolderOpen,
+                badgeText = "${collections.count { !it.isUnorganizedBucket }} collections"
+            )
+            CairnSunkenBox {
+                Text(
+                    text = "Collections hold canonical references to your Fieldbook guides. Removing a collection membership never deletes the guide itself.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+            CairnPrimaryButton(onClick = { onOpenFieldbook(null) }) {
+                Text("Manage in Fieldbook")
+            }
+        }
+    }
+
+    if (collections.isEmpty()) {
+        item(key = "vault_collections_empty") {
+            CairnEmptyState(
+                title = "No collections yet",
+                message = "Create a collection in Fieldbook to group related guides without copying them.",
+                icon = CairnIcons.FolderOpen,
+                categoryKey = "learning",
+                action = {
+                    CairnPrimaryButton(onClick = { onOpenFieldbook(null) }) {
+                        Text("Open Fieldbook")
+                    }
+                }
+            )
+        }
+    } else {
+        item(key = "vault_collections_heading") {
+            VaultSubHeading("All collections")
+        }
+        items(collections, key = { "col_${it.id}" }) { row ->
+            val archivedPart = if (row.archivedGuideCount > 0) " · ${row.archivedGuideCount} archived" else ""
+            VaultCompactRow(
+                title = row.name,
+                subtitle = "${row.description} · ${row.activeGuideCount} active guide(s)$archivedPart",
+                badge = if (row.isUnorganizedBucket) "Unsorted" else "${row.activeGuideCount}",
+                categoryKey = if (row.isUnorganizedBucket) "systems" else "learning",
+                icon = CairnIcons.FolderOpen,
+                onClick = { onOpenFieldbook(null) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultConnectionsSection(
+    connections: List<CanonicalConnectionItem>,
+    selectedProvenance: EdgeProvenance?,
+    onSelectProvenance: (EdgeProvenance?) -> Unit,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    rejectedCount: Int,
+    onRemoveManualEdge: (sourceId: String, targetId: String) -> Unit,
+    onApproveSuggestedEdge: (String) -> Unit,
+    onRejectSuggestedEdge: (String) -> Unit,
+    onOpenFieldbook: (String?) -> Unit,
+    onOpenKnowledgeMap: () -> Unit
+) {
+    val counts = KnowledgeGraphIntegrityEngine.countByProvenance(connections)
+    val visible = KnowledgeGraphIntegrityEngine.filterConnections(connections, selectedProvenance, query)
+
+    item(key = "vault_connections_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("systems").border) {
+            CairnSectionTitle(
+                title = "Connections",
+                subtitle = "Visible provenance for every relationship — confirmed, AI-suggested, or system-derived",
+                categoryKey = "systems",
+                icon = CairnIcons.Link2,
+                badgeText = "${counts.total} links"
+            )
+            CairnSunkenBox {
+                Text(
+                    text = "Deleting a connection only removes the relationship edge — never either connected item. AI suggestions never auto-confirm.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnSelectChip(
+                    label = "All (${counts.total})",
+                    selected = selectedProvenance == null,
+                    onClick = { onSelectProvenance(null) },
+                    isEmberHighlight = selectedProvenance == null
+                )
+                CairnSelectChip(
+                    label = "Confirmed (${counts.confirmed})",
+                    selected = selectedProvenance == EdgeProvenance.USER_CONFIRMED,
+                    onClick = { onSelectProvenance(EdgeProvenance.USER_CONFIRMED) },
+                    isEmberHighlight = selectedProvenance == EdgeProvenance.USER_CONFIRMED
+                )
+                CairnSelectChip(
+                    label = "Suggested (${counts.suggested})",
+                    selected = selectedProvenance == EdgeProvenance.AI_SUGGESTED,
+                    onClick = { onSelectProvenance(EdgeProvenance.AI_SUGGESTED) },
+                    isEmberHighlight = selectedProvenance == EdgeProvenance.AI_SUGGESTED
+                )
+                CairnSelectChip(
+                    label = "System (${counts.systemDerived})",
+                    selected = selectedProvenance == EdgeProvenance.SYSTEM_DERIVED,
+                    onClick = { onSelectProvenance(EdgeProvenance.SYSTEM_DERIVED) },
+                    isEmberHighlight = selectedProvenance == EdgeProvenance.SYSTEM_DERIVED
+                )
+            }
+            if (counts.broken > 0 || rejectedCount > 0) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (counts.broken > 0) {
+                        CairnTagBadge(text = "${counts.broken} unavailable endpoint(s)", isEmber = true)
+                    }
+                    if (rejectedCount > 0) {
+                        CairnTagBadge(text = "$rejectedCount dismissed suggestion(s)")
+                    }
+                }
+            }
+            CairnSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = "Search connections, items, or origin…"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = onOpenKnowledgeMap) {
+                    Text("Open Knowledge Map")
+                }
+                CairnSecondaryButton(onClick = { onOpenFieldbook(null) }) {
+                    Text("Open Fieldbook")
+                }
+            }
+        }
+    }
+
+    if (visible.isEmpty()) {
+        item(key = "vault_connections_empty") {
+            val emptyMessage = when (selectedProvenance) {
+                EdgeProvenance.AI_SUGGESTED ->
+                    "No AI-suggested connections pending review. Cairn stays local-first and never fabricates or auto-confirms suggestions."
+                EdgeProvenance.USER_CONFIRMED ->
+                    "No manual confirmed relationships yet. Connect concepts in Mind Map to create one."
+                EdgeProvenance.SYSTEM_DERIVED ->
+                    "No canonical backlinks yet. Link guides, notes, or books inside Fieldbook to see them here."
+                null ->
+                    if (query.isNotBlank()) "No connections match \"$query\"." else "No connections recorded yet."
+            }
+            CairnEmptyState(
+                title = if (selectedProvenance == EdgeProvenance.AI_SUGGESTED) "No pending AI suggestions" else "No matching connections",
+                message = emptyMessage,
+                icon = CairnIcons.Link2,
+                categoryKey = "systems",
+                action = {
+                    CairnSecondaryButton(onClick = onOpenKnowledgeMap) {
+                        Text("Open Knowledge Map")
+                    }
+                }
+            )
+        }
+    } else {
+        items(visible, key = { "conn_${it.edgeKey}" }) { item ->
+            VaultConnectionCard(
+                item = item,
+                onRemoveManualEdge = { onRemoveManualEdge(item.sourceId, item.targetId) },
+                onApproveSuggested = { onApproveSuggestedEdge(item.edgeKey) },
+                onRejectSuggested = { onRejectSuggestedEdge(item.edgeKey) },
+                onOpenGuide = { guideId -> onOpenFieldbook(guideId) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VaultConnectionCard(
+    item: CanonicalConnectionItem,
+    onRemoveManualEdge: () -> Unit,
+    onApproveSuggested: () -> Unit,
+    onRejectSuggested: () -> Unit,
+    onOpenGuide: (String) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val (categoryKey, provIcon) = when (item.provenance) {
+        EdgeProvenance.USER_CONFIRMED -> "deep-work" to CairnIcons.CheckCircle2
+        EdgeProvenance.AI_SUGGESTED -> "joy" to CairnIcons.Sparkles
+        EdgeProvenance.SYSTEM_DERIVED -> "systems" to CairnIcons.Link2
+    }
+    val pal = style.categoryPalette(categoryKey)
+    CairnCard(borderColor = if (item.isBrokenLink) style.danger else pal.border) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = if (item.isBrokenLink) CairnIcons.AlertTriangle else provIcon,
+                contentDescription = item.provenance.label,
+                tint = if (item.isBrokenLink) style.danger else pal.ink,
+                modifier = Modifier.size(18.dp).padding(top = 2.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "${item.sourceTitle} → ${item.targetTitle}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                Text(
+                    text = "${item.relationLabel} · ${item.provenance.label} (${item.provenance.description}) · ${item.sourceOwnerLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+                if (item.isBrokenLink) {
+                    Text(
+                        text = "One linked item is missing or archived. Removing this link will not affect the other record.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.danger
+                    )
+                }
+            }
+            CairnTagBadge(
+                text = item.provenance.label,
+                tint = pal.ink,
+                background = pal.soft,
+                border = pal.border
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (item.provenance == EdgeProvenance.AI_SUGGESTED) {
+                CairnPrimaryButton(onClick = onApproveSuggested) {
+                    Text("Approve")
+                }
+                CairnSecondaryButton(onClick = onRejectSuggested) {
+                    Text("Reject")
+                }
+            }
+            if (item.canRemoveDirectly && item.isManualHabitStack) {
+                CairnSecondaryButton(onClick = onRemoveManualEdge) {
+                    Text("Remove link only")
+                }
+            } else if (item.guideIdForOpen != null) {
+                CairnSecondaryButton(onClick = { onOpenGuide(item.guideIdForOpen) }) {
+                    Text("Open Guide")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultRecentSection(
+    items: List<RecentVaultItem>,
+    onOpenCaptureInbox: () -> Unit,
+    onOpenFieldbook: (String?) -> Unit,
+    onNavigateGrowth: (GrowthHub) -> Unit
+) {
+    item(key = "vault_recent_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("rest").border) {
+            CairnSectionTitle(
+                title = "Recent",
+                subtitle = "Recently updated captures, guides, and notes across your canonical Vault",
+                categoryKey = "rest",
+                icon = CairnIcons.Clock,
+                badgeText = "${items.size} items"
+            )
+        }
+    }
+
+    if (items.isEmpty()) {
+        item(key = "vault_recent_empty") {
+            CairnEmptyState(
+                title = "Nothing recent yet",
+                message = "Save a quick capture, create a Fieldbook guide, or add a note in Things I Learned to see your recent activity here.",
+                icon = CairnIcons.Clock,
+                categoryKey = "rest",
+                action = {
+                    CairnPrimaryButton(onClick = onOpenCaptureInbox) {
+                        Text("Open Capture")
+                    }
+                }
+            )
+        }
+    } else {
+        items(items, key = { it.id }) { item ->
+            val icon = when (item.sourceKind) {
+                RecentVaultSourceKind.CAPTURE -> CairnIcons.Inbox
+                RecentVaultSourceKind.FIELDBOOK -> CairnIcons.BookOpen
+                RecentVaultSourceKind.LEARNED -> CairnIcons.Sparkles
+                RecentVaultSourceKind.NODE -> CairnIcons.Layers
+            }
+            val categoryKey = when (item.sourceKind) {
+                RecentVaultSourceKind.CAPTURE -> "systems"
+                RecentVaultSourceKind.FIELDBOOK -> "learning"
+                RecentVaultSourceKind.LEARNED -> "learning"
+                RecentVaultSourceKind.NODE -> "deep-work"
+            }
+            VaultCompactRow(
+                title = item.title,
+                subtitle = item.subtitle,
+                badge = item.statusLabel,
+                categoryKey = categoryKey,
+                icon = icon,
+                onClick = {
+                    when (item.sourceKind) {
+                        RecentVaultSourceKind.CAPTURE -> onOpenCaptureInbox()
+                        RecentVaultSourceKind.FIELDBOOK -> onOpenFieldbook(item.canonicalId)
+                        RecentVaultSourceKind.LEARNED -> onNavigateGrowth(GrowthHub.THINGS_LEARNED)
+                        RecentVaultSourceKind.NODE -> onNavigateGrowth(GrowthHub.MINDMAP)
+                    }
+                }
             )
         }
     }
