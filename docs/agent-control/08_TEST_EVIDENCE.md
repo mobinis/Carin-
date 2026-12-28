@@ -16,15 +16,16 @@
 | `TST-0002` | `python3 scripts/quality/validate-test-inventory.py` | `PASS` | `0` | `kotlin_unit_files: 124`, `kotlin_unit_test_annotations: 1204`, `android_test_files: 15`, `android_test_annotations: 81`, `android_test_discovered_methods: 81`, `errors: []` | Inventory check only; does NOT execute any Kotlin tests. |
 | `TST-0003` | `python3 native/scripts/check_kotlin_syntax.py native/app/src` | `PASS` | `0` | `OK: 0 syntax/duplicate traps across 376 Kotlin file(s).` | Heuristic syntax script only; NOT a substitute for `kotlinc`/Gradle compilation. |
 | `TST-0004` | `python3 native/scripts/check_static_quality.py` | `PASS` | `0` | `OK: 0 static quality violations across 237 main, 124 unit test, and 15 androidTest file(s).` | Static rules only; does NOT catch type/import errors across Prompt 9/10. |
-| `TST-0005` | `node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js` | `PARTIAL` | `0` | Exit code `0`; stdout truncated at 600 chars after the first 3 `ok` subtests. | Exact total subtest count NOT available from truncated capture; do NOT fabricate a total count. Re-run with full capture if exact count is needed. |
+| `TST-0005` | `node --test scripts/quality/sync-bugs-to-github-issues.test.js scripts/quality/upsert-pr-comment.test.js` | `PASS` | `0` | `# tests 17`, `# pass 17`, `# fail 0`, `# skipped 0`, `duration_ms 265.78` | Re-run untruncated (replaces prior Phase 0 `PARTIAL` truncation). Node QA scripts only; not Android runtime. |
 | `TST-0006` | `bash -n scripts/quality/*.sh native/scripts/*.sh` | `PASS` | `0` | Empty stdout (syntax check clean). | Syntax-only check; scripts were not executed. |
 | `TST-0007` | `sha256sum docs/spec/Cairn_Master_Manager_Specification.pdf` | `PASS` | `0` | `d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a` (`9818343` bytes, `412` pp.) | Byte-for-byte canonical PDF verification. |
+| `TST-0101` | `bash scripts/quality/run-qa.sh --tier 1` | `PASS` | `0` | `OVERALL: OK (all Tier 1 checks passed)` — `20/20` checks passed (skills/links, strict guardrails `blocking=0/review_required=0/warnings=0`, change-impact planner, Kotlin syntax 376 files, static quality, test inventory, `bash -n`, 11 Python self-tests, chaos mock-adb tests, Node `17/17`). Output: `native/app/build/reports/qa-lab/`. | Static/self-test QA Lab only; `guardrails.md` confirms `JDK=False · SDK=False · ADB=False · KVM=False`. |
 
 ## Intentionally Not Executed / Blocked Checks
 
 | Check ID | Target / Command | Result | Blocker / Reason | Required Next Step |
 |---|---|---|---|---|
-| `TST-0101` | `bash scripts/quality/run-qa.sh --tier 1` | `NOT_RUN` | Intentionally skipped in Phase 0 read-only audit because script writes to `native/app/build/reports/qa-lab` and runs `rm -f /tmp/cairn_qa_step.log`. | Execute during `TASK-0002` when write-enabled QA outputs are authorized. |
+| `TST-0101` | `bash scripts/quality/run-qa.sh --tier 1` | `PASS` | Promoted to executed checks table above (`20/20` Tier 1 checks passed, `exit=0`). | Run Tier 2/3 in GitHub Actions CI with JDK 17 + Android SDK 36 (`TASK-0002`). |
 | `TST-0102` | `cd native && ./gradlew :app:assembleDebug --no-daemon` | `BLOCKED` | Missing JDK 17, Gradle, and Android SDK 36 locally. | Execute in GitHub Actions CI or JDK 17 + Android SDK 36 host (`TASK-0002`). |
 | `TST-0103` | `cd native && ./gradlew :app:testDebugUnitTest --no-daemon` | `BLOCKED` | Missing JDK 17, Gradle, and Android SDK 36 locally (124 unit files / 1,204 `@Test` annotations unexecuted). | `TASK-0002`. |
 | `TST-0104` | `cd native && ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon` | `BLOCKED` | Missing JDK 17, Gradle, and Android SDK 36 locally. | `TASK-0002`. |
@@ -46,4 +47,4 @@
 
 ## Integrity & Anti-Fabrication Statement
 
-No Android compilation, unit test, lint check, instrumentation test, screenshot diff, or device smoke test was executed during Phase 0. Do NOT interpret the 6 passing static scripts above as Android build or runtime verification.
+No Android compilation, unit test, lint check, instrumentation test, screenshot diff, or device smoke test was executed locally. Do NOT interpret passing static/Tier 1 QA Lab scripts above as Android build or runtime verification.

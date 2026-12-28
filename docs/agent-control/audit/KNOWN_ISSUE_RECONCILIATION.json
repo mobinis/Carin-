@@ -15,7 +15,7 @@
     "NOT RE-TESTED",
     "NOT APPLICABLE"
   ],
-  "environment_note": "Static checks TST-0001 through TST-0007 ran locally (with node --test stdout truncation caveat on TST-0005). Android compile, unit, lint, instrumentation, and device checks (TST-0102–TST-0109) are BLOCKED.",
+  "environment_note": "Static checks TST-0001 through TST-0007 (including untruncated node --test 17/17) and TST-0101 (bash scripts/quality/run-qa.sh --tier 1, 20/20 pass) ran locally with exit=0. Android compile, unit, lint, instrumentation, and device checks (TST-0102–TST-0109) remain BLOCKED.",
   "items": [
     {
       "id": "HIST-RUN-109",
@@ -253,12 +253,12 @@
     },
     {
       "id": "FND-0006",
-      "source": "05_FINDINGS_REGISTER.md; AlarmReceiver.kt:257; DeviceProtectedAlarmStore.kt:454-458",
-      "title": "AlarmReceiver.kt:257 empty catch (_: Throwable) and DeviceProtectedAlarmStore.kt:454-458 primary file read before AtomicFile.openRead()",
-      "recorded_status": "verified defect (HIGH)",
+      "source": "05_FINDINGS_REGISTER.md; AlarmReceiver.kt:257-259; DeviceProtectedAlarmStore.kt:453-459",
+      "title": "AlarmReceiver.kt:257-259 drops Throwable after finishing pendingResult; DeviceProtectedAlarmStore.kt:453-459 primary read reclassified as intentional safeguard",
+      "recorded_status": "verified defect (MEDIUM) / safeguard disproven",
       "classification": "UNRESOLVED",
-      "current_evidence": "Verified directly in live Kotlin source; silent exception swallowing risks missed alarms and primary read bypasses AtomicFile backup recovery semantics.",
-      "next_action": "Fix and cover with regression tests in TASK-0006 / TASK-0011."
+      "current_evidence": "DeviceProtectedAlarmStore.kt:453-459 intentionally reads the primary file before AtomicFile.openRead() to prevent AndroidX core:1.15.0 from deleting corrupt primary evidence or overwriting a valid primary with a stale .bak (NOT a defect). AlarmReceiver.kt:257-259 calls runCatching { pendingResult?.finish() } without logging the Throwable.",
+      "next_action": "Keep DeviceProtectedAlarmStore.kt safeguard untouched. Consider safe diagnostic logging inside AlarmReceiver.kt:257-259 when Android CI tests can run (TASK-0006 / TASK-0011)."
     },
     {
       "id": "FND-0007",
@@ -355,27 +355,27 @@
       "source": "05_FINDINGS_REGISTER.md; MainActivity.kt:1170; plugins/PluginExportContext.kt:272",
       "title": "Legacy Things module inside GrowthHub has no canonical mapping in 5-space IA (PDF p. 217/289)",
       "recorded_status": "unresolved investigation (LOW)",
-      "classification": "UNRESOLVED",
-      "current_evidence": "Present in MainActivity.kt:1170 and PluginExportContext.kt:272 without target destination decision.",
-      "next_action": "Confirm canonical destination before Phase 6 refactor (TASK-0009 / OQ-0007)."
+      "classification": "NOT APPLICABLE",
+      "current_evidence": "Clarified in live source (OQ-0007): no standalone ambiguous Things module exists. GrowthHub contains GrowthHub.THINGS_LEARNED ('Things I Learned · Active Recall', AppState.learnedItems, shared between Learn -> Recall and Vault -> Knowledge) and 'Things I Want To Do' (GrowthScreen.kt:4656, independent wishlist).",
+      "next_action": "Preserve both surfaces with their distinct canonical meanings in TASK-0007 / TASK-0008 / TASK-0009."
     },
     {
       "id": "FND-0018",
       "source": "05_FINDINGS_REGISTER.md; WholeLifeDomainCatalog.kt:46",
-      "title": "'ai_hub' appears only as a comment in WholeLifeDomainCatalog.kt:46, not as a NavHost route",
+      "title": "'ai_hub' appears only as a comment in WholeLifeDomainCatalog.kt:46, not as a NavHost route or caller",
       "recorded_status": "false positive/disproven",
       "classification": "NOT APPLICABLE",
-      "current_evidence": "Live MainActivity.kt contains 15 composable routes; 'ai_hub' is absent as a registered route.",
-      "next_action": "None unless historical API 35 test still targets 'ai_hub' (verify in TASK-0002)."
+      "current_evidence": "Full grep across native/app/src/ confirms zero live callers, routes, deep links, or tests reference 'ai_hub'.",
+      "next_action": "Confirm via API 35 instrumentation CI (TASK-0002)."
     },
     {
       "id": "FND-0019",
-      "source": "05_FINDINGS_REGISTER.md; scripts/quality/run-qa.sh; TST-0005",
-      "title": "scripts/quality/run-qa.sh intentionally NOT_RUN in Phase 0 and TST-0005 node --test stdout truncated at 600 chars",
-      "recorded_status": "verified limitation (INFO)",
-      "classification": "NOT APPLICABLE",
-      "current_evidence": "run-qa.sh writes native/app/build/reports/qa-lab and deletes /tmp/cairn_qa_step.log so it was skipped to keep Phase 0 read-only. node --test returned RC=0 with only first 3 ok subtests visible (exact total NOT claimed).",
-      "next_action": "Record full output in TASK-0002 CI environment."
+      "source": "05_FINDINGS_REGISTER.md; scripts/quality/run-qa.sh; TST-0005; TST-0101",
+      "title": "scripts/quality/run-qa.sh --tier 1 and full untruncated TST-0005 node --test executed and passed",
+      "recorded_status": "false positive/disproven (INFO)",
+      "classification": "FIXED",
+      "current_evidence": "TST-0005 passed 17/17 subtests (265.78 ms, exit=0). TST-0101 (bash scripts/quality/run-qa.sh --tier 1) passed 20/20 checks (exit=0, OVERALL: OK). Android/CI checks remain BLOCKED locally (FND-0001).",
+      "next_action": "Run Tier 2/3 in GitHub Actions CI (TASK-0002)."
     }
   ]
 }

@@ -25,9 +25,9 @@
 | Category | Verified Count | Source |
 |---|---|---|
 | Main Kotlin files (`native/app/src/main`) | `237` | `python3 native/scripts/check_static_quality.py` |
-| — `ui/screens/` | `57` | Direct directory inspection |
-| — `ui/components/` | `19` | Direct directory inspection |
-| — Non-screen / non-component main Kotlin files | `157` | Prior inspection (`57 + 19 + 157 = 233`; 4 files outside those counted buckets — exact 4 paths not broken out here) |
+| — `ui/screens/` | `61` | Live directory breakdown (`MainActivity.kt` 1, `SelfCareHeroApp.kt` 1, `alarms` 12, `data` 9, `domain` 93, `importexport` 1, `plugins` 13, `ui` 26, `ui/components` 19, `ui/screens` 61, `widget` 1 = `237`) |
+| — `ui/components/` | `19` | Live directory breakdown |
+| — Other `main` Kotlin files (`ui`, `domain`, `plugins`, `alarms`, `data`, root, `importexport`, `widget`) | `157` | Exact sum verified: `26 + 93 + 13 + 12 + 9 + 2 + 1 + 1 = 157`; `61 + 19 + 157 = 237` (`OQ-0012` resolved) |
 | Unit test Kotlin files (`native/app/src/test`) | `124` (`1,204` `@Test` annotations) | `python3 scripts/quality/validate-test-inventory.py` |
 | Instrumentation test Kotlin files (`native/app/src/androidTest`) | `15` (`81` `@Test` annotations / `81` discovered methods) | `python3 scripts/quality/validate-test-inventory.py` |
 | Total Kotlin files checked for syntax | `376` (`237 + 124 + 15`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
@@ -68,9 +68,10 @@
   - `WholeLifeDomainCatalog.kt` (1,096L): **16 `wl_*` domains**.
   - `domain/Models.kt`: **12 `dom_*` IDs + 12 `*DomainConfidence` fields** (read by `TodayScreen.kt` chips, never written anywhere).
 - **Prompt 9 AI Gateway:** Legacy AI (`CairnAgentHarnessEngine`, `CloudAiHubEngine`, `ManualAiHandoffEngine`, `WholeAppControlRegistry`, `AiHubV3Screen`, `AiCommandCenterScreen`, 20+ retired files) replaced by bounded `AiGatewayEngine` + `AiGatewayTransport` + `SensitiveDataSanitizer.kt` + `SafeJsonSupport.kt`. Status is **uncompiled locally** (`PARTIALLY VERIFIED`).
-- **Prompt 10 Engines:** `ProgressOsEngine.kt` (235L), `LearningOsEngine.kt` (221L), `LearningHierarchyEngine.kt` (181L) exist with **zero callers in `main`**. `ProgressOsEngine.kt` has no-op stubs (`recordActivity`, `recordCompletion`), `streakDays = longestStreak`, `learnedAt` overwritten on every review, and streak phrasing.
-- **Widget & Notifications:** `SelfCareHeroWidgetProvider.kt` (107L) has action allowlist and `pinLockEnabled` redaction, but surfaces `Streak` and `coins` when unlocked (tension with PDF principle #5). `AlarmReceiver.kt` (484L) has non-null `onReceive(context: Context, intent: Intent)` at L27, but an empty `catch (_: Throwable)` at L257. `DeviceProtectedAlarmStore.kt` (664L) implements `DirectBootRecoverySource` and `DirectBootLoadResult.Corrupt` with `loadWithRecovery(...)` at L460.
-- **Mind Map & Legacy Modules:** `MindMapEngine.kt` (1,214L) has 12 top-level declarations. `WorkoutTimerConfig` is at `domain/Models.kt:819`. Legacy `Things` module lives inside `GrowthHub` (`MainActivity.kt:1170`, `plugins/PluginExportContext.kt:272`).
+- **Prompt 10 Engines:** `ProgressOsEngine.kt` (235L), `LearningOsEngine.kt` (221L), `LearningHierarchyEngine.kt` (181L) exist with **zero references anywhere in `native/app/src/`** (neither `main` nor `test`; `N-P10ORPHAN-01`). `ProgressOsEngine.kt` has no-op stubs (`recordActivity`, `recordCompletion`), `streakDays = longestStreak`, `learnedAt` overwritten on every review, and streak phrasing.
+- **Widget & Notifications:** `SelfCareHeroWidgetProvider.kt` (107L) has action allowlist and `pinLockEnabled` redaction, but surfaces `Streak` and `coins` when unlocked (tension with PDF principle #5). `AlarmReceiver.kt:257-259` catches `Throwable` and calls `runCatching { pendingResult?.finish() }` without diagnostic logging. `DeviceProtectedAlarmStore.kt:453-459` **intentionally** reads the primary file before `AtomicFile.openRead()` to prevent AndroidX `core:1.15.0` from deleting corrupt primary evidence or overwriting a valid primary with a stale `.bak` (reclassified as NOT a defect).
+- **Mind Map & Legacy `Things` Surfaces:** `MindMapEngine.kt` (1,214L) has 12 top-level declarations. `WorkoutTimerConfig` is at `domain/Models.kt:819`. Legacy `Things` surfaces in `GrowthHub` are confirmed as `GrowthHub.THINGS_LEARNED` (`"Things I Learned · Active Recall"`, shared canonically between Learn & Vault via `AppState.learnedItems`) and `"Things I Want To Do"` (`GrowthScreen.kt:4656`, wishlist with optional convert-to-goal).
+- **Tier 1 QA Lab Status:** `bash scripts/quality/run-qa.sh --tier 1` (`TST-0101`) **PASSED `20/20`** (`exit=0`), including strict AI-agent guardrails (`blocking=0/review_required=0/warnings=0`) and `17/17` Node tests (`TST-0005`). Android/CI/emulator lanes remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`).
 
 ---
 
