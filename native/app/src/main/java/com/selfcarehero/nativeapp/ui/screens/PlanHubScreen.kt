@@ -49,6 +49,7 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 fun PlanHubScreen(
     viewModel: SanctuaryViewModel,
     onOpenTimeBlocking: () -> Unit,
+    onOpenTimeBlockingForDate: (String?) -> Unit = { onOpenTimeBlocking() },
     onNavigate: (SanctuaryRoute) -> Unit,
     onNavigateGrowth: (GrowthHub) -> Unit
 ) {
@@ -127,7 +128,7 @@ fun PlanHubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Goals, tasks & reviews",
+                        text = "Calendar, timeline, tasks, projects, roadmap & insights",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
                         color = style.text2,
@@ -143,48 +144,86 @@ fun PlanHubScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(PlanSection.entries, key = { it.id }) { section ->
+                    item(key = "plan_primary_calendar") {
                         CairnSelectChip(
-                            label = section.label,
-                            selected = activeSection == section,
-                            onClick = { activeSectionId = section.id },
-                            isEmberHighlight = activeSection == section
+                            label = "Calendar",
+                            selected = activeSection == PlanSection.CALENDAR,
+                            onClick = { activeSectionId = PlanSection.CALENDAR.id },
+                            isEmberHighlight = activeSection == PlanSection.CALENDAR
                         )
                     }
-                }
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    item(key = "plan_jump_timeline") {
+                    item(key = "plan_primary_timeline") {
                         CairnSelectChip(
                             label = "Timeline",
                             selected = false,
                             onClick = onOpenTimeBlocking
                         )
                     }
-                    item(key = "plan_jump_projects") {
+                    item(key = "plan_primary_tasks") {
+                        CairnSelectChip(
+                            label = "Tasks",
+                            selected = activeSection == PlanSection.TASKS_ROUTINES,
+                            onClick = { activeSectionId = PlanSection.TASKS_ROUTINES.id },
+                            isEmberHighlight = activeSection == PlanSection.TASKS_ROUTINES
+                        )
+                    }
+                    item(key = "plan_primary_projects") {
                         CairnSelectChip(
                             label = "Projects",
                             selected = activeSection == PlanSection.GOALS_PROJECTS && goalsSubTab == "projects",
                             onClick = {
                                 goalsSubTab = "projects"
                                 activeSectionId = PlanSection.GOALS_PROJECTS.id
-                            }
+                            },
+                            isEmberHighlight = activeSection == PlanSection.GOALS_PROJECTS && goalsSubTab == "projects"
                         )
                     }
-                    item(key = "plan_jump_roadmap") {
+                    item(key = "plan_primary_roadmap") {
                         CairnSelectChip(
                             label = "Roadmap",
                             selected = false,
                             onClick = { onNavigateGrowth(GrowthHub.ROADMAP) }
                         )
                     }
-                    item(key = "plan_jump_insights") {
+                    item(key = "plan_primary_insights") {
                         CairnSelectChip(
                             label = "Insights",
                             selected = false,
                             onClick = { onNavigate(SanctuaryRoute.INSIGHTS) }
+                        )
+                    }
+                }
+                Text(
+                    text = "More views:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text3
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item(key = "plan_more_overview") {
+                        CairnSelectChip(
+                            label = "Overview",
+                            selected = activeSection == PlanSection.OVERVIEW,
+                            onClick = { activeSectionId = PlanSection.OVERVIEW.id }
+                        )
+                    }
+                    item(key = "plan_more_goals") {
+                        CairnSelectChip(
+                            label = "Goals",
+                            selected = activeSection == PlanSection.GOALS_PROJECTS && goalsSubTab != "projects",
+                            onClick = {
+                                goalsSubTab = "goals"
+                                activeSectionId = PlanSection.GOALS_PROJECTS.id
+                            }
+                        )
+                    }
+                    item(key = "plan_more_reviews") {
+                        CairnSelectChip(
+                            label = "Reviews",
+                            selected = activeSection == PlanSection.REVIEWS,
+                            onClick = { activeSectionId = PlanSection.REVIEWS.id }
                         )
                     }
                 }
@@ -224,7 +263,8 @@ fun PlanHubScreen(
             PlanSection.CALENDAR -> planCalendarSection(
                 snapshot = snapshot,
                 viewModel = viewModel,
-                onOpenTimeBlocking = onOpenTimeBlocking
+                onOpenTimeBlocking = onOpenTimeBlocking,
+                onOpenTimeBlockingForDate = onOpenTimeBlockingForDate
             )
             PlanSection.REVIEWS -> planReviewsSection(
                 snapshot = snapshot,

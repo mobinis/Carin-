@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -58,15 +59,22 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         SyntheticQaHarness.resetSharedAppStorage(context)
     }
 
+    private fun openSpaceFromDock(navGroupId: String) {
+        composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+        composeRule.onNodeWithTag("space_dock_$navGroupId").performClick()
+        composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+    }
+
     @Test
     fun rapidWholeAppTabAndMoreMenuChaosWithRecreationsSurvivesWithoutCrash() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
 
-            // Rapidly thrash all primary tabs twice in a row
+            // Rapidly thrash all primary spaces via the expandable dock twice in a row
             repeat(2) {
-                listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
-                    composeRule.onNodeWithContentDescription(tab).performClick()
+                listOf("plan", "learn", "vault", "you", "today").forEach { spaceId ->
+                    openSpaceFromDock(spaceId)
                     composeRule.waitForIdle()
                 }
             }
@@ -82,7 +90,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
                 composeRule.onNodeWithText(title).performScrollTo().performClick()
                 composeRule.waitForIdle()
-                composeRule.onNodeWithContentDescription("Today").performClick()
+                openSpaceFromDock("today")
                 composeRule.waitForIdle()
             }
         }
@@ -189,8 +197,8 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset launch")
 
             // Verify heavy time blocks render & scroll inside Plan -> Calendar and Time Blocking
-            composeRule.onNodeWithContentDescription("Plan").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Goals, tasks & reviews"), timeoutMillis = 8_000L)
+            openSpaceFromDock("plan")
+            composeRule.waitUntilAtLeastOneExists(hasText("Calendar, timeline, tasks, projects, roadmap & insights"), timeoutMillis = 8_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Calendar")
             assertTrue(
                 "Plan Calendar must render seeded 'Heavy Block #' items",
@@ -203,8 +211,8 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Heavy Block #", substring = true)
             )
 
-            // Quick Add FAB is intentionally hidden on Time Blocking; return Home Today first.
-            composeRule.onNodeWithContentDescription("Today").performClick()
+            // Quick Add FAB is intentionally hidden on Time Blocking; return Home first.
+            openSpaceFromDock("today")
             CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return before Quick Add")
 
             // Verify heavy reminders render & scroll inside Reminders -> Alarms -> Quick Alerts
@@ -220,7 +228,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             )
 
             // Verify heavy journal entries render & scroll inside You -> Reflect & Journal -> Entries
-            composeRule.onNodeWithContentDescription("You").performClick()
+            openSpaceFromDock("you")
             CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 8_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Open Reflect & Journal")
             composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
@@ -230,9 +238,9 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Stress reflection #", substring = true)
             )
 
-            // Verify UI stays responsive on return to Home Today
-            composeRule.onNodeWithContentDescription("Today").performClick()
-            CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return to Today")
+            // Verify UI stays responsive on return to Home
+            openSpaceFromDock("today")
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return to Home")
             composeRule.onNodeWithContentDescription("More Options").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)

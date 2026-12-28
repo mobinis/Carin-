@@ -3,11 +3,13 @@ package com.selfcarehero.nativeapp
 import android.content.Intent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -37,31 +39,41 @@ class CairnEndToEndJourneysInstrumentationTest {
         SyntheticQaHarness.resetSharedAppStorage(context)
     }
 
+    private fun openSpaceFromDock(navGroupId: String) {
+        composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+        composeRule.onNodeWithTag("space_dock_$navGroupId").performClick()
+        composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+    }
+
     @Test
     fun coldLaunchHomeNavigatesAcrossAllPrimaryTabsWithoutError() {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
-            composeRule.onNodeWithContentDescription("Today").assertExists()
-            composeRule.onNodeWithContentDescription("Plan").assertExists()
-            composeRule.onNodeWithContentDescription("Learn").assertExists()
-            composeRule.onNodeWithContentDescription("Vault").assertExists()
-            composeRule.onNodeWithContentDescription("You").assertExists()
+            composeRule.onNodeWithTag("floating_dock_toggle").assertExists()
 
-            composeRule.onNodeWithContentDescription("Plan").performClick()
+            // Verify all five PDF spaces exist inside the expandable dock grid
+            composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+            listOf("today", "plan", "learn", "vault", "you").forEach { id ->
+                composeRule.onNodeWithTag("space_dock_$id").assertExists()
+            }
+            composeRule.onNodeWithTag("space_dock_plan").performClick()
+            composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Learn").performClick()
+            openSpaceFromDock("learn")
             CairnUiTestDriver.requireTextVisible(composeRule, "Personal Development & Psychology", timeoutMs = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Vault").performClick()
+            openSpaceFromDock("vault")
             CairnUiTestDriver.requireTextVisible(composeRule, "Notes, records & resources", timeoutMs = 8_000L)
 
-            composeRule.onNodeWithContentDescription("You").performClick()
+            openSpaceFromDock("you")
             CairnUiTestDriver.requireTextVisible(composeRule, "Money & Venture Pillar", timeoutMs = 8_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Reflect & Journal", timeoutMs = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Today").performClick()
-            CairnUiTestDriver.assertOnHomeToday(composeRule, "Primary tab cycle return to Today")
+            openSpaceFromDock("today")
+            CairnUiTestDriver.assertOnHomeToday(composeRule, "Primary tab cycle return to Home")
             composeRule.waitForIdle()
         }
     }

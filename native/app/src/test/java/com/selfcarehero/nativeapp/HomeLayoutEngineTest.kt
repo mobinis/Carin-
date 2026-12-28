@@ -27,10 +27,12 @@ class HomeLayoutEngineTest {
     @Test
     fun hidingAdaptiveSectionIsPresentationOnlyAndRestorable() {
         val prefs = HomeLayoutEngine.defaultPrefs()
-        val hidden = HomeLayoutEngine.toggleHide(prefs, "weekly-quests-strip")
-        assertFalse(HomeLayoutEngine.isSectionVisible(hidden, "weekly-quests-strip"))
-        val restored = HomeLayoutEngine.toggleHide(hidden, "weekly-quests-strip")
-        assertTrue(HomeLayoutEngine.isSectionVisible(restored, "weekly-quests-strip"))
+        val hidden = HomeLayoutEngine.toggleHide(prefs, "today-learn-you-strip")
+        assertFalse(HomeLayoutEngine.isSectionVisible(hidden, "today-learn-you-strip"))
+        val preview = HomeLayoutEngine.describeRestoreChanges(hidden)
+        assertTrue(preview.contains("show 1 hidden card(s)"))
+        val restored = HomeLayoutEngine.toggleHide(hidden, "today-learn-you-strip")
+        assertTrue(HomeLayoutEngine.isSectionVisible(restored, "today-learn-you-strip"))
     }
 
     @Test
@@ -79,7 +81,7 @@ class HomeLayoutEngineTest {
     fun serializationRoundTripAndMalformedFallbackAreSafe() {
         val custom = HomeLayoutPrefs(
             pinnedIds = listOf("command-center", "life-toolkit-grid"),
-            hiddenIds = listOf("weekly-quests-strip", "alarm-banner"),
+            hiddenIds = listOf("today-learn-you-strip", "weekly-quests-strip", "alarm-banner"),
             orderIds = HomeLayoutEngine.ALL_SECTIONS.map { it.id }.reversed(),
             cardSizes = mapOf("life-toolkit-grid" to HomeLayoutEngine.SIZE_COMPACT),
             autoArrangePaused = true
@@ -89,7 +91,8 @@ class HomeLayoutEngineTest {
         assertTrue(parsed.autoArrangePaused)
         assertTrue(HomeLayoutEngine.isCompact(parsed, "life-toolkit-grid"))
         assertFalse(parsed.hiddenIds.contains("alarm-banner"))
-        assertTrue(parsed.hiddenIds.contains("weekly-quests-strip"))
+        assertFalse(parsed.hiddenIds.contains("weekly-quests-strip"))
+        assertTrue(parsed.hiddenIds.contains("today-learn-you-strip"))
 
         val corrupt = buildJsonObject { put("pinnedIds", JsonPrimitive("not-an-array")) }
         val fallback = HomeLayoutEngine.parsePrefs(corrupt)

@@ -108,6 +108,8 @@ import kotlinx.coroutines.delay
 fun TimeBlockingScreen(
     viewModel: SanctuaryViewModel,
     onNavigate: (SanctuaryRoute) -> Unit = {},
+    initialDate: String? = null,
+    onConsumeInitialDate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
@@ -116,7 +118,13 @@ fun TimeBlockingScreen(
     val stateLoadError by viewModel.stateLoadError.collectAsState()
     val timeBlockSlotContributions by viewModel.timeBlockSlotContributions.collectAsState()
     var today by remember { mutableStateOf(DateTimeUtils.todayStr()) }
-    var selectedDate by rememberSaveable { mutableStateOf(today) }
+    var selectedDate by rememberSaveable { mutableStateOf(initialDate?.takeIf { it.isNotBlank() } ?: today) }
+    LaunchedEffect(initialDate) {
+        if (!initialDate.isNullOrBlank()) {
+            selectedDate = initialDate
+            onConsumeInitialDate()
+        }
+    }
     var mainTab by rememberSaveable { mutableStateOf("today") }
     val activeTab = remember(mainTab) { TimeBlockingAlmanacEngine.normalizeTab(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {

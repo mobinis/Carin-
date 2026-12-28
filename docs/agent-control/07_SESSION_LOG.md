@@ -108,3 +108,47 @@
 - **Not Executed / Blocked:** Android Gradle compilation, unit tests, lint, and API 35 emulator checks remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phases 1–4 are honestly marked **`IMPLEMENTED_UNVERIFIED`**.
 - **Handover Next Step:** Push Phases 1–4 together via the GitHub button so GitHub Actions CI (`repo-checks.yml`, `native.yml`, `cairn-qa-emulator.yml`) runs compile/unit/lint/emulator verification before moving to **Phase 5 (`TASK-0008` — Vault Knowledge Studio & Knowledge Map)**.
 
+## Session 2026-12-28 (Follow-up 3) — Verbatim PDF Recheck & Deviation Fix Pass (`TASK-0004`–`TASK-0007`)
+- **User Instruction:** Recheck and fix everything implemented in Phases 1–4 strictly against verbatim pages of `docs/spec/Cairn_Master_Manager_Specification.pdf`.
+- **Source Verification:** Decoded all `412/412` PDF pages to temporary `/tmp/cairn_pdf/` text (cleaned up after verification) and cross-checked Phases 1–4 directly against PDF pp. `7`, `225–226`, `232–234`, `236`, `238`, `246–247`, `253`, and `255`.
+- **Concrete Deviations Caught & Fixed:**
+  - **Phase 1 (`GlobalModals.kt`, `MainActivity.kt:1430`):** Made `UniversalQuickAddDialog` context-aware per active space (`Home`, `Plan`, `Learn`, `Vault`, `You`) with space-appropriate ordering, default selection, and subtitle (`PDF p. 7 §3.3 & p. 226`).
+  - **Phase 2 (`HomeLayoutEngine.kt`, `HomeLayoutCustomizeDialog.kt`, `HomeLayoutEngineTest.kt`):** Removed fake/unwired Move Up/Down, Compact/Standard, and unwired Hide buttons from `HomeLayoutCustomizeDialog.kt`; restricted hiding strictly to the 8 sections actually gated in `TodayScreen.kt` (`hideWiredInUi`); added reversible **Restore Layout** preview confirmation (`Cancel` / `Confirm Restore`) showing `HomeLayoutEngine.describeRestoreChanges(prefs)` (`PDF p. 234`); updated `HomeLayoutEngineTest.kt` round-trip test to use wired `"today-learn-you-strip"` and assert unwired `"weekly-quests-strip"` / non-hideable `"alarm-banner"` are dropped.
+  - **Phase 3 (`PlanExecutionSummaryEngine.kt`, `PlanHubScreen.kt`, `PlanSectionViews.kt`, `PlanExecutionSummaryEngineTest.kt`):**
+    - Removed leaked Kotlin identifier `"estimatedDurationMinutes"` from `ruleDescription` (plain language).
+    - Added `differenceMinutes` (`actual - planned`), `formatSignedMinutes`, `overlapCount`, and `detectOverlapBlockIds` (excluding nested sub-blocks whose parent is present in the same day list) (`PDF pp. 238, 246`).
+    - Caught & fixed missing `import androidx.compose.runtime.remember` compile bug in `PlanSectionViews.kt`.
+    - Added `"Jump to view:"` label in `PlanHubScreen.kt`.
+    - Made `cal_multiday_timeline` day cards clickable (`Role.Button`, `48dp`+ target), added `NOW`, `overlap`, and `Diff` readouts, and wired `resolveLinkedItemLabel(...)` for linked blocks (`PDF pp. 236, 238, 246`).
+    - Wired `hasDependencyCycle(...)` over `snapshot.roadmapStepsByGoalId` inside `planReviewsSection` (`review_planned_vs_actual`) with calm cycle warning.
+    - Added `overlapDetectionFlagsConflictingBlocksOnly` and `differenceMinutes`/plain-language assertions in `PlanExecutionSummaryEngineTest.kt` (now `5` `@Test`s).
+  - **Phase 4 (`ProgressOsEngine.kt`, `LearnHubScreen.kt`, `ProgressOsEngineTest.kt`):**
+    - Removed `masteryClaimed = safeDem > 0` shortcut (`PDF pp. 253, 255`); replaced with `hasCandidateEvidence: Boolean` and `evidenceStatusLabel` (`"Candidate evidence"` vs `"Building"`).
+    - Added `"Studio areas:"` label and all **7** PDF areas verbatim (`Discover`, **`My Paths`**, `Lessons`, `Labs`, `Challenges` → canonical `"scenarios"`, `Projects`, **`My Progress`** toggle) (`PDF p. 247`).
+    - Wired live `ProgressOsEngine.getProgressSummary(...)` inside the expandable **My Progress** detail panel (zero orphaned helpers).
+    - Updated `ProgressOsEngineTest.kt` to assert `hasCandidateEvidence`, `evidenceStatusLabel`, and `"not definitive mastery"` copy.
+- **Honest Preserved Compatibility Constraint (`OQ-0009`):** `SanctuaryBottomBar` retains the visible `"Today"` label rather than `"Home"` because 4 existing tests (`AccessibilityAndScaleComplianceTest.kt:154`, `ComposeNavigationAndDeepLinkRobolectricTest.kt:111,160`, `CairnEndToEndJourneysInstrumentationTest.kt:44,63`, `CairnAggressiveEmulatorChaosInstrumentationTest.kt:85,207,234`) assert `onNodeWithContentDescription("Today")`. Splitting visible vs spoken labels (`"Home"` vs `"Today"`) would violate PDF Principle #11; renaming requires migrating those 4 tests together.
+- **Protected Invariants Untouched:** Room schema v5 (`5.json`), Keystore/PIN/biometric ciphers, Direct Boot storage (`DeviceProtectedAlarmStore.kt:453-459`), `AndroidManifest.xml`, `io.github.mobinis.cairn`, signing config, `docs/spec/Cairn_Master_Manager_Specification.pdf`, and root `src/` preview.
+- **Verification Run:**
+  - `bash scripts/quality/run-qa.sh --tier 1`: **`20/20 PASS`** (`exit=0`, `OVERALL: OK`, includes Kotlin syntax trap checker, static quality policy, test inventory integrity, strict guardrails, and Node `17/17`).
+  - Targeted grep across modified UI files: **`0` raw colors / `FontWeight.Black`**, **`0` leaked Kotlin property names in user-facing strings**, **`0` orphaned helpers** across `resolveLinkedItemLabel`, `hasDependencyCycle`, `detectOverlapBlockIds`, `getProgressSummary`, and `describeRestoreChanges`.
+- **Not Executed / Blocked:** Android Gradle compilation, unit tests, lint, and API 35 emulator checks remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phases 1–4 remain honestly **`IMPLEMENTED_UNVERIFIED`** until pushed to GitHub Actions CI.
+
+## Session 2026-12-28 (Follow-up 4) — Strict Verbatim PDF Gap Closure (`TASK-0004`–`TASK-0007`)
+- **User Instruction:** Recheck and fix remaining deviations strictly against the canonical PDF (`docs/spec/Cairn_Master_Manager_Specification.pdf`) rather than deferring them.
+- **Root Gaps Found & Closed:**
+  1. **Compact-When-Closed Floating Expandable Dock + `"Home"` Naming (`PDF p. 119` & `p. 42 §1.2`):**
+     - `AppShellChrome.kt`: Replaced the superseded full-width 5-tab static bottom bar (`Today · Plan · Learn · Vault · You`) and deleted dead `BottomNavTabItem` helper. `SanctuaryBottomBar` is now a centered compact floating capsule displaying only the active space icon, canonical label (`Home`, `Plan`, `Learn`, `Vault`, or `You`), `"Spaces"` / `"Tap to close"`, and expand chevron (`floating_dock_toggle`, `minHeight = 52.dp`). Added `space_dock_today`/`plan`/`learn`/`vault`/`you` `testTag`s inside `SanctuaryExpandableSpaceDock`.
+     - Migrated all **4 tests** cleanly without weakening assertions: `AccessibilityAndScaleComplianceTest.kt`, `ComposeNavigationAndDeepLinkRobolectricTest.kt`, `CairnEndToEndJourneysInstrumentationTest.kt`, and `CairnAggressiveEmulatorChaosInstrumentationTest.kt`. `OQ-0009` is now resolved in source & tests.
+  2. **Home `Layout density` Control (`PDF p. 128`):**
+     - `HomeLayoutCustomizeDialog.kt` & `TodayScreen.kt`: Added `Comfortable` / `Compact` / `Spacious` density chips directly wired to `AppState.themePersonalization` via `viewModel.updateThemePersonalization(...)` (fixed `activePreset` lookup so `JsonObject` `userSettings` is never accessed as a typed object).
+  3. **Plan Six First-Class Views + Selected-Date Timeline Handoff (`PDF p. 129`):**
+     - `PlanHubScreen.kt`: Promoted the exact **6** PDF views (`Calendar`, `Timeline`, `Tasks`, `Projects`, `Roadmap`, `Insights`) to the primary row, kept `Overview`, `Goals`, and `Reviews` below under `"More views:"`, and updated subtitle to `"Calendar, timeline, tasks, projects, roadmap & insights"` (synced in `CairnAggressiveEmulatorChaosInstrumentationTest.kt`).
+     - `PlanSectionViews.kt`, `MainActivity.kt`, `TimeBlockingScreen.kt`: Wired `col.dateIso` -> `pendingTimeBlockDate` -> `TimeBlockingScreen(initialDate)` so tapping any Calendar day card opens that exact date in Timeline.
+  4. **Learn Seven Studio Areas Primary Row (`PDF p. 141`):**
+     - `LearnHubScreen.kt`: Promoted the exact **7** PDF areas (`Discover`, `My Paths`, `Lessons`, `Labs`, `Challenges`, `Projects`, `My Progress`) to the primary row, preserving `Overview`, `Domains`, `Practice`, and `Library` below under `"Workspace views:"`.
+- **Protected Invariants Untouched:** Room schema v5 (`5.json`), Keystore/PIN/biometric ciphers, Direct Boot storage (`DeviceProtectedAlarmStore.kt:453-459`), `AndroidManifest.xml`, `io.github.mobinis.cairn`, signing config, `docs/spec/Cairn_Master_Manager_Specification.pdf`, and root `src/` preview.
+- **Verification Run:**
+  - `bash scripts/quality/run-qa.sh --tier 1`: **`20/20 PASS`** (`exit=0`, `OVERALL: OK`).
+  - Targeted grep checks: **`0` dead `bottom_nav_`/`BottomNavTabItem` refs**, **`0` raw colors / `FontWeight.Black`** in modified UI files, **`0` remaining `onNodeWithContentDescription("Today"|"Plan"|"Learn"|"Vault"|"You")` assertions**.
+- **Not Executed / Blocked:** Android Gradle compilation, unit tests, lint, and API 35 emulator checks remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phases 1–4 remain honestly **`IMPLEMENTED_UNVERIFIED`** until the next push runs GitHub Actions CI.

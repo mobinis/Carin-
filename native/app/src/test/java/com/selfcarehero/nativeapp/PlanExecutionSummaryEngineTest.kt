@@ -48,7 +48,12 @@ class PlanExecutionSummaryEngineTest {
         assertEquals(1, summary.excludedChildBlocksCount)
         assertEquals(100, summary.totalPlannedMinutes)
         assertEquals(45, summary.totalActualMinutes)
+        assertEquals(-55, summary.differenceMinutes)
         assertEquals(1, summary.completedBlocksCount)
+        assertFalse(
+            "User-facing ruleDescription must not leak Kotlin property names",
+            summary.ruleDescription.contains("estimatedDurationMinutes")
+        )
     }
 
     @Test
@@ -115,5 +120,59 @@ class PlanExecutionSummaryEngineTest {
             "Ship Cairn",
             PlanExecutionSummaryEngine.resolveLinkedItemLabel("g1", mapOf("g1" to "Ship Cairn"))
         )
+    }
+
+    @Test
+    fun overlapDetectionFlagsConflictingBlocksOnly() {
+        val blocks = listOf(
+            TimeBlockTask(
+                id = "a",
+                title = "Focus",
+                date = "2026-12-28",
+                scheduledTime = "09:00",
+                estimatedDurationMinutes = 60
+            ),
+            TimeBlockTask(
+                id = "b",
+                title = "Conflict",
+                date = "2026-12-28",
+                scheduledTime = "09:30",
+                estimatedDurationMinutes = 30
+            ),
+            TimeBlockTask(
+                id = "child",
+                parentRangeId = "a",
+                title = "Sub-block inside Focus",
+                date = "2026-12-28",
+                scheduledTime = "09:15",
+                estimatedDurationMinutes = 15
+            ),
+            TimeBlockTask(
+                id = "c",
+                title = "Back-to-back OK",
+                date = "2026-12-28",
+                scheduledTime = "10:00",
+                estimatedDurationMinutes = 30
+            ),
+            TimeBlockTask(
+                id = "d",
+                title = "Cancelled ignored",
+                date = "2026-12-28",
+                scheduledTime = "09:10",
+                estimatedDurationMinutes = 40,
+                status = "cancelled"
+            )
+        )
+        val overlaps = PlanExecutionSummaryEngine.detectOverlapBlockIds(blocks)
+        assertEquals(setOf("a", "b"), overlaps)
+
+        val cols = PlanExecutionSummaryEngine.buildMultiDayColumns(
+            blocks = blocks,
+            startDateIso = "2026-12-28",
+            todayIso = "2026-12-28",
+            dayCount = 1
+        )
+        assertEquals(2, cols[0].overlapCount)
+        assertEquals(-120, cols[0].differenceMinutes)
     }
 }

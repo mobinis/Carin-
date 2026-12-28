@@ -1077,10 +1077,11 @@ private fun TimerMetricBox(label: String, value: String, modifier: Modifier = Mo
 @Composable
 fun UniversalQuickAddDialog(
     onDismiss: () -> Unit,
-    onCreate: (kind: String, title: String, categoryOrPillar: String, duration: Int, startTime: String, date: String) -> Unit
+    onCreate: (kind: String, title: String, categoryOrPillar: String, duration: Int, startTime: String, date: String) -> Unit,
+    activeRouteKey: String = "today"
 ) {
     val style = LocalSanctuaryStyle.current
-    val kinds = listOf(
+    val baseKinds = listOf(
         "inbox" to "Capture",
         "task" to "Task",
         "timeblock" to "Time Block",
@@ -1092,7 +1093,22 @@ fun UniversalQuickAddDialog(
         "experience" to "Experience",
         "reminder" to "Reminder"
     )
-    var kind by remember { mutableStateOf("inbox") }
+    val (spaceContextLabel, preferredOrder) = remember(activeRouteKey) {
+        when (activeRouteKey.lowercase()) {
+            "plan", "timeblocking", "reminders", "insights" -> "Plan" to listOf("task", "timeblock", "goal", "reminder", "inbox")
+            "learn" -> "Learn" to listOf("learning", "skill", "task", "inbox")
+            "vault" -> "Vault" to listOf("inbox", "learning", "skill", "experience", "goal")
+            "you", "reflect", "growth", "urge" -> "You" to listOf("goal", "journal", "habit", "experience", "reminder")
+            else -> "Home" to listOf("task", "timeblock", "inbox", "journal", "goal")
+        }
+    }
+    val kinds = remember(preferredOrder) {
+        val byId = baseKinds.associateBy { it.first }
+        val head = preferredOrder.mapNotNull { byId[it] }
+        val tail = baseKinds.filter { it.first !in preferredOrder }
+        head + tail
+    }
+    var kind by remember(activeRouteKey) { mutableStateOf(kinds.firstOrNull()?.first ?: "inbox") }
     var captureClass by remember { mutableStateOf(CaptureClass.UNSORTED.id) }
     var title by remember { mutableStateOf("") }
     var titleError by remember { mutableStateOf<String?>(null) }
@@ -1156,6 +1172,11 @@ fun UniversalQuickAddDialog(
                     }
                 }
                 CairnEditorialDivider()
+                Text(
+                    text = "Suggested for $spaceContextLabel — creates a canonical record in its owning space.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
                 Text(
                     text = "Type",
                     style = MaterialTheme.typography.labelLarge,

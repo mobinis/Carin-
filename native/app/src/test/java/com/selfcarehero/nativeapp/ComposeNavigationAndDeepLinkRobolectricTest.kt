@@ -9,10 +9,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -99,6 +102,17 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         return vm
     }
 
+    private fun openSpaceFromDock(navGroupId: String) {
+        composeTestRule.onNodeWithTag("floating_dock_toggle").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithTag("space_dock_$navGroupId").performClick()
+        composeTestRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 5_000L)
+    }
+
+    private fun assertDockShowsSpace(label: String) {
+        composeTestRule.onNodeWithTag("floating_dock_toggle").assertContentDescriptionContains("$label.", substring = true)
+    }
+
     @Test
     fun bottomBarRoutesAndMoreMenuInsightsNavigateToDistinctDestinations() {
         val vm = createLoadedViewModel()
@@ -108,35 +122,35 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
 
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("More Options"), timeoutMillis = 8_000L)
         composeTestRule.onNodeWithText("Cairn").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Today").assertIsSelected()
+        assertDockShowsSpace("Home")
 
-        composeTestRule.onNodeWithContentDescription("Plan").performClick()
+        openSpaceFromDock("plan")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Plan").assertIsSelected()
+        assertDockShowsSpace("Plan")
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        openSpaceFromDock("learn")
         scrollVerticalLazyToText("Continue Learning")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Continue Learning"), timeoutMillis = 5_000L)
         scrollVerticalLazyToText("Personal Development & Psychology")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Learn").assertIsSelected()
+        assertDockShowsSpace("Learn")
 
-        composeTestRule.onNodeWithContentDescription("Vault").performClick()
+        openSpaceFromDock("vault")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Notes, records & resources"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Vault").assertIsSelected()
+        assertDockShowsSpace("Vault")
         composeTestRule.onNodeWithText("Inbox, notes, resources & playbooks").assertIsDisplayed()
         // Back from a primary tab returns to the actual previous tab (Learn), not always Home.
         composeTestRule.onNodeWithContentDescription("Back to Learn").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Back to Learn").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithContentDescription("Learn").assertIsSelected()
-        composeTestRule.onNodeWithContentDescription("Vault").performClick()
+        assertDockShowsSpace("Learn")
+        openSpaceFromDock("vault")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Notes, records & resources"), timeoutMillis = 5_000L)
 
-        composeTestRule.onNodeWithContentDescription("You").performClick()
+        openSpaceFromDock("you")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
+        assertDockShowsSpace("You")
 
         // More Options -> Insights & Analytics must route to INSIGHTS under YOU, distinct from REFLECT
         composeTestRule.onNodeWithContentDescription("More Options").performClick()
@@ -155,11 +169,11 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         }
         composeTestRule.waitUntilDoesNotExist(hasText("Tools & Settings"), timeoutMillis = 3_000L)
         composeTestRule.waitUntilAtLeastOneExists(hasText("Insights"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
+        assertDockShowsSpace("You")
 
-        composeTestRule.onNodeWithContentDescription("Today").performClick()
+        openSpaceFromDock("today")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Today").assertIsSelected()
+        assertDockShowsSpace("Home")
     }
 
     @Test
@@ -183,7 +197,7 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
         composeTestRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        openSpaceFromDock("learn")
         scrollVerticalLazyToText("Continue Learning")
         composeTestRule.waitUntilAtLeastOneExists(hasText("Continue Learning"), timeoutMillis = 5_000L)
         scrollVerticalLazyToText("Personal Development & Psychology")

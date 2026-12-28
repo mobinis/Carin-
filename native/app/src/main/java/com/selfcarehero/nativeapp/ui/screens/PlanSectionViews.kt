@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -831,7 +832,8 @@ internal fun LazyListScope.planTasksAndRoutinesSection(
 internal fun LazyListScope.planCalendarSection(
     snapshot: PlanWorkspaceSnapshot,
     viewModel: SanctuaryViewModel,
-    onOpenTimeBlocking: () -> Unit
+    onOpenTimeBlocking: () -> Unit,
+    onOpenTimeBlockingForDate: (String?) -> Unit = { onOpenTimeBlocking() }
 ) {
     item(key = "calendar_cta_card") {
         val style = LocalSanctuaryStyle.current
@@ -858,6 +860,13 @@ internal fun LazyListScope.planCalendarSection(
             (snapshot.dayTimeline.timelineEntries.map { it.block } + snapshot.upcomingScheduledBlocks)
                 .distinctBy { it.id }
         }
+        val knownTitlesById = remember(snapshot.goals, snapshot.roadmapGoals, snapshot.initiatives) {
+            buildMap {
+                snapshot.goals.forEach { put(it.goal.id, it.goal.title) }
+                snapshot.roadmapGoals.forEach { put(it.id, it.title) }
+                snapshot.initiatives.forEach { put(it.id, it.title) }
+            }
+        }
         val columns = remember(allBlocks, snapshot.todayStr) {
             PlanExecutionSummaryEngine.buildMultiDayColumns(
                 blocks = allBlocks,
@@ -867,14 +876,18 @@ internal fun LazyListScope.planCalendarSection(
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("Multi-Day Timeline (Swipe across 7 days)")
+            SectionLabel("Multi-Day Timeline (Swipe across 7 days · tap a day to open)")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(columns, key = { "cal_day_${it.dateIso}" }) { col ->
+                    val diffText = PlanExecutionSummaryEngine.formatSignedMinutes(col.differenceMinutes)
                     CairnCard(
                         color = if (col.isToday) style.surfaceRaised else style.surface,
                         borderColor = if (col.isToday) style.ember.copy(alpha = 0.5f) else style.line,
                         contentPadding = PaddingValues(12.dp),
-                        modifier = Modifier.width(216.dp)
+                        modifier = Modifier
+                            .width(228.dp)
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) { onOpenTimeBlockingForDate(col.dateIso) }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -885,12 +898,26 @@ internal fun LazyListScope.planCalendarSection(
                                 text = if (col.isToday) "${col.dateIso} · Today" else col.dateIso,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (col.isToday) style.emberText else style.text
+                                color = if (col.isToday) style.emberText else style.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                            CairnTagBadge(text = "${col.blocks.size}")
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (col.isToday) {
+                                    CairnTagBadge(text = "NOW", isEmber = true)
+                                }
+                                if (col.overlapCount > 0) {
+                                    CairnTagBadge(text = "${col.overlapCount} overlap", isEmber = true)
+                                }
+                                CairnTagBadge(text = "${col.blocks.size}")
+                            }
                         }
                         Text(
-                            text = "Planned ${col.plannedMinutes}m · Actual ${col.actualMinutes}m",
+                            text = "Planned ${col.plannedMinutes}m · Actual ${col.actualMinutes}m · Diff $diffText",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2
                         )
@@ -902,12 +929,28 @@ internal fun LazyListScope.planCalendarSection(
                             )
                         } else {
                             col.blocks.take(3).forEach { block ->
-                                Text(
-                                    text = "${block.scheduledTime.ifBlank { "--:--" }} · ${block.title}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text,
-                                    maxLines = 1
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = "${block.scheduledTime.ifBlank { "--:--" }} · ${block.title}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (!block.linkedEntityId.isNullOrBlank()) {
+                                        val linkedLabel = PlanExecutionSummaryEngine.resolveLinkedItemLabel(
+                                            linkedId = block.linkedEntityId,
+                                            knownTitlesById = knownTitlesById
+                                        )
+                                        Text(
+                                            text = "Linked: $linkedLabel",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text3,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                             if (col.blocks.size > 3) {
                                 Text(
@@ -1011,6 +1054,13 @@ internal fun LazyListScope.planReviewsSection(
                 snapshot.dayTimeline.timelineEntries.map { it.block }
             )
         }
+        val hasRoadmapCycle = remember(snapshot.roadmapStepsByGoalId) {
+            val edges = snapshot.roadmapStepsByGoalId.values
+                .flatten()
+                .associate { step -> step.id to listOfNotNull(step.parentId?.takeIf(String::isNotBlank)) }
+            PlanExecutionSummaryEngine.hasDependencyCycle(edges)
+        }
+        val diffText = PlanExecutionSummaryEngine.formatSignedMinutes(summary.differenceMinutes)
         CairnCard(borderColor = style.lineStrong) {
             CairnSectionTitle(
                 title = "Planned vs Actual (Today)",
@@ -1018,7 +1068,7 @@ internal fun LazyListScope.planReviewsSection(
                 icon = CairnIcons.Clock
             )
             Text(
-                text = "Planned: ${summary.totalPlannedMinutes}m · Actual active: ${summary.totalActualMinutes}m · Completed: ${summary.completedBlocksCount}/${summary.countedBlocksCount}",
+                text = "Planned: ${summary.totalPlannedMinutes}m · Actual active: ${summary.totalActualMinutes}m · Difference: $diffText · Completed: ${summary.completedBlocksCount}/${summary.countedBlocksCount}",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = style.text
@@ -1028,6 +1078,13 @@ internal fun LazyListScope.planReviewsSection(
                     text = "${summary.excludedChildBlocksCount} nested sub-block(s) excluded from parent totals.",
                     style = MaterialTheme.typography.labelSmall,
                     color = style.emberText
+                )
+            }
+            if (hasRoadmapCycle) {
+                Text(
+                    text = "A dependency loop was detected in your roadmap steps; review step links before rescheduling.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.danger
                 )
             }
             Text(

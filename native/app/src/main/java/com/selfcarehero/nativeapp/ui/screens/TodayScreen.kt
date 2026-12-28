@@ -152,8 +152,10 @@ import com.selfcarehero.nativeapp.ui.components.LivingCairnStackCard
 import com.selfcarehero.nativeapp.ui.components.MorningSanctuaryHeroCard
 import com.selfcarehero.nativeapp.ui.components.SdtNourishmentCard
 import com.selfcarehero.nativeapp.ui.components.WarmthPulseTodayCard
+import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.theme.normalizeDensityId
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -3680,6 +3682,11 @@ fun TodayScreen(
             TodayHomeTab.PULSE -> "Pulse"
             TodayHomeTab.HUBS -> "Hubs"
         }
+        val currentTheme = appState.themePersonalization ?: ThemePersonalizationSettings()
+        val currentDensity = normalizeDensityId(
+            currentTheme.layoutDensity ?: currentTheme.density,
+            currentTheme.activePreset ?: currentTheme.preset ?: "cozy_pastel"
+        )
         HomeLayoutCustomizeDialog(
             prefs = homeLayoutPrefs,
             activeTabLabel = activeLabel,
@@ -3690,6 +3697,10 @@ fun TodayScreen(
             onToggleSize = { viewModel.toggleHomeSectionSize(it) },
             onTogglePauseAutoArrange = { viewModel.togglePauseHomeAutoArrange() },
             onRestoreRecommended = { viewModel.restoreRecommendedHomeLayout() },
+            currentDensity = currentDensity,
+            onSelectDensity = { id ->
+                viewModel.updateThemePersonalization(currentTheme.copy(layoutDensity = id, density = id))
+            },
             onDismiss = { showCustomizeHome = false }
         )
     }

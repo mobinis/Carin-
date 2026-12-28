@@ -71,6 +71,7 @@ fun LearnHubScreen(
     var todayStr by rememberSaveable { mutableStateOf(DateTimeUtils.todayStr()) }
     var activeSectionId by rememberSaveable { mutableStateOf(LearnSection.OVERVIEW.id) }
     var expandedDomainId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showProgressDetail by rememberSaveable { mutableStateOf(false) }
 
     var libraryQuery by rememberSaveable { mutableStateOf("") }
     var libraryTypeId by rememberSaveable { mutableStateOf(LearnLibraryTypeFilter.ALL.id) }
@@ -181,29 +182,17 @@ fun LearnHubScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(LearnSection.entries, key = { it.id }) { section ->
-                        CairnSelectChip(
-                            label = section.label,
-                            selected = activeSection == section,
-                            onClick = { activeSectionId = section.id },
-                            isEmberHighlight = activeSection == section
-                        )
-                    }
-                }
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
                     item(key = "learn_jump_discover") {
                         CairnSelectChip(
                             label = "Discover",
                             selected = activeSection == LearnSection.LIBRARY,
-                            onClick = { activeSectionId = LearnSection.LIBRARY.id }
+                            onClick = { activeSectionId = LearnSection.LIBRARY.id },
+                            isEmberHighlight = activeSection == LearnSection.LIBRARY
                         )
                     }
                     item(key = "learn_jump_paths") {
                         CairnSelectChip(
-                            label = "Paths",
+                            label = "My Paths",
                             selected = false,
                             onClick = { onNavigateGrowth(GrowthHub.ROADMAP) }
                         )
@@ -212,14 +201,16 @@ fun LearnHubScreen(
                         CairnSelectChip(
                             label = "Lessons",
                             selected = activeSection == LearnSection.DOMAINS,
-                            onClick = { activeSectionId = LearnSection.DOMAINS.id }
+                            onClick = { activeSectionId = LearnSection.DOMAINS.id },
+                            isEmberHighlight = activeSection == LearnSection.DOMAINS
                         )
                     }
                     item(key = "learn_jump_labs") {
                         CairnSelectChip(
                             label = "Labs",
                             selected = activeSection == LearnSection.PRACTICE,
-                            onClick = { activeSectionId = LearnSection.PRACTICE.id }
+                            onClick = { activeSectionId = LearnSection.PRACTICE.id },
+                            isEmberHighlight = activeSection == LearnSection.PRACTICE
                         )
                     }
                     item(key = "learn_jump_challenges") {
@@ -236,11 +227,50 @@ fun LearnHubScreen(
                             onClick = { onNavigate(SanctuaryRoute.PLAN) }
                         )
                     }
+                    item(key = "learn_jump_my_progress") {
+                        CairnSelectChip(
+                            label = "My Progress",
+                            selected = showProgressDetail,
+                            onClick = { showProgressDetail = !showProgressDetail },
+                            isEmberHighlight = showProgressDetail
+                        )
+                    }
+                }
+                Text(
+                    text = "Workspace views:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text3
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(LearnSection.entries, key = { it.id }) { section ->
+                        CairnSelectChip(
+                            label = section.label,
+                            selected = activeSection == section,
+                            onClick = { activeSectionId = section.id }
+                        )
+                    }
                 }
             }
         }
 
         item(key = "learn_four_lens_progress") {
+            val progressBreakdown = remember(snapshot) {
+                ProgressOsEngine.getProgressSummary(
+                    activityCount = snapshot.ecoSummary.completedLessonsCount +
+                        snapshot.practiceSummary.pdCompletedScenarios +
+                        snapshot.practiceSummary.englishSpeakingSessions +
+                        snapshot.practiceSummary.pdAppliedChallenges,
+                    completionCount = snapshot.ecoSummary.completedLessonsCount +
+                        snapshot.ecoSummary.englishStudioCompletedLessons,
+                    conceptsTracked = snapshot.practiceSummary.feynmanTotalItems,
+                    skillsTracked = snapshot.ecoSummary.domainSnapshots.size,
+                    outcomesRecorded = snapshot.practiceSummary.pdAppliedChallenges,
+                    consistencyDays = snapshot.ecoSummary.streakDays
+                )
+            }
             CairnCard(
                 color = style.surface,
                 borderColor = style.lineStrong,
@@ -258,12 +288,12 @@ fun LearnHubScreen(
                         color = style.text
                     )
                     CairnTagBadge(
-                        text = if (fourLensProgress.masteryClaimed) "Evidence backed" else "Building",
-                        isEmber = fourLensProgress.masteryClaimed
+                        text = fourLensProgress.evidenceStatusLabel,
+                        isEmber = fourLensProgress.hasCandidateEvidence
                     )
                 }
                 Text(
-                    text = "Exposure ${fourLensProgress.exposureCount} · Understanding ${fourLensProgress.understandingCount} · Practice ${fourLensProgress.practiceCount} · Demonstrated ${fourLensProgress.demonstratedCount}",
+                    text = "Exposure ${fourLensProgress.exposureCount} · Understanding ${fourLensProgress.understandingCount} · Practice ${fourLensProgress.practiceCount} · Demonstrated (candidate) ${fourLensProgress.demonstratedCount}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = style.text
@@ -273,6 +303,13 @@ fun LearnHubScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = style.text2
                 )
+                if (showProgressDetail) {
+                    Text(
+                        text = progressBreakdown,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                }
             }
         }
 

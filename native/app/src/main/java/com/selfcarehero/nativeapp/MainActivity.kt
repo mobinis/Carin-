@@ -416,6 +416,7 @@ internal fun SanctuaryAppRoot(
 
         var navHistoryRaw by rememberSaveable { mutableStateOf("") }
         var showSpaceDock by rememberSaveable { mutableStateOf(false) }
+        var pendingTimeBlockDate by rememberSaveable { mutableStateOf<String?>(null) }
         var lastNavClickAtMs by remember { mutableStateOf(0L) }
         val navHistory = TodayNavigationEngine.deserializeNavHistory(navHistoryRaw)
         val currentDestination = TodayNavigationEngine.normalizeDestination(
@@ -798,6 +799,10 @@ internal fun SanctuaryAppRoot(
                             PlanHubScreen(
                                 viewModel = viewModel,
                                 onOpenTimeBlocking = { navigateTo(SanctuaryRoute.TIME_BLOCK) },
+                                onOpenTimeBlockingForDate = { dateIso ->
+                                    pendingTimeBlockDate = dateIso
+                                    navigateTo(SanctuaryRoute.TIME_BLOCK)
+                                },
                                 onNavigate = { route -> navigateTo(route) },
                                 onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
                             )
@@ -903,7 +908,9 @@ internal fun SanctuaryAppRoot(
                         ) {
                             TimeBlockingScreen(
                                 viewModel = viewModel,
-                                onNavigate = { route -> navigateTo(route) }
+                                onNavigate = { route -> navigateTo(route) },
+                                initialDate = pendingTimeBlockDate,
+                                onConsumeInitialDate = { pendingTimeBlockDate = null }
                             )
                         }
                     }
@@ -1427,6 +1434,7 @@ internal fun SanctuaryAppRoot(
 
         if (showQuickAdd) {
             UniversalQuickAddDialog(
+                activeRouteKey = currentRoute.route,
                 onDismiss = { viewModel.setQuickAddOpen(false) },
                 onCreate = { kind, title, cat, dur, start, date ->
                     viewModel.submitQuickAdd(kind, title, cat, dur, start, date)

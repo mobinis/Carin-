@@ -110,7 +110,8 @@ data class FourLensProgressSummary(
     val understandingCount: Int,
     val practiceCount: Int,
     val demonstratedCount: Int,
-    val masteryClaimed: Boolean,
+    val hasCandidateEvidence: Boolean,
+    val evidenceStatusLabel: String,
     val honestyNote: String
 )
 
@@ -300,17 +301,18 @@ object ProgressOsEngine {
         val safeUnd = understandingCount.coerceAtLeast(0)
         val safePra = practiceCount.coerceAtLeast(0)
         val safeDem = demonstratedCount.coerceAtLeast(0)
-        val hasDemo = safeDem > 0
+        val hasCandidate = safeDem > 0
         return FourLensProgressSummary(
             exposureCount = safeExp,
             understandingCount = safeUnd,
             practiceCount = safePra,
             demonstratedCount = safeDem,
-            masteryClaimed = hasDemo,
-            honestyNote = if (hasDemo) {
-                "Demonstrated items reflect real applied evidence; lesson completion alone never counts as mastery."
+            hasCandidateEvidence = hasCandidate,
+            evidenceStatusLabel = if (hasCandidate) "Candidate evidence" else "Building",
+            honestyNote = if (hasCandidate) {
+                "Challenge and applied results are candidate evidence only, not definitive mastery; lesson completion alone never counts as mastery."
             } else {
-                "Completing lessons builds exposure and understanding — mastery requires applied practice or demonstrated evidence."
+                "Completing lessons builds exposure and understanding — mastery requires reviewed practice and demonstrated evidence."
             }
         )
     }

@@ -78,7 +78,8 @@ class ProgressOsEngineTest {
             practiceCount = 0,
             demonstratedCount = 0
         )
-        assertFalse(passiveOnly.masteryClaimed)
+        assertFalse(passiveOnly.hasCandidateEvidence)
+        assertEquals("Building", passiveOnly.evidenceStatusLabel)
         assertTrue(passiveOnly.honestyNote.contains("mastery requires"))
 
         val withDemo = ProgressOsEngine.computeFourLensSummary(
@@ -87,7 +88,9 @@ class ProgressOsEngineTest {
             practiceCount = 2,
             demonstratedCount = 1
         )
-        assertTrue(withDemo.masteryClaimed)
+        assertTrue(withDemo.hasCandidateEvidence)
+        assertEquals("Candidate evidence", withDemo.evidenceStatusLabel)
+        assertTrue(withDemo.honestyNote.contains("not definitive mastery"))
 
         val summary = ProgressOsEngine.getProgressSummary(4, 2, 3, 2, 1, 5)
         assertFalse("Summary copy must avoid punitive streak framing", summary.contains("Consistency streak"))

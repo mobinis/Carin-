@@ -971,122 +971,93 @@ fun SanctuaryBottomBar(
         val hubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub?.id else null
         TodayNavigationEngine.resolveBottomNavGroup(currentRoute.route, hubId)
     }
-    val dockCorner = (22f * style.borderRadiusFactor).coerceIn(16f, 28f).dp
-    val dockElevation = if (style.isDark) 2.dp else 6.dp
+    val (activeLabel, activeIcon, activeCategory) = when (activeNavGroup) {
+        BottomNavGroupId.TODAY -> Triple("Home", CairnIcons.CalendarCheck, "deep-work")
+        BottomNavGroupId.PLAN -> Triple("Plan", CairnIcons.Clock, "systems")
+        BottomNavGroupId.LEARN -> Triple("Learn", CairnIcons.BookOpen, "learning")
+        BottomNavGroupId.VAULT -> Triple("Vault", CairnIcons.FolderOpen, "joy")
+        BottomNavGroupId.YOU -> Triple("You", CairnIcons.User, "health")
+    }
+    val activePal = style.categoryPalette(activeCategory)
+    val dockCorner = (26f * style.borderRadiusFactor).coerceIn(20f, 32f).dp
+    val dockElevation = if (style.isDark) 3.dp else 8.dp
+    val dockStateLabel = if (isDockExpanded) "Collapse spaces menu" else "Expand spaces menu"
 
+    // Compact floating expandable five-space dock (PDF p. 119):
+    // Collapsed state is compact and reveals the five-space grid upward when opened.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 680.dp),
+                .widthIn(min = 168.dp, max = 320.dp)
+                .heightIn(min = 52.dp)
+                .clip(RoundedCornerShape(dockCorner))
+                .testTag("floating_dock_toggle")
+                .clickable(role = Role.Button) {
+                    haptic.performIfEnabled(style.hapticsEnabled)
+                    onToggleDockExpanded?.invoke()
+                }
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    contentDescription = "$activeLabel. $dockStateLabel"
+                    stateDescription = if (isDockExpanded) "Expanded" else "Collapsed"
+                },
             shape = RoundedCornerShape(dockCorner),
-            color = style.surfaceRaised.copy(alpha = if (style.isDark) 0.96f else 0.97f),
-            border = BorderStroke(1.dp, style.lineStrong.copy(alpha = 0.72f)),
+            color = if (isDockExpanded) style.emberSoft else style.surfaceRaised.copy(alpha = if (style.isDark) 0.96f else 0.98f),
+            border = BorderStroke(
+                width = if (isDockExpanded) 1.5.dp else 1.dp,
+                color = if (isDockExpanded) style.ember else style.lineStrong.copy(alpha = 0.78f)
+            ),
             tonalElevation = 0.dp,
             shadowElevation = dockElevation
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BottomNavTabItem(
-                    label = "Today",
-                    icon = CairnIcons.CalendarCheck,
-                    categoryKey = "deep-work",
-                    selected = activeNavGroup == BottomNavGroupId.TODAY,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.TODAY)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                BottomNavTabItem(
-                    label = "Plan",
-                    icon = CairnIcons.Clock,
-                    categoryKey = "systems",
-                    selected = activeNavGroup == BottomNavGroupId.PLAN,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.PLAN)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                BottomNavTabItem(
-                    label = "Learn",
-                    icon = CairnIcons.BookOpen,
-                    categoryKey = "learning",
-                    selected = activeNavGroup == BottomNavGroupId.LEARN,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.LEARN)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                BottomNavTabItem(
-                    label = "Vault",
-                    icon = CairnIcons.FolderOpen,
-                    categoryKey = "joy",
-                    selected = activeNavGroup == BottomNavGroupId.VAULT,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.VAULT)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                BottomNavTabItem(
-                    label = "You",
-                    icon = CairnIcons.User,
-                    categoryKey = "health",
-                    selected = activeNavGroup == BottomNavGroupId.YOU,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.YOU)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                if (onToggleDockExpanded != null) {
-                    val toggleBg = if (isDockExpanded) style.emberSoft else style.surfaceSunken
-                    val toggleBorder = if (isDockExpanded) style.ember else style.line
-                    val toggleTint = if (isDockExpanded) style.emberText else style.text2
-                    Surface(
-                        modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(style.controlCorner))
-                            .testTag("floating_dock_toggle")
-                            .clickable(role = Role.Button) {
-                                haptic.performIfEnabled(style.hapticsEnabled)
-                                onToggleDockExpanded()
-                            }
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = if (isDockExpanded) "Collapse spaces menu" else "Expand spaces menu"
-                                stateDescription = if (isDockExpanded) "Expanded" else "Collapsed"
-                            },
-                        shape = RoundedCornerShape(style.controlCorner),
-                        color = toggleBg,
-                        border = BorderStroke(1.dp, toggleBorder),
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isDockExpanded) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
-                                contentDescription = null,
-                                tint = toggleTint,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (isDockExpanded) style.surface else activePal.soft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = activeIcon,
+                        contentDescription = null,
+                        tint = if (isDockExpanded) style.emberText else activePal.main,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text(
+                        text = activeLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDockExpanded) style.emberText else style.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (isDockExpanded) "Tap to close" else "Spaces",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = if (isDockExpanded) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
+                    contentDescription = null,
+                    tint = if (isDockExpanded) style.emberText else style.text2,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -1225,6 +1196,7 @@ fun SanctuaryExpandableSpaceDock(
                                                 .weight(1f)
                                                 .heightIn(min = 60.dp)
                                                 .clip(RoundedCornerShape(style.cardCorner))
+                                                .testTag("space_dock_${space.navGroup.id}")
                                                 .clickable(role = Role.Tab) {
                                                     haptic.performIfEnabled(style.hapticsEnabled)
                                                     onSelectRoute(space.route)
@@ -1378,68 +1350,6 @@ fun SanctuaryQuickAddFab(
                 imageVector = CairnIcons.Plus,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun BottomNavTabItem(
-    label: String,
-    icon: ImageVector,
-    categoryKey: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val style = LocalSanctuaryStyle.current
-    val pal = style.categoryPalette(categoryKey)
-    val iconTint = if (selected) pal.main else style.text2
-    val labelTint = if (selected) pal.ink else style.text2
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(style.controlCorner))
-            .testTag("bottom_nav_${label.lowercase()}")
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                role = Role.Tab
-                this.selected = selected
-                contentDescription = label
-                if (selected) {
-                    stateDescription = "Selected"
-                }
-            }
-            .padding(vertical = 3.dp, horizontal = 2.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier.padding(top = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(style.smallCorner))
-                    .background(if (selected) pal.soft else androidx.compose.ui.graphics.Color.Transparent)
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = labelTint,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
             )
         }
     }

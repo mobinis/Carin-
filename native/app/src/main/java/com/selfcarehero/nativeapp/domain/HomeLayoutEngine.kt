@@ -8,7 +8,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 enum class HomeSectionZone {
     PROTECTED,
@@ -21,6 +20,7 @@ data class HomeSectionDefinition(
     val defaultTab: String,
     val zone: HomeSectionZone,
     val hideable: Boolean,
+    val hideWiredInUi: Boolean = false,
     val baseRank: Int,
     val baseExplanation: String
 )
@@ -43,12 +43,14 @@ data class ResolvedHomeSection(
 
 /**
  * Pure, offline-first Home (Today) layout engine implementing the hybrid
- * protected + adaptive model (TASK-0005 / CAIRN-REQ-0010).
+ * protected + adaptive model (TASK-0005 / PDF pp. 4, 8, 18–19, 232–234).
  *
- * Hiding a section is strictly presentation-only: it NEVER deletes or archives
- * underlying tasks, reminders, goals, habits, notes, or learning records.
- * Explanations NEVER expose private journal or reflection body content.
- * Persists cleanly inside AppState.userSettings with zero Room schema v5 changes.
+ * - Hiding a section is strictly presentation-only: it NEVER deletes or archives
+ *   underlying tasks, reminders, goals, habits, notes, or learning records.
+ * - Explanations NEVER expose private journal or reflection body content.
+ * - `hideWiredInUi` honestly marks only the exact sections currently gated by
+ *   `TodayScreen.kt` so UI controls never pretend to hide an unwired card.
+ * - Persists inside `AppState.userSettings` with zero Room schema v5 changes.
  */
 object HomeLayoutEngine {
     const val USER_SETTING_HOME_LAYOUT = "homeLayoutPrefsV1"
@@ -56,8 +58,7 @@ object HomeLayoutEngine {
     const val SIZE_COMPACT = "compact"
 
     /**
-     * Exact live inventory of all 24 Home (TodayScreen.kt) LazyColumn section keys.
-     * Order matches the existing screen flow so recommended layout preserves every legacy widget.
+     * Exact live inventory of all 24 Home (`TodayScreen.kt`) LazyColumn section keys.
      */
     val ALL_SECTIONS: List<HomeSectionDefinition> = listOf(
         HomeSectionDefinition(
@@ -66,6 +67,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.PROTECTED,
             hideable = false,
+            hideWiredInUi = false,
             baseRank = 0,
             baseExplanation = "Protected alert: shown only when critical alarm health checks need attention."
         ),
@@ -75,6 +77,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.PROTECTED,
             hideable = false,
+            hideWiredInUi = false,
             baseRank = 1,
             baseExplanation = "Protected preference: active while you chose Low-Energy Mode for today."
         ),
@@ -84,6 +87,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.PROTECTED,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 2,
             baseExplanation = "Shown gently when a comeback offer is waiting after a break."
         ),
@@ -93,6 +97,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.PROTECTED,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 3,
             baseExplanation = "Protected orientation header for today's time of day and optional weather check-in."
         ),
@@ -102,6 +107,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.PROTECTED,
             hideable = false,
+            hideWiredInUi = false,
             baseRank = 4,
             baseExplanation = "Protected core card showing your current focus, open schedule, and quick actions."
         ),
@@ -111,6 +117,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 10,
             baseExplanation = "Adaptive preview linked to your active habit or routine system in Plan."
         ),
@@ -120,6 +127,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 11,
             baseExplanation = "Quick cross-space links to resume learning or visit your You sanctuary."
         ),
@@ -129,6 +137,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 12,
             baseExplanation = "Shows at most one optional practice sized to your energy preference."
         ),
@@ -138,6 +147,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 13,
             baseExplanation = "Appears temporarily only after you finish an urge-surfing session."
         ),
@@ -147,6 +157,7 @@ object HomeLayoutEngine {
             defaultTab = "AGENDA",
             zone = HomeSectionZone.PROTECTED,
             hideable = false,
+            hideWiredInUi = false,
             baseRank = 20,
             baseExplanation = "Protected schedule preview reading canonical time blocks and tasks from Plan."
         ),
@@ -156,6 +167,7 @@ object HomeLayoutEngine {
             defaultTab = "AGENDA",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 21,
             baseExplanation = "Shows your daily practices and upcoming horizon milestones without duplicating them."
         ),
@@ -165,6 +177,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 30,
             baseExplanation = "Reflects your day season and recent wins from local records only."
         ),
@@ -174,6 +187,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 31,
             baseExplanation = "Highlights gentle relationship check-in cues without exposing private notes."
         ),
@@ -183,6 +197,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 32,
             baseExplanation = "Summarizes autonomy, competence, and relatedness balance from activity counts."
         ),
@@ -192,6 +207,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 33,
             baseExplanation = "Surfaces practical fieldbook steps saved locally for today's focus."
         ),
@@ -201,6 +217,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 34,
             baseExplanation = "Links outward to your canonical Life Atlas overview in You."
         ),
@@ -210,6 +227,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 35,
             baseExplanation = "Optional weekly targets derived locally with no punitive streak penalties."
         ),
@@ -219,6 +237,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 40,
             baseExplanation = "Direct shortcuts to Plan, Learn, Vault, and You workflows."
         ),
@@ -228,6 +247,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 41,
             baseExplanation = "One-tap access to local reflection, decision, and grounding tools."
         ),
@@ -237,6 +257,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 42,
             baseExplanation = "Fast links to your frequently visited screens."
         ),
@@ -246,6 +267,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = true,
             baseRank = 43,
             baseExplanation = "Read-only summary of your 16 canonical whole-life domains."
         ),
@@ -255,6 +277,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 44,
             baseExplanation = "Shows enabled local plugins without running unapproved background tasks."
         ),
@@ -264,6 +287,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 45,
             baseExplanation = "Optional sandboxed cards contributed by enabled plugins."
         ),
@@ -273,6 +297,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
+            hideWiredInUi = false,
             baseRank = 46,
             baseExplanation = "Quick launchers for enabled plugin workspaces."
         )
@@ -306,7 +331,7 @@ object HomeLayoutEngine {
             ?: defaultPrefs().pinnedIds
         val hidden = (obj["hiddenIds"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            ?.filter { id -> sectionById[id]?.hideable == true }
+            ?.filter { id -> sectionById[id]?.let { it.hideable && it.hideWiredInUi } == true }
             ?.distinct()
             ?: emptyList()
         val rawOrder = (obj["orderIds"] as? JsonArray)
@@ -339,7 +364,7 @@ object HomeLayoutEngine {
 
     fun serializePrefs(prefs: HomeLayoutPrefs): JsonObject {
         val validOrder = (prefs.orderIds.filter { sectionById.containsKey(it) } + ALL_SECTIONS.map { it.id }).distinct()
-        val validHidden = prefs.hiddenIds.filter { sectionById[it]?.hideable == true }.distinct()
+        val validHidden = prefs.hiddenIds.filter { id -> sectionById[id]?.let { it.hideable && it.hideWiredInUi } == true }.distinct()
         val validPinned = prefs.pinnedIds.filter { sectionById.containsKey(it) }.distinct()
         return buildJsonObject {
             put("pinnedIds", buildJsonArray { validPinned.forEach { add(JsonPrimitive(it)) } })
@@ -368,7 +393,7 @@ object HomeLayoutEngine {
 
     fun isSectionVisible(prefs: HomeLayoutPrefs, sectionId: String): Boolean {
         val def = sectionById[sectionId] ?: return true
-        if (!def.hideable) return true
+        if (!def.hideable || !def.hideWiredInUi) return true
         return sectionId !in prefs.hiddenIds
     }
 
@@ -387,11 +412,12 @@ object HomeLayoutEngine {
     }
 
     /**
-     * Presentation-only toggle. Non-hideable protected sections can never be hidden.
+     * Presentation-only toggle. Non-hideable protected sections and sections not
+     * yet wired to hide in `TodayScreen.kt` cannot be hidden.
      */
     fun toggleHide(prefs: HomeLayoutPrefs, sectionId: String): HomeLayoutPrefs {
         val def = sectionById[sectionId] ?: return prefs
-        if (!def.hideable) return prefs
+        if (!def.hideable || !def.hideWiredInUi) return prefs
         val nextHidden = if (sectionId in prefs.hiddenIds) {
             prefs.hiddenIds - sectionId
         } else {
@@ -400,10 +426,6 @@ object HomeLayoutEngine {
         return prefs.copy(hiddenIds = nextHidden.distinct())
     }
 
-    /**
-     * Non-drag accessible reorder within the same tab's section list.
-     * direction < 0 moves up; direction > 0 moves down.
-     */
     fun moveSection(prefs: HomeLayoutPrefs, sectionId: String, direction: Int): HomeLayoutPrefs {
         val def = sectionById[sectionId] ?: return prefs
         val fullOrder = (prefs.orderIds.filter { sectionById.containsKey(it) } + ALL_SECTIONS.map { it.id }).distinct().toMutableList()
@@ -434,11 +456,31 @@ object HomeLayoutEngine {
         return prefs.copy(autoArrangePaused = !prefs.autoArrangePaused)
     }
 
+    /**
+     * Plain-language preview of what restoring recommended layout changes (PDF p. 234).
+     */
+    fun describeRestoreChanges(prefs: HomeLayoutPrefs): String {
+        val defaults = defaultPrefs()
+        val hiddenToShow = prefs.hiddenIds.size
+        val customPins = (prefs.pinnedIds - defaults.pinnedIds.toSet()).size
+        val unpause = prefs.autoArrangePaused
+        val parts = buildList {
+            if (hiddenToShow > 0) add("show $hiddenToShow hidden card(s)")
+            if (customPins > 0) add("reset $customPins extra pin(s)")
+            if (unpause) add("resume gentle auto-arrangement")
+        }
+        return if (parts.isEmpty()) {
+            "Already matches the recommended Home layout."
+        } else {
+            "Restoring will ${parts.joinToString(", ")}. No tasks, notes, or goals are ever deleted."
+        }
+    }
+
     fun restoreRecommendedLayout(): HomeLayoutPrefs = defaultPrefs()
 
     /**
      * Privacy-safe explanation string for any section.
-     * Deliberately takes only aggregate flags/counts — never journal text or private notes.
+     * Deliberately accepts only aggregate flags/counts — never journal text or private notes.
      */
     fun buildPrivacySafeExplanation(
         sectionId: String,
@@ -474,12 +516,6 @@ object HomeLayoutEngine {
         }
     }
 
-    /**
-     * Resolves deterministic, non-jumping section ordering for a Home tab.
-     * Protected and pinned items always precede adaptive suggestions; when
-     * [HomeLayoutPrefs.autoArrangePaused] is true, adaptive ranking stays frozen
-     * to the user's explicit [HomeLayoutPrefs.orderIds].
-     */
     fun resolveTabSections(
         prefs: HomeLayoutPrefs,
         tabName: String,
@@ -515,7 +551,7 @@ object HomeLayoutEngine {
             ResolvedHomeSection(
                 definition = def,
                 isPinned = def.id in prefs.pinnedIds,
-                isHidden = def.hideable && def.id in prefs.hiddenIds,
+                isHidden = def.hideable && def.hideWiredInUi && def.id in prefs.hiddenIds,
                 isCompact = prefs.cardSizes[def.id] == SIZE_COMPACT,
                 explanation = buildPrivacySafeExplanation(
                     sectionId = def.id,

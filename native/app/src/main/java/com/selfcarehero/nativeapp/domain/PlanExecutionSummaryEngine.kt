@@ -7,6 +7,7 @@ data class PlannedVsActualSummary(
     val excludedChildBlocksCount: Int,
     val totalPlannedMinutes: Int,
     val totalActualMinutes: Int,
+    val differenceMinutes: Int,
     val completedBlocksCount: Int,
     val hardAlarmBlocksCount: Int,
     val ruleDescription: String
@@ -17,14 +18,15 @@ data class TimelineDayColumn(
     val isToday: Boolean,
     val blocks: List<TimeBlockTask>,
     val plannedMinutes: Int,
-    val actualMinutes: Int
+    val actualMinutes: Int,
+    val differenceMinutes: Int,
+    val overlapCount: Int
 )
 
 /**
  * Pure-Kotlin Plan execution & multi-day timeline invariants (TASK-0006 / CAIRN-REQ-0011, -0012).
  *
- * - Keeps planned duration ([TimeBlockTask.estimatedDurationMinutes]) strictly separate from
- *   actual active duration ([TimeBlockTask.actualDurationMinutes] / completed state).
+ * - Keeps planned duration strictly separate from actual active duration.
  * - Prevents parent/sub-block double-counting by counting only top-level blocks or child blocks
  *   whose parent range ID is not already present in the aggregated list.
  * - Zero duplicate stores and zero Room schema v5 changes.
@@ -69,11 +71,14 @@ object PlanExecutionSummaryEngine {
             excludedChildBlocksCount = excludedChildren,
             totalPlannedMinutes = plannedTotal,
             totalActualMinutes = actualTotal,
+            differenceMinutes = actualTotal - plannedTotal,
             completedBlocksCount = completedCount,
             hardAlarmBlocksCount = hardAlarmCount,
-            ruleDescription = "Planned minutes come from estimatedDurationMinutes; actual minutes count only blocks with recorded execution and exclude nested sub-blocks whose parent is already counted."
+            ruleDescription = "Planned minutes reflect each block's scheduled length; actual minutes count only blocks with recorded execution and exclude nested sub-blocks whose parent is already counted."
         )
     }
+
+    fun formatSignedMinutes(minutes: Int): String = if (minutes > 0) "+${minutes}m" else "${minutes}m"
 
     fun hasRecordedExecution(block: TimeBlockTask): Boolean {
         return block.completed ||
@@ -81,6 +86,50 @@ object PlanExecutionSummaryEngine {
             !block.actualEndTime.isNullOrBlank() ||
             !block.outcome.isNullOrBlank() ||
             block.status?.lowercase() == "completed"
+    }
+
+    /**
+     * Detects overlapping top-level scheduled blocks on the same day.
+     * Nested sub-blocks whose parent is present in [blocks] are excluded so intentional
+     * breakdowns inside a parent range are never flagged as conflicts.
+     */
+    fun detectOverlapBlockIds(blocks: List<TimeBlockTask>): Set<String> {
+        val presentIds = blocks.mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        data class Interval(val id: String, val startMin: Int, val endMin: Int)
+
+        val intervals = blocks.mapNotNull { block ->
+            if (block.status?.lowercase() in setOf("cancelled", "retired")) return@mapNotNull null
+            val parentId = block.parentRangeId?.trim().orEmpty()
+            if (parentId.isNotEmpty() && parentId in presentIds) return@mapNotNull null
+            val id = block.id.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val startMin = parseClockMinutes(block.scheduledTime) ?: return@mapNotNull null
+            val duration = block.estimatedDurationMinutes
+            if (duration <= 0) return@mapNotNull null
+            Interval(id = id, startMin = startMin, endMin = startMin + duration)
+        }
+
+        val overlapping = mutableSetOf<String>()
+        for (i in intervals.indices) {
+            for (j in i + 1 until intervals.size) {
+                val a = intervals[i]
+                val b = intervals[j]
+                if (a.startMin < b.endMin && b.startMin < a.endMin) {
+                    overlapping.add(a.id)
+                    overlapping.add(b.id)
+                }
+            }
+        }
+        return overlapping
+    }
+
+    private fun parseClockMinutes(hhmm: String): Int? {
+        val trimmed = hhmm.trim()
+        val parts = trimmed.split(":")
+        if (parts.size != 2) return null
+        val hour = parts[0].toIntOrNull() ?: return null
+        val minute = parts[1].toIntOrNull() ?: return null
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return hour * 60 + minute
     }
 
     /**
@@ -117,12 +166,15 @@ object PlanExecutionSummaryEngine {
             val date = start.plusDays(offset.toLong()).toString()
             val dayBlocks = byDate[date].orEmpty().sortedBy { it.scheduledTime.ifBlank { "99:99" } }
             val summary = summarizePlannedVsActual(dayBlocks)
+            val overlapIds = detectOverlapBlockIds(dayBlocks)
             TimelineDayColumn(
                 dateIso = date,
                 isToday = date == todayIso,
                 blocks = dayBlocks,
                 plannedMinutes = summary.totalPlannedMinutes,
-                actualMinutes = summary.totalActualMinutes
+                actualMinutes = summary.totalActualMinutes,
+                differenceMinutes = summary.differenceMinutes,
+                overlapCount = overlapIds.size
             )
         }
     }

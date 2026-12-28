@@ -16,6 +16,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
 import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
+import com.selfcarehero.nativeapp.ui.components.SanctuaryExpandableSpaceDock
 import com.selfcarehero.nativeapp.ui.screens.AlarmHealthCheckSection
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 import org.junit.After
@@ -139,7 +141,17 @@ class AccessibilityAndScaleComplianceTest {
                         SanctuaryBottomBar(
                             currentRoute = SanctuaryRoute.TODAY,
                             onSelectRoute = {},
-                            onOpenSpeedDial = {}
+                            onOpenSpeedDial = {},
+                            isDockExpanded = true,
+                            onToggleDockExpanded = {}
+                        )
+                        SanctuaryExpandableSpaceDock(
+                            visible = true,
+                            currentRoute = SanctuaryRoute.TODAY,
+                            onSelectRoute = {},
+                            onOpenQuickCreate = {},
+                            onOpenGlobalSearch = {},
+                            onDismiss = {}
                         )
                     }
                 }
@@ -151,20 +163,13 @@ class AccessibilityAndScaleComplianceTest {
         val trailingBounds = composeTestRule.onNodeWithText("Inspect All").getUnclippedBoundsInRoot()
         assertTrue("Kicker trailing action height ${trailingBounds.height} must be >= 48.dp", trailingBounds.height >= 48.dp)
 
-        val todayBounds = composeTestRule.onNodeWithContentDescription("Today").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Today item height ${todayBounds.height} must be >= 48.dp", todayBounds.height >= 48.dp)
+        val dockBounds = composeTestRule.onNodeWithTag("floating_dock_toggle").getUnclippedBoundsInRoot()
+        assertTrue("Compact floating dock height ${dockBounds.height} must be >= 48.dp", dockBounds.height >= 48.dp)
 
-        val planBounds = composeTestRule.onNodeWithContentDescription("Plan").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Plan item height ${planBounds.height} must be >= 48.dp", planBounds.height >= 48.dp)
-
-        val learnBounds = composeTestRule.onNodeWithContentDescription("Learn").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Learn item height ${learnBounds.height} must be >= 48.dp", learnBounds.height >= 48.dp)
-
-        val vaultBounds = composeTestRule.onNodeWithContentDescription("Vault").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Vault item height ${vaultBounds.height} must be >= 48.dp", vaultBounds.height >= 48.dp)
-
-        val youBounds = composeTestRule.onNodeWithContentDescription("You").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav You item height ${youBounds.height} must be >= 48.dp", youBounds.height >= 48.dp)
+        listOf("today", "plan", "learn", "vault", "you").forEach { spaceId ->
+            val bounds = composeTestRule.onNodeWithTag("space_dock_$spaceId").getUnclippedBoundsInRoot()
+            assertTrue("Expanded dock tile $spaceId height ${bounds.height} must be >= 48.dp", bounds.height >= 48.dp)
+        }
     }
 
     @Test
