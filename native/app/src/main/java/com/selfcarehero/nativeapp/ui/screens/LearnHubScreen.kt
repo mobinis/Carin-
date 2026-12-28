@@ -32,13 +32,16 @@ import com.selfcarehero.nativeapp.domain.LearnCompletionFilter
 import com.selfcarehero.nativeapp.domain.LearnLibraryTypeFilter
 import com.selfcarehero.nativeapp.domain.LearnSection
 import com.selfcarehero.nativeapp.domain.LearnWorkspaceEngine
+import com.selfcarehero.nativeapp.domain.ProgressOsEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnBannerTone
+import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnStatusBanner
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.openEnglishStudio
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openLearningEcosystem
@@ -89,6 +92,14 @@ fun LearnHubScreen(
 
     val snapshot = remember(appState, todayStr) {
         LearnWorkspaceEngine.buildSnapshot(state = appState, todayStr = todayStr)
+    }
+    val fourLensProgress = remember(snapshot) {
+        ProgressOsEngine.computeFourLensSummary(
+            exposureCount = snapshot.ecoSummary.completedLessonsCount,
+            understandingCount = snapshot.practiceSummary.feynmanTotalItems,
+            practiceCount = snapshot.practiceSummary.pdCompletedScenarios + snapshot.practiceSummary.englishSpeakingSessions,
+            demonstratedCount = snapshot.practiceSummary.pdAppliedChallenges
+        )
     }
 
     if (isStateLoading && !snapshot.hasRealSavedProgress && snapshot.libraryItems.isEmpty()) {
@@ -179,6 +190,89 @@ fun LearnHubScreen(
                         )
                     }
                 }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item(key = "learn_jump_discover") {
+                        CairnSelectChip(
+                            label = "Discover",
+                            selected = activeSection == LearnSection.LIBRARY,
+                            onClick = { activeSectionId = LearnSection.LIBRARY.id }
+                        )
+                    }
+                    item(key = "learn_jump_paths") {
+                        CairnSelectChip(
+                            label = "Paths",
+                            selected = false,
+                            onClick = { onNavigateGrowth(GrowthHub.ROADMAP) }
+                        )
+                    }
+                    item(key = "learn_jump_lessons") {
+                        CairnSelectChip(
+                            label = "Lessons",
+                            selected = activeSection == LearnSection.DOMAINS,
+                            onClick = { activeSectionId = LearnSection.DOMAINS.id }
+                        )
+                    }
+                    item(key = "learn_jump_labs") {
+                        CairnSelectChip(
+                            label = "Labs",
+                            selected = activeSection == LearnSection.PRACTICE,
+                            onClick = { activeSectionId = LearnSection.PRACTICE.id }
+                        )
+                    }
+                    item(key = "learn_jump_challenges") {
+                        CairnSelectChip(
+                            label = "Challenges",
+                            selected = false,
+                            onClick = { openPersonalDev("scenarios", null, null, null) }
+                        )
+                    }
+                    item(key = "learn_jump_projects") {
+                        CairnSelectChip(
+                            label = "Projects",
+                            selected = false,
+                            onClick = { onNavigate(SanctuaryRoute.PLAN) }
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "learn_four_lens_progress") {
+            CairnCard(
+                color = style.surface,
+                borderColor = style.lineStrong,
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "My Progress · 4 Lenses",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    CairnTagBadge(
+                        text = if (fourLensProgress.masteryClaimed) "Evidence backed" else "Building",
+                        isEmber = fourLensProgress.masteryClaimed
+                    )
+                }
+                Text(
+                    text = "Exposure ${fourLensProgress.exposureCount} · Understanding ${fourLensProgress.understandingCount} · Practice ${fourLensProgress.practiceCount} · Demonstrated ${fourLensProgress.demonstratedCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = style.text
+                )
+                Text(
+                    text = fourLensProgress.honestyNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
             }
         }
 

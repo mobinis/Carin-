@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +43,7 @@ import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.PlanExecutionSummaryEngine
 import com.selfcarehero.nativeapp.domain.PlanGoalSummary
 import com.selfcarehero.nativeapp.domain.PlanHabitStatus
 import com.selfcarehero.nativeapp.domain.PlanInitiativeKind
@@ -850,6 +852,77 @@ internal fun LazyListScope.planCalendarSection(
         }
     }
 
+    item(key = "cal_multiday_timeline") {
+        val style = LocalSanctuaryStyle.current
+        val allBlocks = remember(snapshot.dayTimeline.timelineEntries, snapshot.upcomingScheduledBlocks) {
+            (snapshot.dayTimeline.timelineEntries.map { it.block } + snapshot.upcomingScheduledBlocks)
+                .distinctBy { it.id }
+        }
+        val columns = remember(allBlocks, snapshot.todayStr) {
+            PlanExecutionSummaryEngine.buildMultiDayColumns(
+                blocks = allBlocks,
+                startDateIso = snapshot.todayStr,
+                todayIso = snapshot.todayStr,
+                dayCount = 7
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Multi-Day Timeline (Swipe across 7 days)")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(columns, key = { "cal_day_${it.dateIso}" }) { col ->
+                    CairnCard(
+                        color = if (col.isToday) style.surfaceRaised else style.surface,
+                        borderColor = if (col.isToday) style.ember.copy(alpha = 0.5f) else style.line,
+                        contentPadding = PaddingValues(12.dp),
+                        modifier = Modifier.width(216.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (col.isToday) "${col.dateIso} · Today" else col.dateIso,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (col.isToday) style.emberText else style.text
+                            )
+                            CairnTagBadge(text = "${col.blocks.size}")
+                        }
+                        Text(
+                            text = "Planned ${col.plannedMinutes}m · Actual ${col.actualMinutes}m",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        if (col.blocks.isEmpty()) {
+                            Text(
+                                text = "Open day",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text3
+                            )
+                        } else {
+                            col.blocks.take(3).forEach { block ->
+                                Text(
+                                    text = "${block.scheduledTime.ifBlank { "--:--" }} · ${block.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text,
+                                    maxLines = 1
+                                )
+                            }
+                            if (col.blocks.size > 3) {
+                                Text(
+                                    text = "+${col.blocks.size - 3} more",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text3
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if (snapshot.dayTimeline.recoveryBlocks.isNotEmpty()) {
         item(key = "cal_recovery_hdr") {
             SectionLabel("Earlier Blocks to Recover (${snapshot.dayTimeline.recoveryBlocks.size})")
@@ -931,6 +1004,39 @@ internal fun LazyListScope.planReviewsSection(
     onSelectTaskBucket: (PlanTaskBucket) -> Unit,
     onSelectSection: (PlanSection) -> Unit
 ) {
+    item(key = "review_planned_vs_actual") {
+        val style = LocalSanctuaryStyle.current
+        val summary = remember(snapshot.dayTimeline.timelineEntries) {
+            PlanExecutionSummaryEngine.summarizePlannedVsActual(
+                snapshot.dayTimeline.timelineEntries.map { it.block }
+            )
+        }
+        CairnCard(borderColor = style.lineStrong) {
+            CairnSectionTitle(
+                title = "Planned vs Actual (Today)",
+                subtitle = "Zero double-counting across parent and sub-blocks",
+                icon = CairnIcons.Clock
+            )
+            Text(
+                text = "Planned: ${summary.totalPlannedMinutes}m · Actual active: ${summary.totalActualMinutes}m · Completed: ${summary.completedBlocksCount}/${summary.countedBlocksCount}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = style.text
+            )
+            if (summary.excludedChildBlocksCount > 0) {
+                Text(
+                    text = "${summary.excludedChildBlocksCount} nested sub-block(s) excluded from parent totals.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.emberText
+                )
+            }
+            Text(
+                text = summary.ruleDescription,
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
+        }
+    }
     item(key = "review_daily_closure") {
         val style = LocalSanctuaryStyle.current
         val todaySession = snapshot.recentDaySessions.firstOrNull { it.date == snapshot.todayStr }

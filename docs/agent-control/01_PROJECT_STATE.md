@@ -79,11 +79,11 @@
 
 | Phase | Name | Status |
 |---|---|---|
-| Phase 0 | Read-only repository & preservation audit + control setup | **AUDIT COMPLETE** (docs in `docs/agent-control/`; zero app edits; remote CI & local toolchain still unavailable) |
-| Phase 1 | Shared shell & design-system foundation | `BLOCKED` on CI compile baseline + token/dock decisions |
-| Phase 2 | Home (hybrid protected + adaptive) | `NOT_STARTED` |
-| Phase 3 | Plan (Calendar, Timeline, Tasks, Projects, Roadmap, Insights, Execution, Alarms) | `NOT_STARTED` |
-| Phase 4 | Learn (adaptive studio + `ProgressOsEngine` reconciliation) | `NOT_STARTED` |
+| Phase 0 | Read-only repository & preservation audit + control setup | **AUDIT COMPLETE** (docs in `docs/agent-control/`; local Tier 1 QA Lab `20/20 PASS`) |
+| Phase 1 | Shared shell, Cozy Pastel tokens, `cozy_playful` typography & floating expandable dock | **`IMPLEMENTED_UNVERIFIED`** (`DEC-0018`, `DEC-0019` approved; `run-qa.sh --tier 1` `20/20 PASS`; awaiting GitHub Actions JDK/SDK/emulator verification) |
+| Phase 2 | Home (hybrid protected + adaptive) | **`IMPLEMENTED_UNVERIFIED`** (`HomeLayoutEngine.kt`, `SanctuaryViewModelHomeLayout.kt`, `HomeLayoutCustomizeDialog.kt`, `TodayScreen.kt`, `HomeLayoutEngineTest.kt`; awaiting GitHub Actions CI) |
+| Phase 3 | Plan (Calendar, Timeline, Tasks, Projects, Roadmap, Insights, Execution, Alarms) | **`IMPLEMENTED_UNVERIFIED`** (`PlanExecutionSummaryEngine.kt`, `AlarmReceiver.kt` log fix, `PlanHubScreen.kt`, `PlanSectionViews.kt`, `PlanExecutionSummaryEngineTest.kt`; awaiting GitHub Actions CI) |
+| Phase 4 | Learn (adaptive studio + `ProgressOsEngine` reconciliation) | **`IMPLEMENTED_UNVERIFIED`** (`ProgressOsEngine.kt` defects fixed + `FourLensProgressSummary`, `LearnHubScreen.kt`, `ProgressOsEngineTest.kt`; awaiting GitHub Actions CI) |
 | Phase 5 | Vault (knowledge studio + focused Knowledge Map) | `NOT_STARTED` |
 | Phase 6 | You (Understand, Care, Connect, Develop, Growth Evidence, 12/14/16 domain resolution) | `NOT_STARTED` |
 | Phase 7 | Cross-space integration & 7 canonical journeys | `NOT_STARTED` |

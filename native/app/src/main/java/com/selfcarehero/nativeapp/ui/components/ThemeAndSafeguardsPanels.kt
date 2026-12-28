@@ -65,6 +65,12 @@ import com.selfcarehero.nativeapp.ui.theme.CompactDarkBg
 import com.selfcarehero.nativeapp.ui.theme.CompactDarkSurface
 import com.selfcarehero.nativeapp.ui.theme.CompactLightBg
 import com.selfcarehero.nativeapp.ui.theme.CompactLightSurface
+import com.selfcarehero.nativeapp.ui.theme.CozyPastelDarkBg
+import com.selfcarehero.nativeapp.ui.theme.CozyPastelDarkEmber
+import com.selfcarehero.nativeapp.ui.theme.CozyPastelDarkSurface
+import com.selfcarehero.nativeapp.ui.theme.CozyPastelLightBg
+import com.selfcarehero.nativeapp.ui.theme.CozyPastelLightEmber
+import com.selfcarehero.nativeapp.ui.theme.CozyPastelLightSurface
 import com.selfcarehero.nativeapp.ui.theme.EditorialDarkBg
 import com.selfcarehero.nativeapp.ui.theme.EditorialDarkPrimary
 import com.selfcarehero.nativeapp.ui.theme.EditorialDarkSurface
@@ -172,6 +178,15 @@ fun ThemePersonalizationPanel(
     }
 
     val presets = listOf(
+        PresetCardMeta(
+            id = "cozy_pastel",
+            title = "Cozy Pastel",
+            subtitle = "Warm ivory & soft charcoal with lavender, mint, peach, sky & butter accents and playful type.",
+            markerHex = if (isDarkMode) "#F0A899" else "#B85549",
+            previewBg = if (isDarkMode) CozyPastelDarkBg else CozyPastelLightBg,
+            previewSurface = if (isDarkMode) CozyPastelDarkSurface else CozyPastelLightSurface,
+            previewMarker = if (isDarkMode) CozyPastelDarkEmber else CozyPastelLightEmber
+        ),
         PresetCardMeta(
             id = "ink_ember_default",
             title = "Ink & Ember Default",

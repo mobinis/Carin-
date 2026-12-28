@@ -54,6 +54,14 @@ data class FontPresetMeta(
 
 val CairnFontPresets: List<FontPresetMeta> = listOf(
     FontPresetMeta(
+        id = "cozy_playful",
+        title = "Cozy & Playful",
+        subtitle = "Welcoming Noto Sans humanist body paired with friendly Noto Serif Display headings (offline bundled).",
+        specimen = "Small stones, steady days · 08:30",
+        bodyFamily = CairnHumanistSansFamily,
+        displayFamily = CairnDisplaySerifFamily
+    ),
+    FontPresetMeta(
         id = "warm_editorial",
         title = "Warm Editorial (Default)",
         subtitle = "Expressive Noto Serif Display headings paired with crisp Inter body (offline Fraunces pairing).",
@@ -118,6 +126,9 @@ fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0
     val s = fontScaleFactor.coerceIn(0.85f, 2.0f)
     val body = meta.bodyFamily
     val display = meta.displayFamily
+    val isCozyPlayful = meta.id == "cozy_playful"
+    val bodyLineBump = if (isCozyPlayful) 1.0f else 0f
+    val displayTrack = if (isCozyPlayful) -0.1f else -0.4f
 
     return Typography(
         displaySmall = TextStyle(
@@ -133,28 +144,28 @@ fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0
             fontWeight = FontWeight.SemiBold,
             fontSize = (26f * s).sp,
             lineHeight = (32f * s).sp,
-            letterSpacing = (-0.4).sp
+            letterSpacing = displayTrack.sp
         ),
         headlineMedium = TextStyle(
             fontFamily = display,
             fontWeight = FontWeight.SemiBold,
             fontSize = (22f * s).sp,
             lineHeight = (28f * s).sp,
-            letterSpacing = (-0.3).sp
+            letterSpacing = (displayTrack + 0.1f).sp
         ),
         headlineSmall = TextStyle(
             fontFamily = display,
             fontWeight = FontWeight.SemiBold,
             fontSize = (19f * s).sp,
             lineHeight = (25f * s).sp,
-            letterSpacing = (-0.25).sp
+            letterSpacing = (displayTrack + 0.15f).sp
         ),
         titleLarge = TextStyle(
             fontFamily = display,
             fontWeight = FontWeight.Medium,
             fontSize = (17f * s).sp,
             lineHeight = (22f * s).sp,
-            letterSpacing = (-0.2).sp
+            letterSpacing = (displayTrack + 0.2f).sp
         ),
         titleMedium = TextStyle(
             fontFamily = body,
@@ -173,13 +184,13 @@ fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0
             fontFamily = body,
             fontWeight = FontWeight.Normal,
             fontSize = (15f * s).sp,
-            lineHeight = (23f * s).sp
+            lineHeight = ((23f + bodyLineBump) * s).sp
         ),
         bodyMedium = TextStyle(
             fontFamily = body,
             fontWeight = FontWeight.Normal,
             fontSize = (13.5f * s).sp,
-            lineHeight = (20f * s).sp
+            lineHeight = ((20f + bodyLineBump) * s).sp
         ),
         bodySmall = TextStyle(
             fontFamily = body,

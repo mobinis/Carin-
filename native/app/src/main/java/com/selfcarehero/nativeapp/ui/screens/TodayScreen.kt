@@ -68,6 +68,7 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FieldbookEngine
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
+import com.selfcarehero.nativeapp.domain.HomeLayoutEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.LifeAtlasEngine
@@ -95,6 +96,7 @@ import com.selfcarehero.nativeapp.ui.checkInRelationshipContact
 import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
 import com.selfcarehero.nativeapp.ui.finishPersistedTimer
 import com.selfcarehero.nativeapp.ui.hideBecomingOnToday
+import com.selfcarehero.nativeapp.ui.moveHomeSection
 import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
 import com.selfcarehero.nativeapp.ui.openEveningShutdown
 import com.selfcarehero.nativeapp.ui.openFieldbook
@@ -109,6 +111,7 @@ import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
 import com.selfcarehero.nativeapp.ui.pausePersistedTimer
 import com.selfcarehero.nativeapp.ui.pauseTimeBlock
 import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
+import com.selfcarehero.nativeapp.ui.restoreRecommendedHomeLayout
 import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
 import com.selfcarehero.nativeapp.ui.resumePersistedTimer
 import com.selfcarehero.nativeapp.ui.resumeTimeBlock
@@ -117,6 +120,10 @@ import com.selfcarehero.nativeapp.ui.startFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.startTimeBlock
 import com.selfcarehero.nativeapp.ui.swapTodayBecomingPractice
 import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
+import com.selfcarehero.nativeapp.ui.toggleHomeSectionHidden
+import com.selfcarehero.nativeapp.ui.toggleHomeSectionPin
+import com.selfcarehero.nativeapp.ui.toggleHomeSectionSize
+import com.selfcarehero.nativeapp.ui.togglePauseHomeAutoArrange
 import com.selfcarehero.nativeapp.ui.components.BoundFederatedPluginSearchSection
 import com.selfcarehero.nativeapp.ui.components.DomainChip
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
@@ -140,6 +147,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.CairnTimelineBlockSurface
 import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
 import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
+import com.selfcarehero.nativeapp.ui.components.HomeLayoutCustomizeDialog
 import com.selfcarehero.nativeapp.ui.components.LivingCairnStackCard
 import com.selfcarehero.nativeapp.ui.components.MorningSanctuaryHeroCard
 import com.selfcarehero.nativeapp.ui.components.SdtNourishmentCard
@@ -237,6 +245,31 @@ fun TodayScreen(
     var activeRoutine by remember { mutableStateOf<RoutineFlow?>(null) }
     var confirmDeleteHorizonId by remember { mutableStateOf<String?>(null) }
     var showOemGuide by rememberSaveable { mutableStateOf(false) }
+    var showCustomizeHome by rememberSaveable { mutableStateOf(false) }
+    var showWhyHomeExpanded by rememberSaveable { mutableStateOf(false) }
+    val homeLayoutPrefs = remember(appState.userSettings) {
+        HomeLayoutEngine.readPrefs(appState)
+    }
+    val hasActiveBecomingCandidate = remember(appState, today) {
+        BecomingEngine.pickTodayPracticeCandidate(appState, today) != null
+    }
+    val resolvedHomeSections = remember(
+        homeLayoutPrefs,
+        activeHomeTab,
+        cmd.lowEnergyMode,
+        cmd.quickStats.openBlocks,
+        activeAlertsCount,
+        hasActiveBecomingCandidate
+    ) {
+        HomeLayoutEngine.resolveTabSections(
+            prefs = homeLayoutPrefs,
+            tabName = activeHomeTab.name,
+            lowEnergyMode = cmd.lowEnergyMode,
+            openBlocksCount = cmd.quickStats.openBlocks,
+            activeAlertsCount = activeAlertsCount,
+            hasActiveBecoming = hasActiveBecomingCandidate
+        )
+    }
 
     val defaultMorningRoutine = remember {
         RoutineFlow(
@@ -382,6 +415,25 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Surface(
+                            color = style.sunken,
+                            border = BorderStroke(1.dp, style.line),
+                            shape = RoundedCornerShape(style.controlCorner),
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .clickable(role = Role.Button) { showCustomizeHome = true }
+                                .semantics { contentDescription = "Customize Home" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = CairnIcons.Settings,
+                                    contentDescription = null,
+                                    tint = style.text2,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                         val focusPal = style.categoryPalette("deep-work")
                         Surface(
                             color = focusPal.soft,
@@ -589,6 +641,7 @@ fun TodayScreen(
         }
 
         // 1b. Illustrated Morning Sanctuary Hero & Emotional Weather Check-In
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "morning-sanctuary-hero")) {
         item(key = "morning-sanctuary-hero") {
             MorningSanctuaryHeroCard(
                 weatherId = persistedWeatherId,
@@ -605,9 +658,10 @@ fun TodayScreen(
             )
         }
         }
+        }
 
         // 1c. Interactive Living Cairn Stone Stack & Day-Season Rituals
-        if (activeHomeTab == TodayHomeTab.PULSE) {
+        if (activeHomeTab == TodayHomeTab.PULSE && HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "living-cairn-stack")) {
         item(key = "living-cairn-stack") {
             val season = remember(nowMinutes) {
                 SanctuaryDepthEngine.resolveDaySeason(nowMinutes / 60)
@@ -878,6 +932,7 @@ fun TodayScreen(
 
         // 2b. Interpersonal Warmth Pulse & Living Life Web Entry
         if (activeHomeTab == TodayHomeTab.PULSE) {
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "warmth-pulse-card")) {
         item(key = "warmth-pulse-card") {
             WarmthPulseTodayCard(
                 appState = appState,
@@ -893,8 +948,10 @@ fun TodayScreen(
                 onOpenBoundaries = { viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES) }
             )
         }
+        }
 
         // 2c. Self-Determination Theory 3-Need Nourishment Pulse
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "sdt-nourishment-pulse")) {
         item(key = "sdt-nourishment-pulse") {
             val sdtPulse = remember(appState.jr, appState.timeBlocks, appState.systems, appState.ev, appState.learnedItems, appState.goodDeeds, appState.impactDeeds, appState.relationshipContacts, today) {
                 SanctuaryDepthEngine.computeSdtNourishmentPulse(appState, today)
@@ -919,9 +976,89 @@ fun TodayScreen(
             )
         }
         }
+        }
 
         // 3. Today's Primary Life System Card
         if (activeHomeTab == TodayHomeTab.NOW) {
+        item(key = "home-explainability-strip") {
+            val hiddenHere = resolvedHomeSections.count { it.isHidden }
+            CairnCard(
+                color = style.sunken,
+                borderColor = style.line,
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Info,
+                            contentDescription = null,
+                            tint = style.emberText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = buildString {
+                                append("Protected + adaptive")
+                                if (homeLayoutPrefs.autoArrangePaused) append(" · paused")
+                                if (hiddenHere > 0) append(" · $hiddenHere hidden")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = style.text
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { showWhyHomeExpanded = !showWhyHomeExpanded },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = if (showWhyHomeExpanded) "Hide why" else "Why shown?",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        CairnSecondaryButton(
+                            onClick = { showCustomizeHome = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Customize", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = showWhyHomeExpanded,
+                    enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                    exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        resolvedHomeSections.filter { !it.isHidden }.take(5).forEach { entry ->
+                            Text(
+                                text = "${entry.definition.title}: ${entry.explanation}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        }
+                        Text(
+                            text = "Private reflections are never shown in Home suggestions or explanations.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text3
+                        )
+                    }
+                }
+            }
+        }
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "primary-life-system")) {
         item(key = "primary-life-system") {
             TodaysPrimaryLifeSystemCard(
                 appState = appState,
@@ -932,8 +1069,10 @@ fun TodayScreen(
                 onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             )
         }
+        }
 
         // 3a. Calm shortcut strip to Learn & Money (full workspaces now live in Learn & You tabs)
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "today-learn-you-strip")) {
         item(key = "today-learn-you-strip") {
             CairnCard {
                 Row(
@@ -955,6 +1094,7 @@ fun TodayScreen(
                     }
                 }
             }
+        }
         }
 
         // 3b. Optional Single Becoming Practice Today Card (max 1 item, hideable, snoozable, swappable, Low-Energy aware)
@@ -2373,7 +2513,7 @@ fun TodayScreen(
         }
 
         // 4b. Cross-Hub Daily Priorities (live feed from Calisthenics, Library, Roadmap, Relationships, and Recall)
-        if (activeHomeTab == TodayHomeTab.HUBS) {
+        if (activeHomeTab == TodayHomeTab.HUBS && HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "cross-hub-actions")) {
         item(key = "cross-hub-actions") {
             val crossHubActions = remember(appState, today) {
                 CrossHubSynergyEngine.computeTodayCrossHubActions(appState, today)
@@ -2863,7 +3003,7 @@ fun TodayScreen(
         }
 
         // 5c. Whole-Life 16-Domain Readiness & Next Leverage Card (HUBS tab)
-        if (activeHomeTab == TodayHomeTab.HUBS) {
+        if (activeHomeTab == TodayHomeTab.HUBS && HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "whole-life-portfolio-card")) {
         item(key = "whole-life-portfolio-card") {
             val wlSummary = remember(appState) { WholeLifeDomainEngine.computePortfolioSummary(appState, System.currentTimeMillis()) }
             val nextDom = wlSummary.bottleneckDomain
@@ -3530,6 +3670,27 @@ fun TodayScreen(
         OemBatteryGuideDialog(
             scheduler = viewModel.scheduler,
             onDismiss = { showOemGuide = false }
+        )
+    }
+
+    if (showCustomizeHome) {
+        val activeLabel = when (activeHomeTab) {
+            TodayHomeTab.NOW -> "Now"
+            TodayHomeTab.AGENDA -> "Agenda"
+            TodayHomeTab.PULSE -> "Pulse"
+            TodayHomeTab.HUBS -> "Hubs"
+        }
+        HomeLayoutCustomizeDialog(
+            prefs = homeLayoutPrefs,
+            activeTabLabel = activeLabel,
+            sections = resolvedHomeSections,
+            onTogglePin = { viewModel.toggleHomeSectionPin(it) },
+            onToggleHide = { viewModel.toggleHomeSectionHidden(it) },
+            onMoveSection = { id, dir -> viewModel.moveHomeSection(id, dir) },
+            onToggleSize = { viewModel.toggleHomeSectionSize(it) },
+            onTogglePauseAutoArrange = { viewModel.togglePauseHomeAutoArrange() },
+            onRestoreRecommended = { viewModel.restoreRecommendedHomeLayout() },
+            onDismiss = { showCustomizeHome = false }
         )
     }
 }

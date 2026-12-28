@@ -3,10 +3,12 @@ package com.selfcarehero.nativeapp.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -959,7 +961,9 @@ fun SanctuaryBottomBar(
     currentRoute: SanctuaryRoute,
     selectedGrowthHub: GrowthHub? = null,
     onSelectRoute: (SanctuaryRoute) -> Unit,
-    onOpenSpeedDial: () -> Unit = {}
+    onOpenSpeedDial: () -> Unit = {},
+    isDockExpanded: Boolean = false,
+    onToggleDockExpanded: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -967,80 +971,371 @@ fun SanctuaryBottomBar(
         val hubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub?.id else null
         TodayNavigationEngine.resolveBottomNavGroup(currentRoute.route, hubId)
     }
+    val dockCorner = (22f * style.borderRadiusFactor).coerceIn(16f, 28f).dp
+    val dockElevation = if (style.isDark) 2.dp else 6.dp
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = style.surface,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            CairnEditorialDivider()
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Row(
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 680.dp),
+            shape = RoundedCornerShape(dockCorner),
+            color = style.surfaceRaised.copy(alpha = if (style.isDark) 0.96f else 0.97f),
+            border = BorderStroke(1.dp, style.lineStrong.copy(alpha = 0.72f)),
+            tonalElevation = 0.dp,
+            shadowElevation = dockElevation
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                BottomNavTabItem(
+                    label = "Today",
+                    icon = CairnIcons.CalendarCheck,
+                    categoryKey = "deep-work",
+                    selected = activeNavGroup == BottomNavGroupId.TODAY,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onSelectRoute(SanctuaryRoute.TODAY)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavTabItem(
+                    label = "Plan",
+                    icon = CairnIcons.Clock,
+                    categoryKey = "systems",
+                    selected = activeNavGroup == BottomNavGroupId.PLAN,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onSelectRoute(SanctuaryRoute.PLAN)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavTabItem(
+                    label = "Learn",
+                    icon = CairnIcons.BookOpen,
+                    categoryKey = "learning",
+                    selected = activeNavGroup == BottomNavGroupId.LEARN,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onSelectRoute(SanctuaryRoute.LEARN)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavTabItem(
+                    label = "Vault",
+                    icon = CairnIcons.FolderOpen,
+                    categoryKey = "joy",
+                    selected = activeNavGroup == BottomNavGroupId.VAULT,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onSelectRoute(SanctuaryRoute.VAULT)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavTabItem(
+                    label = "You",
+                    icon = CairnIcons.User,
+                    categoryKey = "health",
+                    selected = activeNavGroup == BottomNavGroupId.YOU,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onSelectRoute(SanctuaryRoute.YOU)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                if (onToggleDockExpanded != null) {
+                    val toggleBg = if (isDockExpanded) style.emberSoft else style.surfaceSunken
+                    val toggleBorder = if (isDockExpanded) style.ember else style.line
+                    val toggleTint = if (isDockExpanded) style.emberText else style.text2
+                    Surface(
+                        modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .testTag("floating_dock_toggle")
+                            .clickable(role = Role.Button) {
+                                haptic.performIfEnabled(style.hapticsEnabled)
+                                onToggleDockExpanded()
+                            }
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = if (isDockExpanded) "Collapse spaces menu" else "Expand spaces menu"
+                                stateDescription = if (isDockExpanded) "Expanded" else "Collapsed"
+                            },
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = toggleBg,
+                        border = BorderStroke(1.dp, toggleBorder),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isDockExpanded) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
+                                contentDescription = null,
+                                tint = toggleTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class ExpandableSpaceTileMeta(
+    val route: SanctuaryRoute,
+    val title: String,
+    val subtitle: String,
+    val categoryKey: String,
+    val icon: ImageVector,
+    val navGroup: BottomNavGroupId
+)
+
+@Composable
+fun SanctuaryExpandableSpaceDock(
+    visible: Boolean,
+    currentRoute: SanctuaryRoute,
+    selectedGrowthHub: GrowthHub? = null,
+    onSelectRoute: (SanctuaryRoute) -> Unit,
+    onOpenQuickCreate: () -> Unit,
+    onOpenGlobalSearch: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = LocalSanctuaryStyle.current
+    val haptic = LocalHapticFeedback.current
+    val activeNavGroup = remember(currentRoute, selectedGrowthHub) {
+        val hubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub?.id else null
+        TodayNavigationEngine.resolveBottomNavGroup(currentRoute.route, hubId)
+    }
+    val spaces = remember {
+        listOf(
+            ExpandableSpaceTileMeta(SanctuaryRoute.TODAY, "Home", "Today & daily rhythm", "deep-work", CairnIcons.CalendarCheck, BottomNavGroupId.TODAY),
+            ExpandableSpaceTileMeta(SanctuaryRoute.PLAN, "Plan", "Calendar, tasks & alarms", "systems", CairnIcons.Clock, BottomNavGroupId.PLAN),
+            ExpandableSpaceTileMeta(SanctuaryRoute.LEARN, "Learn", "Skills, recall & courses", "learning", CairnIcons.BookOpen, BottomNavGroupId.LEARN),
+            ExpandableSpaceTileMeta(SanctuaryRoute.VAULT, "Vault", "Notes, links & map", "joy", CairnIcons.FolderOpen, BottomNavGroupId.VAULT),
+            ExpandableSpaceTileMeta(SanctuaryRoute.YOU, "You", "Care, reflection & 16 domains", "health", CairnIcons.User, BottomNavGroupId.YOU)
+        )
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier.fillMaxSize(),
+        enter = if (style.reducedMotion) EnterTransition.None else fadeIn(tween(style.effectiveMotionShortMs)),
+        exit = if (style.reducedMotion) ExitTransition.None else fadeOut(tween(style.effectiveMotionShortMs))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(style.primary.copy(alpha = if (style.isDark) 0.45f else 0.24f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            AnimatedVisibility(
+                visible = visible,
+                enter = if (style.reducedMotion) EnterTransition.None else expandVertically(tween(style.effectiveMotionMediumMs)) + fadeIn(tween(style.effectiveMotionShortMs)),
+                exit = if (style.reducedMotion) ExitTransition.None else shrinkVertically(tween(style.effectiveMotionShortMs)) + fadeOut(tween(style.effectiveMotionShortMs))
+            ) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 900.dp)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                        .widthIn(max = 680.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                        .testTag("expanded_space_dock"),
+                    shape = RoundedCornerShape(style.sheetCorner),
+                    color = style.surfaceRaised,
+                    border = BorderStroke(1.dp, style.lineStrong),
+                    tonalElevation = 0.dp,
+                    shadowElevation = if (style.isDark) 4.dp else 10.dp
                 ) {
-                    BottomNavTabItem(
-                        label = "Today",
-                        icon = CairnIcons.CalendarCheck,
-                        categoryKey = "deep-work",
-                        selected = activeNavGroup == BottomNavGroupId.TODAY,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.TODAY)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BottomNavTabItem(
-                        label = "Plan",
-                        icon = CairnIcons.Clock,
-                        categoryKey = "systems",
-                        selected = activeNavGroup == BottomNavGroupId.PLAN,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.PLAN)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BottomNavTabItem(
-                        label = "Learn",
-                        icon = CairnIcons.BookOpen,
-                        categoryKey = "learning",
-                        selected = activeNavGroup == BottomNavGroupId.LEARN,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.LEARN)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BottomNavTabItem(
-                        label = "Vault",
-                        icon = CairnIcons.FolderOpen,
-                        categoryKey = "learning",
-                        selected = activeNavGroup == BottomNavGroupId.VAULT,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.VAULT)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BottomNavTabItem(
-                        label = "You",
-                        icon = CairnIcons.User,
-                        categoryKey = "health",
-                        selected = activeNavGroup == BottomNavGroupId.YOU,
-                        onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.YOU)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Your 5 spaces",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Text(
+                                    text = "Jump anywhere or create a record in place.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button, onClick = onDismiss)
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "Close spaces menu"
+                                    },
+                                shape = CircleShape,
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(CairnIcons.X, contentDescription = null, tint = style.text2, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            spaces.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowItems.forEach { space ->
+                                        val pal = style.categoryPalette(space.categoryKey)
+                                        val selected = activeNavGroup == space.navGroup
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 60.dp)
+                                                .clip(RoundedCornerShape(style.cardCorner))
+                                                .clickable(role = Role.Tab) {
+                                                    haptic.performIfEnabled(style.hapticsEnabled)
+                                                    onSelectRoute(space.route)
+                                                    onDismiss()
+                                                }
+                                                .semantics(mergeDescendants = true) {
+                                                    role = Role.Tab
+                                                    this.selected = selected
+                                                    contentDescription = "${space.title}. ${space.subtitle}"
+                                                    if (selected) stateDescription = "Current space"
+                                                },
+                                            shape = RoundedCornerShape(style.cardCorner),
+                                            color = if (selected) pal.soft else style.surface,
+                                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) pal.main else style.line),
+                                            tonalElevation = 0.dp
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(RoundedCornerShape(style.smallCorner))
+                                                        .background(if (selected) style.surface else pal.soft),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(space.icon, contentDescription = null, tint = pal.main, modifier = Modifier.size(18.dp))
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = if (selected) "${space.title} · Here" else space.title,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                                        color = if (selected) pal.ink else style.text,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = space.subtitle,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (selected) pal.ink.copy(alpha = 0.85f) else style.text2,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (rowItems.size == 1) {
+                                        Box(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable(role = Role.Button) {
+                                        haptic.performIfEnabled(style.hapticsEnabled)
+                                        onDismiss()
+                                        onOpenGlobalSearch()
+                                    },
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(CairnIcons.Search, contentDescription = null, tint = style.text2, modifier = Modifier.size(16.dp))
+                                    Box(modifier = Modifier.width(6.dp))
+                                    Text("Search", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = style.text)
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable(role = Role.Button) {
+                                        haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                                        onDismiss()
+                                        onOpenQuickCreate()
+                                    },
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = style.ember,
+                                border = BorderStroke(1.dp, style.ember)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(CairnIcons.Plus, contentDescription = null, tint = style.onEmber, modifier = Modifier.size(16.dp))
+                                    Box(modifier = Modifier.width(6.dp))
+                                    Text("Create", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.onEmber)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

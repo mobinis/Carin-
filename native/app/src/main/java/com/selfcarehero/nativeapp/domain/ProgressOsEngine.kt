@@ -42,7 +42,7 @@ data class CompletionRecord(
 @Serializable
 data class KnowledgeRecord(
     val conceptId: String = "",
-    val masteryLevel: Int = 0, // 0-6 mastery scale
+    val masteryLevel: Int = 0, // 0-6 mastery scale (passive lesson completion caps at 2; >=4 requires demonstrated evidence)
     val learnedAt: Long = Instant.now().toEpochMilli(),
     val recallSuccessCount: Int = 0,
     val recallFailCount: Int = 0,
@@ -86,7 +86,7 @@ data class OutcomeRecord(
     val tags: List<String> = emptyList()
 )
 
-// 6. Consistency Progress: How regularly you engage
+// 6. Consistency Progress: How regularly you engage (non-punitive)
 @Serializable
 data class ConsistencyRecord(
     val skillOrConceptId: String = "",
@@ -101,45 +101,109 @@ data class ConsistencyRecord(
     val lastMissingDay: Long = 0L
 )
 
+/**
+ * Four distinct progress lenses required by the Learn Studio spec (CAIRN-REQ-0013 / Principle #5).
+ * Completing a lesson advances [exposureCount] only — NEVER [demonstratedCount].
+ */
+data class FourLensProgressSummary(
+    val exposureCount: Int,
+    val understandingCount: Int,
+    val practiceCount: Int,
+    val demonstratedCount: Int,
+    val masteryClaimed: Boolean,
+    val honestyNote: String
+)
+
 // ============ PROGRESS OS ENGINE ============
 
 object ProgressOsEngine {
-    
-    // Record a new activity event
+
+    /**
+     * Maximum mastery level allowed from passive lesson completion alone.
+     * Higher levels (3..6) require active practice or demonstrated competence evidence.
+     */
+    const val MAX_PASSIVE_MASTERY_LEVEL = 2
+
     fun recordActivity(event: ActivityEvent): String {
-        return event.id
+        return event.id.ifBlank { java.util.UUID.randomUUID().toString() }
     }
-    
-    // Record a completion
+
+    /**
+     * Idempotently appends an activity event to an immutable history list (double-submit safe).
+     */
+    fun appendActivityIdempotent(
+        history: List<ActivityEvent>,
+        event: ActivityEvent
+    ): List<ActivityEvent> {
+        val safeId = recordActivity(event)
+        val normalized = if (event.id.isBlank()) event.copy(id = safeId) else event
+        if (history.any { it.id == normalized.id }) return history
+        return history + normalized
+    }
+
     fun recordCompletion(record: CompletionRecord): String {
-        return record.id
+        return record.id.ifBlank { java.util.UUID.randomUUID().toString() }
     }
-    
-    // Update knowledge progress for a concept
+
+    /**
+     * Idempotently appends a completion record without overwriting prior attempts or completions.
+     */
+    fun appendCompletionIdempotent(
+        history: List<CompletionRecord>,
+        record: CompletionRecord
+    ): List<CompletionRecord> {
+        val safeId = recordCompletion(record)
+        val normalized = if (record.id.isBlank()) record.copy(id = safeId) else record
+        if (history.any { it.id == normalized.id }) return history
+        return history + normalized
+    }
+
+    /**
+     * Updates knowledge progress while:
+     * 1. Preserving the original [KnowledgeRecord.learnedAt] timestamp across reviews.
+     * 2. Preserving and accumulating recall counts when [existing] is supplied.
+     * 3. Capping passive lesson-completion updates at [MAX_PASSIVE_MASTERY_LEVEL] so lesson completion != mastery.
+     */
     fun updateKnowledgeProgress(
         conceptId: String,
         masteryLevel: Int,
         notes: String = "",
-        nowMs: Long = Instant.now().toEpochMilli()
+        nowMs: Long = Instant.now().toEpochMilli(),
+        existing: KnowledgeRecord? = null,
+        hasDemonstratedEvidence: Boolean = false,
+        recallSucceeded: Boolean? = null
     ): KnowledgeRecord {
-        val level = masteryLevel.coerceIn(0, 6)
+        val requested = masteryLevel.coerceIn(0, 6)
+        val level = if (!hasDemonstratedEvidence && requested > MAX_PASSIVE_MASTERY_LEVEL) {
+            MAX_PASSIVE_MASTERY_LEVEL
+        } else {
+            requested
+        }
         val nextReviewDue = when (level) {
             in 0..1 -> nowMs + 24 * 60 * 60 * 1000L // review tomorrow
             in 2..3 -> nowMs + 3 * 24 * 60 * 60 * 1000L // review in 3 days
             in 4..5 -> nowMs + 7 * 24 * 60 * 60 * 1000L // review in 7 days
             else -> nowMs + 30 * 24 * 60 * 60 * 1000L // review in 30 days
         }
+        val baseLearnedAt = existing?.learnedAt?.takeIf { it > 0L } ?: nowMs
+        val prevOk = existing?.recallSuccessCount ?: 0
+        val prevFail = existing?.recallFailCount ?: 0
         return KnowledgeRecord(
             conceptId = conceptId,
             masteryLevel = level,
-            learnedAt = nowMs,
+            learnedAt = baseLearnedAt,
+            recallSuccessCount = if (recallSucceeded == true) prevOk + 1 else prevOk,
+            recallFailCount = if (recallSucceeded == false) prevFail + 1 else prevFail,
             lastReviewed = nowMs,
             nextReviewDue = nextReviewDue,
-            notes = notes
+            reviewStrategy = existing?.reviewStrategy ?: "spaced_repetition",
+            notes = notes.ifBlank { existing?.notes.orEmpty() }
         )
     }
-    
-    // Update skill competence level
+
+    /**
+     * Updates skill competence level. Without demonstrations, competence caps at 3 (Practised).
+     */
     fun updateSkillRecord(
         skillId: String,
         skillName: String,
@@ -148,22 +212,25 @@ object ProgressOsEngine {
         demonstrationCount: Int = 0,
         nowMs: Long = Instant.now().toEpochMilli()
     ): SkillRecord {
+        val safePractice = practiceCount.coerceAtLeast(0)
+        val safeDemo = demonstrationCount.coerceAtLeast(0)
+        val requested = competenceLevel.coerceIn(0, 6)
+        val cappedLevel = if (safeDemo == 0 && requested > 3) 3 else requested
         return SkillRecord(
             skillId = skillId,
             skillName = skillName,
-            competenceLevel = competenceLevel.coerceIn(0, 6),
+            competenceLevel = cappedLevel,
             lastPracticed = nowMs,
-            practiceCount = practiceCount,
-            demonstrationCount = demonstrationCount,
-            lastDemonstrated = if (demonstrationCount > 0) nowMs else 0L
+            practiceCount = safePractice,
+            demonstrationCount = safeDemo,
+            lastDemonstrated = if (safeDemo > 0) nowMs else 0L
         )
     }
-    
-    // Record an outcome change
+
     fun recordOutcome(
-        title: String, 
-        description: String, 
-        domain: String, 
+        title: String,
+        description: String,
+        domain: String,
         relatedGoalId: String? = null,
         relatedProjectId: String? = null,
         beforeState: String = "",
@@ -186,8 +253,10 @@ object ProgressOsEngine {
             ratingAfter = ratingAfter
         )
     }
-    
-    // Update consistency tracking
+
+    /**
+     * Updates consistency tracking cleanly WITHOUT equating [streakDays] to [longestStreak].
+     */
     fun updateConsistencyRecord(
         skillOrConceptId: String,
         consistencyType: String,
@@ -195,40 +264,75 @@ object ProgressOsEngine {
         totalDaysTracked: Int = 1,
         daysEngaged: Int = 1,
         longestStreak: Int = 1,
-        lastMissingDay: Long = 0L
+        lastMissingDay: Long = 0L,
+        currentStreakDays: Int? = null
     ): ConsistencyRecord {
-        val engagedDays = daysEngaged.coerceAtMost(totalDaysTracked)
-        val engagementRatio = if (totalDaysTracked > 0) engagedDays.toDouble() / totalDaysTracked else 0.0
+        val safeTracked = totalDaysTracked.coerceAtLeast(0)
+        val engagedDays = daysEngaged.coerceIn(0, safeTracked)
+        val safeLongest = longestStreak.coerceAtLeast(0)
+        val safeCurrent = (currentStreakDays ?: minOf(engagedDays, safeLongest)).coerceIn(0, safeLongest)
+        val engagementRatio = if (safeTracked > 0) engagedDays.toDouble() / safeTracked else 0.0
         return ConsistencyRecord(
             skillOrConceptId = skillOrConceptId,
             consistencyType = consistencyType,
             daysEngaged = engagedDays,
-            totalDaysTracked = totalDaysTracked,
-            streakDays = longestStreak,
-            longestStreak = longestStreak,
-            firstEngaged = lastEngaged - totalDaysTracked * 24 * 60 * 60 * 1000L,
+            totalDaysTracked = safeTracked,
+            streakDays = safeCurrent,
+            longestStreak = safeLongest,
+            firstEngaged = if (safeTracked > 0) lastEngaged - safeTracked * 24 * 60 * 60 * 1000L else lastEngaged,
             lastEngaged = lastEngaged,
-            engagementRate = engagementRatio * 100,
+            engagementRate = engagementRatio * 100.0,
             lastMissingDay = lastMissingDay
         )
     }
-    
-    // Get the 6 progress types summary for a user
+
+    /**
+     * Builds the four distinct Learn Studio progress lenses over real canonical counts.
+     * Lesson completion alone NEVER implies demonstrated mastery.
+     */
+    fun computeFourLensSummary(
+        exposureCount: Int,
+        understandingCount: Int,
+        practiceCount: Int,
+        demonstratedCount: Int
+    ): FourLensProgressSummary {
+        val safeExp = exposureCount.coerceAtLeast(0)
+        val safeUnd = understandingCount.coerceAtLeast(0)
+        val safePra = practiceCount.coerceAtLeast(0)
+        val safeDem = demonstratedCount.coerceAtLeast(0)
+        val hasDemo = safeDem > 0
+        return FourLensProgressSummary(
+            exposureCount = safeExp,
+            understandingCount = safeUnd,
+            practiceCount = safePra,
+            demonstratedCount = safeDem,
+            masteryClaimed = hasDemo,
+            honestyNote = if (hasDemo) {
+                "Demonstrated items reflect real applied evidence; lesson completion alone never counts as mastery."
+            } else {
+                "Completing lessons builds exposure and understanding — mastery requires applied practice or demonstrated evidence."
+            }
+        )
+    }
+
+    /**
+     * Non-punitive summary copy aligned with Cairn Principle #5 (no shame/streak pressure).
+     */
     fun getProgressSummary(
         activityCount: Int,
-        completionCount: Int, 
+        completionCount: Int,
         conceptsTracked: Int,
         skillsTracked: Int,
         outcomesRecorded: Int,
         consistencyDays: Int
     ): String {
         return """
-            Activity events: $activityCount
-            Completions: $completionCount
-            Knowledge concepts: $conceptsTracked
-            Skills developed: $skillsTracked
-            Outcomes recorded: $outcomesRecorded
-            Consistency streak: $consistencyDays days
+            Activity logged: $activityCount
+            Lessons & steps finished: $completionCount
+            Understanding & recall items: $conceptsTracked
+            Skills practiced: $skillsTracked
+            Outcomes noticed: $outcomesRecorded
+            Days practiced recently: $consistencyDays (pace matters more than unbroken chains)
             """.trimIndent()
     }
 }

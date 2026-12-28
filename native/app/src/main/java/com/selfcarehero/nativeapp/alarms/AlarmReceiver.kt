@@ -254,7 +254,12 @@ class AlarmReceiver : BroadcastReceiver() {
                     } // end withTimeoutOrNull
                 }
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            android.util.Log.w(
+                "AlarmReceiver",
+                "AlarmReceiver failed before completing work: ${t.javaClass.simpleName}",
+                t
+            )
             runCatching { pendingResult?.finish() }
         }
     }

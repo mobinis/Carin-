@@ -152,6 +152,42 @@ fun PlanHubScreen(
                         )
                     }
                 }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item(key = "plan_jump_timeline") {
+                        CairnSelectChip(
+                            label = "Timeline",
+                            selected = false,
+                            onClick = onOpenTimeBlocking
+                        )
+                    }
+                    item(key = "plan_jump_projects") {
+                        CairnSelectChip(
+                            label = "Projects",
+                            selected = activeSection == PlanSection.GOALS_PROJECTS && goalsSubTab == "projects",
+                            onClick = {
+                                goalsSubTab = "projects"
+                                activeSectionId = PlanSection.GOALS_PROJECTS.id
+                            }
+                        )
+                    }
+                    item(key = "plan_jump_roadmap") {
+                        CairnSelectChip(
+                            label = "Roadmap",
+                            selected = false,
+                            onClick = { onNavigateGrowth(GrowthHub.ROADMAP) }
+                        )
+                    }
+                    item(key = "plan_jump_insights") {
+                        CairnSelectChip(
+                            label = "Insights",
+                            selected = false,
+                            onClick = { onNavigate(SanctuaryRoute.INSIGHTS) }
+                        )
+                    }
+                }
             }
         }
 

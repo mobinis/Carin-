@@ -181,6 +181,7 @@ fun isDefaultOrLegacyAccentHex(hex: String?): Boolean {
 
 fun normalizeStylePresetId(raw: String?): String {
     return when (raw?.trim()?.lowercase()) {
+        "cozy_pastel", "cozy", "pastel", "cozy_sanctuary" -> "cozy_pastel"
         "editorial_paper", "clean_minimal", "deep_editorial" -> "editorial_paper"
         "compact_grid", "compact_productivity" -> "compact_grid"
         "nordic_slate", "nordic" -> "nordic_slate"
@@ -255,6 +256,7 @@ fun buildScreenStyleConfig(
     val preset = normalizeStylePresetId(rawPreset)
     val density = normalizeDensityId(screenOverride?.density ?: settings?.layoutDensity ?: settings?.density, preset)
     val radiusFactor = (settings?.borderRadiusFactor ?: when (preset) {
+        "cozy_pastel" -> 1.18
         "editorial_paper" -> 0.85
         "compact_grid" -> 0.72
         else -> 1.0
@@ -286,6 +288,7 @@ fun buildScreenStyleConfig(
         else -> 16.dp
     }
     val defaultFontForPreset = when (preset) {
+        "cozy_pastel" -> "cozy_playful"
         "nordic_slate", "compact_grid" -> "inter"
         else -> "warm_editorial"
     }
@@ -304,7 +307,9 @@ fun buildScreenStyleConfig(
     val tier4Palette = auditedTier4?.let { if (isDark) it.effectivePack.dark else it.effectivePack.light }
 
     if (isDark) {
+        val isCozy = preset == "cozy_pastel"
         val bg = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkBg
             "editorial_paper" -> EditorialDarkBg
             "compact_grid" -> CompactDarkBg
             "nordic_slate" -> NordicDarkBg
@@ -312,6 +317,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkBg
         }
         val surface = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkSurface
             "editorial_paper" -> EditorialDarkSurface
             "compact_grid" -> CompactDarkSurface
             "nordic_slate" -> NordicDarkSurface
@@ -319,6 +325,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkSurface
         }
         val surfaceRaised = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkSurfaceRaised
             "editorial_paper" -> EditorialDarkSurfaceRaised
             "compact_grid" -> CompactDarkSurfaceRaised
             "nordic_slate" -> NordicDarkSurfaceRaised
@@ -326,6 +333,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkSurfaceRaised
         }
         val surfaceSunken = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkSunken
             "editorial_paper" -> EditorialDarkSunken
             "compact_grid" -> CompactDarkSunken
             "nordic_slate" -> NordicDarkSunken
@@ -333,6 +341,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkSunken
         }
         val line = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkLine
             "editorial_paper" -> EditorialDarkLine
             "compact_grid" -> CompactDarkLine
             "nordic_slate" -> NordicDarkLine
@@ -340,6 +349,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkLine
         }
         val lineStrong = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkLineStrong
             "editorial_paper" -> EditorialDarkLineStrong
             "compact_grid" -> CompactDarkLineStrong
             "nordic_slate" -> NordicDarkLineStrong
@@ -347,6 +357,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkLineStrong
         }
         val outline = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkOutline
             "editorial_paper" -> EditorialDarkOutline
             "compact_grid" -> CompactDarkOutline
             "nordic_slate" -> NordicDarkOutline
@@ -354,6 +365,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkOutline
         }
         val text = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkText
             "editorial_paper" -> EditorialDarkText
             "compact_grid" -> CompactDarkText
             "nordic_slate" -> NordicDarkText
@@ -361,6 +373,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkText
         }
         val text2 = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkText2
             "editorial_paper" -> EditorialDarkText2
             "compact_grid" -> CompactDarkText2
             "nordic_slate" -> NordicDarkText2
@@ -368,6 +381,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkText2
         }
         val text3 = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkText3
             "editorial_paper" -> EditorialDarkText3
             "compact_grid" -> CompactDarkText3
             "nordic_slate" -> NordicDarkText3
@@ -375,17 +389,20 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkText3
         }
         val primary = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkPrimary
             "editorial_paper" -> EditorialDarkPrimary
             "nordic_slate" -> NordicDarkText
             "solaris_warmth" -> SolarisDarkText
             else -> InkEmberDarkPrimary
         }
         val defaultEmber = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkEmber
             "nordic_slate" -> NordicDarkEmber
             "solaris_warmth" -> SolarisDarkEmber
             else -> InkEmberDarkEmber
         }
         val defaultEmberText = when (preset) {
+            "cozy_pastel" -> CozyPastelDarkEmberText
             "nordic_slate" -> NordicDarkEmberText
             "solaris_warmth" -> SolarisDarkEmberText
             else -> InkEmberDarkEmberText
@@ -393,6 +410,8 @@ fun buildScreenStyleConfig(
         val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: defaultEmber
         val onEmber = if (tier4Palette != null || customAccent != null) {
             if (ember.luminance() > 0.42f) InkEmberDarkOnPrimary else InkEmberLightOnPrimary
+        } else if (isCozy) {
+            CozyPastelDarkOnEmber
         } else {
             InkEmberDarkOnEmber
         }
@@ -409,12 +428,14 @@ fun buildScreenStyleConfig(
         val resolvedText = parseHexColorOrNull(tier4Palette?.text) ?: text
         val resolvedText2 = parseHexColorOrNull(tier4Palette?.text2) ?: text2
         val resolvedPrimary = parseHexColorOrNull(tier4Palette?.primary) ?: primary
-        val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary) ?: InkEmberDarkOnPrimary
+        val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary)
+            ?: if (isCozy) CozyPastelDarkOnPrimary else InkEmberDarkOnPrimary
         val emberSoft = if (tier4Palette != null) {
             lerp(resolvedSurface, ember, 0.16f)
         } else if (customAccent != null) {
             lerp(resolvedSurface, customAccent, 0.16f)
         } else when (preset) {
+            "cozy_pastel" -> CozyPastelDarkEmberSoft
             "editorial_paper" -> EditorialDarkEmberSoft
             "nordic_slate" -> NordicDarkEmberSoft
             "solaris_warmth" -> SolarisDarkEmberSoft
@@ -458,34 +479,34 @@ fun buildScreenStyleConfig(
             warnSoft = InkEmberDarkWarnSoft,
             danger = InkEmberDarkDanger,
             dangerSoft = InkEmberDarkDangerSoft,
-            catBody = CatBodyDark,
-            catBodySoft = CatBodySoftDark,
-            catBodyBorder = CatBodyBorderDark,
-            catBodyInk = CatBodyInkDark,
-            catMind = CatMindDark,
-            catMindSoft = CatMindSoftDark,
-            catMindBorder = CatMindBorderDark,
-            catMindInk = CatMindInkDark,
-            catWork = CatWorkDark,
-            catWorkSoft = CatWorkSoftDark,
-            catWorkBorder = CatWorkBorderDark,
-            catWorkInk = CatWorkInkDark,
-            catLearn = CatLearnDark,
-            catLearnSoft = CatLearnSoftDark,
-            catLearnBorder = CatLearnBorderDark,
-            catLearnInk = CatLearnInkDark,
-            catRest = CatRestDark,
-            catRestSoft = CatRestSoftDark,
-            catRestBorder = CatRestBorderDark,
-            catRestInk = CatRestInkDark,
-            catPeople = CatPeopleDark,
-            catPeopleSoft = CatPeopleSoftDark,
-            catPeopleBorder = CatPeopleBorderDark,
-            catPeopleInk = CatPeopleInkDark,
-            catJoy = CatJoyDark,
-            catJoySoft = CatJoySoftDark,
-            catJoyBorder = CatJoyBorderDark,
-            catJoyInk = CatJoyInkDark,
+            catBody = if (isCozy) CozyCatBodyDark else CatBodyDark,
+            catBodySoft = if (isCozy) CozyCatBodySoftDark else CatBodySoftDark,
+            catBodyBorder = if (isCozy) CozyCatBodyBorderDark else CatBodyBorderDark,
+            catBodyInk = if (isCozy) CozyCatBodyInkDark else CatBodyInkDark,
+            catMind = if (isCozy) CozyCatMindDark else CatMindDark,
+            catMindSoft = if (isCozy) CozyCatMindSoftDark else CatMindSoftDark,
+            catMindBorder = if (isCozy) CozyCatMindBorderDark else CatMindBorderDark,
+            catMindInk = if (isCozy) CozyCatMindInkDark else CatMindInkDark,
+            catWork = if (isCozy) CozyCatWorkDark else CatWorkDark,
+            catWorkSoft = if (isCozy) CozyCatWorkSoftDark else CatWorkSoftDark,
+            catWorkBorder = if (isCozy) CozyCatWorkBorderDark else CatWorkBorderDark,
+            catWorkInk = if (isCozy) CozyCatWorkInkDark else CatWorkInkDark,
+            catLearn = if (isCozy) CozyCatLearnDark else CatLearnDark,
+            catLearnSoft = if (isCozy) CozyCatLearnSoftDark else CatLearnSoftDark,
+            catLearnBorder = if (isCozy) CozyCatLearnBorderDark else CatLearnBorderDark,
+            catLearnInk = if (isCozy) CozyCatLearnInkDark else CatLearnInkDark,
+            catRest = if (isCozy) CozyCatRestDark else CatRestDark,
+            catRestSoft = if (isCozy) CozyCatRestSoftDark else CatRestSoftDark,
+            catRestBorder = if (isCozy) CozyCatRestBorderDark else CatRestBorderDark,
+            catRestInk = if (isCozy) CozyCatRestInkDark else CatRestInkDark,
+            catPeople = if (isCozy) CozyCatPeopleDark else CatPeopleDark,
+            catPeopleSoft = if (isCozy) CozyCatPeopleSoftDark else CatPeopleSoftDark,
+            catPeopleBorder = if (isCozy) CozyCatPeopleBorderDark else CatPeopleBorderDark,
+            catPeopleInk = if (isCozy) CozyCatPeopleInkDark else CatPeopleInkDark,
+            catJoy = if (isCozy) CozyCatJoyDark else CatJoyDark,
+            catJoySoft = if (isCozy) CozyCatJoySoftDark else CatJoySoftDark,
+            catJoyBorder = if (isCozy) CozyCatJoyBorderDark else CatJoyBorderDark,
+            catJoyInk = if (isCozy) CozyCatJoyInkDark else CatJoyInkDark,
             heat0 = HeatDark0,
             heat1 = HeatDark1,
             heat2 = HeatDark2,
@@ -514,7 +535,9 @@ fun buildScreenStyleConfig(
             screenHorizontalPadding = horizontalPad
         )
     } else {
+        val isCozy = preset == "cozy_pastel"
         val bg = when (preset) {
+            "cozy_pastel" -> CozyPastelLightBg
             "editorial_paper" -> EditorialLightBg
             "compact_grid" -> CompactLightBg
             "nordic_slate" -> NordicLightBg
@@ -522,6 +545,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightBg
         }
         val surface = when (preset) {
+            "cozy_pastel" -> CozyPastelLightSurface
             "editorial_paper" -> EditorialLightSurface
             "compact_grid" -> CompactLightSurface
             "nordic_slate" -> NordicLightSurface
@@ -529,6 +553,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightSurface
         }
         val surfaceRaised = when (preset) {
+            "cozy_pastel" -> CozyPastelLightSurfaceRaised
             "editorial_paper" -> EditorialLightSurfaceRaised
             "compact_grid" -> CompactLightSurfaceRaised
             "nordic_slate" -> NordicLightSurfaceRaised
@@ -536,6 +561,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightSurfaceRaised
         }
         val surfaceSunken = when (preset) {
+            "cozy_pastel" -> CozyPastelLightSunken
             "editorial_paper" -> EditorialLightSunken
             "compact_grid" -> CompactLightSunken
             "nordic_slate" -> NordicLightSunken
@@ -543,6 +569,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightSunken
         }
         val line = when (preset) {
+            "cozy_pastel" -> CozyPastelLightLine
             "editorial_paper" -> EditorialLightLine
             "compact_grid" -> CompactLightLine
             "nordic_slate" -> NordicLightLine
@@ -550,6 +577,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightLine
         }
         val lineStrong = when (preset) {
+            "cozy_pastel" -> CozyPastelLightLineStrong
             "editorial_paper" -> EditorialLightLineStrong
             "compact_grid" -> CompactLightLineStrong
             "nordic_slate" -> NordicLightLineStrong
@@ -557,6 +585,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightLineStrong
         }
         val outline = when (preset) {
+            "cozy_pastel" -> CozyPastelLightOutline
             "editorial_paper" -> EditorialLightOutline
             "compact_grid" -> CompactLightOutline
             "nordic_slate" -> NordicLightOutline
@@ -564,6 +593,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightOutline
         }
         val text = when (preset) {
+            "cozy_pastel" -> CozyPastelLightText
             "editorial_paper" -> EditorialLightText
             "compact_grid" -> CompactLightText
             "nordic_slate" -> NordicLightText
@@ -571,6 +601,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightText
         }
         val text2 = when (preset) {
+            "cozy_pastel" -> CozyPastelLightText2
             "editorial_paper" -> EditorialLightText2
             "compact_grid" -> CompactLightText2
             "nordic_slate" -> NordicLightText2
@@ -578,6 +609,7 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightText2
         }
         val text3 = when (preset) {
+            "cozy_pastel" -> CozyPastelLightText3
             "editorial_paper" -> EditorialLightText3
             "compact_grid" -> CompactLightText3
             "nordic_slate" -> NordicLightText3
@@ -585,11 +617,13 @@ fun buildScreenStyleConfig(
             else -> InkEmberLightText3
         }
         val defaultEmber = when (preset) {
+            "cozy_pastel" -> CozyPastelLightEmber
             "nordic_slate" -> NordicLightEmber
             "solaris_warmth" -> SolarisLightEmber
             else -> InkEmberLightEmber
         }
         val defaultEmberText = when (preset) {
+            "cozy_pastel" -> CozyPastelLightEmberText
             "nordic_slate" -> NordicLightEmberText
             "solaris_warmth" -> SolarisLightEmberText
             else -> InkEmberLightEmberText
@@ -597,6 +631,8 @@ fun buildScreenStyleConfig(
         val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: defaultEmber
         val onEmber = if (tier4Palette != null || customAccent != null) {
             if (ember.luminance() > 0.42f) InkEmberDarkOnPrimary else InkEmberLightOnPrimary
+        } else if (isCozy) {
+            CozyPastelLightOnEmber
         } else {
             InkEmberLightOnEmber
         }
@@ -613,16 +649,19 @@ fun buildScreenStyleConfig(
         val resolvedText = parseHexColorOrNull(tier4Palette?.text) ?: text
         val resolvedText2 = parseHexColorOrNull(tier4Palette?.text2) ?: text2
         val resolvedPrimary = parseHexColorOrNull(tier4Palette?.primary) ?: when (preset) {
+            "cozy_pastel" -> CozyPastelLightPrimary
             "nordic_slate" -> NordicLightText
             "solaris_warmth" -> SolarisLightText
             else -> InkEmberLightPrimary
         }
-        val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary) ?: InkEmberLightOnPrimary
+        val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary)
+            ?: if (isCozy) CozyPastelLightOnPrimary else InkEmberLightOnPrimary
         val emberSoft = if (tier4Palette != null) {
             lerp(resolvedSurface, ember, 0.12f)
         } else if (customAccent != null) {
             lerp(resolvedSurface, customAccent, 0.12f)
         } else when (preset) {
+            "cozy_pastel" -> CozyPastelLightEmberSoft
             "nordic_slate" -> NordicLightEmberSoft
             "solaris_warmth" -> SolarisLightEmberSoft
             else -> InkEmberLightEmberSoft
@@ -665,34 +704,34 @@ fun buildScreenStyleConfig(
             warnSoft = InkEmberLightWarnSoft,
             danger = InkEmberLightDanger,
             dangerSoft = InkEmberLightDangerSoft,
-            catBody = CatBodyLight,
-            catBodySoft = CatBodySoftLight,
-            catBodyBorder = CatBodyBorderLight,
-            catBodyInk = CatBodyInkLight,
-            catMind = CatMindLight,
-            catMindSoft = CatMindSoftLight,
-            catMindBorder = CatMindBorderLight,
-            catMindInk = CatMindInkLight,
-            catWork = CatWorkLight,
-            catWorkSoft = CatWorkSoftLight,
-            catWorkBorder = CatWorkBorderLight,
-            catWorkInk = CatWorkInkLight,
-            catLearn = CatLearnLight,
-            catLearnSoft = CatLearnSoftLight,
-            catLearnBorder = CatLearnBorderLight,
-            catLearnInk = CatLearnInkLight,
-            catRest = CatRestLight,
-            catRestSoft = CatRestSoftLight,
-            catRestBorder = CatRestBorderLight,
-            catRestInk = CatRestInkLight,
-            catPeople = CatPeopleLight,
-            catPeopleSoft = CatPeopleSoftLight,
-            catPeopleBorder = CatPeopleBorderLight,
-            catPeopleInk = CatPeopleInkLight,
-            catJoy = CatJoyLight,
-            catJoySoft = CatJoySoftLight,
-            catJoyBorder = CatJoyBorderLight,
-            catJoyInk = CatJoyInkLight,
+            catBody = if (isCozy) CozyCatBodyLight else CatBodyLight,
+            catBodySoft = if (isCozy) CozyCatBodySoftLight else CatBodySoftLight,
+            catBodyBorder = if (isCozy) CozyCatBodyBorderLight else CatBodyBorderLight,
+            catBodyInk = if (isCozy) CozyCatBodyInkLight else CatBodyInkLight,
+            catMind = if (isCozy) CozyCatMindLight else CatMindLight,
+            catMindSoft = if (isCozy) CozyCatMindSoftLight else CatMindSoftLight,
+            catMindBorder = if (isCozy) CozyCatMindBorderLight else CatMindBorderLight,
+            catMindInk = if (isCozy) CozyCatMindInkLight else CatMindInkLight,
+            catWork = if (isCozy) CozyCatWorkLight else CatWorkLight,
+            catWorkSoft = if (isCozy) CozyCatWorkSoftLight else CatWorkSoftLight,
+            catWorkBorder = if (isCozy) CozyCatWorkBorderLight else CatWorkBorderLight,
+            catWorkInk = if (isCozy) CozyCatWorkInkLight else CatWorkInkLight,
+            catLearn = if (isCozy) CozyCatLearnLight else CatLearnLight,
+            catLearnSoft = if (isCozy) CozyCatLearnSoftLight else CatLearnSoftLight,
+            catLearnBorder = if (isCozy) CozyCatLearnBorderLight else CatLearnBorderLight,
+            catLearnInk = if (isCozy) CozyCatLearnInkLight else CatLearnInkLight,
+            catRest = if (isCozy) CozyCatRestLight else CatRestLight,
+            catRestSoft = if (isCozy) CozyCatRestSoftLight else CatRestSoftLight,
+            catRestBorder = if (isCozy) CozyCatRestBorderLight else CatRestBorderLight,
+            catRestInk = if (isCozy) CozyCatRestInkLight else CatRestInkLight,
+            catPeople = if (isCozy) CozyCatPeopleLight else CatPeopleLight,
+            catPeopleSoft = if (isCozy) CozyCatPeopleSoftLight else CatPeopleSoftLight,
+            catPeopleBorder = if (isCozy) CozyCatPeopleBorderLight else CatPeopleBorderLight,
+            catPeopleInk = if (isCozy) CozyCatPeopleInkLight else CatPeopleInkLight,
+            catJoy = if (isCozy) CozyCatJoyLight else CatJoyLight,
+            catJoySoft = if (isCozy) CozyCatJoySoftLight else CatJoySoftLight,
+            catJoyBorder = if (isCozy) CozyCatJoyBorderLight else CatJoyBorderLight,
+            catJoyInk = if (isCozy) CozyCatJoyInkLight else CatJoyInkLight,
             heat0 = HeatLight0,
             heat1 = HeatLight1,
             heat2 = HeatLight2,

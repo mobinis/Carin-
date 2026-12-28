@@ -92,6 +92,7 @@ import com.selfcarehero.nativeapp.ui.components.QuickActionSpeedDialSheet
 import com.selfcarehero.nativeapp.ui.components.RecentsPrivacyEffect
 import com.selfcarehero.nativeapp.ui.components.RewardStoreModal
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
+import com.selfcarehero.nativeapp.ui.components.SanctuaryExpandableSpaceDock
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryQuickAddFab
 import com.selfcarehero.nativeapp.ui.components.ThoughtReframeDialog
@@ -414,6 +415,8 @@ internal fun SanctuaryAppRoot(
         val currentRoute = SanctuaryRoute.entries.firstOrNull { it.route == currentRouteStr } ?: SanctuaryRoute.TODAY
 
         var navHistoryRaw by rememberSaveable { mutableStateOf("") }
+        var showSpaceDock by rememberSaveable { mutableStateOf(false) }
+        var lastNavClickAtMs by remember { mutableStateOf(0L) }
         val navHistory = TodayNavigationEngine.deserializeNavHistory(navHistoryRaw)
         val currentDestination = TodayNavigationEngine.normalizeDestination(
             routeId = currentRoute.route,
@@ -431,6 +434,7 @@ internal fun SanctuaryAppRoot(
                 return false
             }
             showReportProblem = false
+            showSpaceDock = false
             viewModel.dismissAllTransientOverlays()
             val effectiveHub = growthHub ?: if (route == SanctuaryRoute.GROWTH) selectedGrowthHub else null
             if (growthHub != null) {
@@ -579,6 +583,10 @@ internal fun SanctuaryAppRoot(
                 viewModel.closeFieldbook()
                 return
             }
+            if (showSpaceDock) {
+                showSpaceDock = false
+                return
+            }
             val resolution = TodayNavigationEngine.resolveBackDestination(navHistory, currentDestination)
             if (resolution.shouldExitApp || resolution.target == null) return
             navHistoryRaw = TodayNavigationEngine.serializeNavHistory(resolution.nextHistory)
@@ -611,7 +619,8 @@ internal fun SanctuaryAppRoot(
             englishStudioOpen ||
             learningEcosystemOpen ||
             moneyPillarOpen ||
-            fieldbookOpen
+            fieldbookOpen ||
+            showSpaceDock
 
         BackHandler(enabled = hasAnyTransientOverlayOpen || !backPreview.shouldExitApp) {
             handleBack()
@@ -713,7 +722,15 @@ internal fun SanctuaryAppRoot(
                 SanctuaryBottomBar(
                     currentRoute = currentRoute,
                     selectedGrowthHub = selectedGrowthHub,
-                    onSelectRoute = { route -> navigateTo(route) },
+                    isDockExpanded = showSpaceDock,
+                    onToggleDockExpanded = { showSpaceDock = !showSpaceDock },
+                    onSelectRoute = { route ->
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastNavClickAtMs >= 220L || route != currentRoute) {
+                            lastNavClickAtMs = now
+                            navigateTo(route)
+                        }
+                    },
                     onOpenSpeedDial = { viewModel.setActionSheetOpen(true) }
                 )
             },
@@ -1074,6 +1091,22 @@ internal fun SanctuaryAppRoot(
                         )
                     }
                 }
+
+                SanctuaryExpandableSpaceDock(
+                    visible = showSpaceDock,
+                    currentRoute = currentRoute,
+                    selectedGrowthHub = selectedGrowthHub,
+                    onSelectRoute = { route ->
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastNavClickAtMs >= 220L || route != currentRoute) {
+                            lastNavClickAtMs = now
+                            navigateTo(route)
+                        }
+                    },
+                    onOpenQuickCreate = { viewModel.setActionSheetOpen(true) },
+                    onOpenGlobalSearch = { viewModel.openGlobalSearch() },
+                    onDismiss = { showSpaceDock = false }
+                )
 
                 val effectiveToastMessage = activeRippleToast?.message ?: toastMessage
                 FloatingToastBanner(
