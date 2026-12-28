@@ -1,0 +1,381 @@
+{
+  "schema_version": "1.0.0",
+  "audit_phase": "Phase 0 (Read-Only)",
+  "canonical_pdf": {
+    "path": "docs/spec/Cairn_Master_Manager_Specification.pdf",
+    "sha256": "d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a",
+    "pages": 412,
+    "size_bytes": 9818343
+  },
+  "classification_rule": "FIXED is allowed only with current source evidence PLUS passing regression test evidence executed in the current environment. Because .git/, JDK 17, Gradle, Android SDK 36, adb, emulator, and /dev/kvm are unavailable locally, no Android build/runtime item is marked FIXED.",
+  "allowed_classifications": [
+    "FIXED",
+    "REGRESSED",
+    "UNRESOLVED",
+    "NOT RE-TESTED",
+    "NOT APPLICABLE"
+  ],
+  "environment_note": "Static checks TST-0001 through TST-0007 ran locally (with node --test stdout truncation caveat on TST-0005). Android compile, unit, lint, instrumentation, and device checks (TST-0102–TST-0109) are BLOCKED.",
+  "items": [
+    {
+      "id": "HIST-RUN-109",
+      "source": "PDF pp. 25, 279/351",
+      "title": "Historical green milestone Run #109 (commit 561104d): 951/951 unit tests, lint 0 errors / 64 warnings, catalogue 425/425, debug APK",
+      "recorded_status": "HISTORICAL GREEN",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Predates later Prompt 9/10 refactors and current working tree; JDK 17/Gradle/CI unavailable.",
+      "next_action": "Re-establish full CI baseline under TASK-0002."
+    },
+    {
+      "id": "HIST-RUN-21",
+      "source": "PDF pp. 25, 279/351",
+      "title": "Run #21 (commit e1e1ce2) failure after release-signing configuration work",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Release signing config and JDK 17/Android SDK 36 are absent in this environment; .git/ missing.",
+      "next_action": "Verify release workflow and signing configuration in CI under TASK-0002 / TASK-0011."
+    },
+    {
+      "id": "HIST-RUN-22-UNIT",
+      "source": "PDF pp. 25, 279/351",
+      "title": "Run #22 (commit a27df15) testDebugUnitTest failure (1,036 cases noted) despite assembleDebug/assembleDebugAndroidTest passing",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Live test inventory is 124 unit files / 1,204 @Test annotations (TST-0002), but testDebugUnitTest is BLOCKED (TST-0103).",
+      "next_action": "Execute ./gradlew :app:testDebugUnitTest in TASK-0002."
+    },
+    {
+      "id": "HIST-RUN-22-BECOMING",
+      "source": "PDF pp. 25, 279/351; ComposeHubsAndFormsRobolectricTest.kt:131",
+      "title": "becomingStudioTogglesPromptsAndSwitchesSubTabs did not display its component",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Test method reference still exists at ComposeHubsAndFormsRobolectricTest.kt:131; Robolectric cannot execute without JDK 17/Gradle.",
+      "next_action": "Run targeted Robolectric test in TASK-0002."
+    },
+    {
+      "id": "HIST-RUN-22-COURSES",
+      "source": "PDF pp. 25, 279/351; ComposeHubsAndFormsRobolectricTest.kt:205",
+      "title": "growthLibrarySwitchesToCoursesFilterWithoutCrash hit ambiguous Courses nodes",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Test method reference still exists at ComposeHubsAndFormsRobolectricTest.kt:205; Robolectric cannot execute without JDK 17/Gradle.",
+      "next_action": "Run targeted Robolectric test in TASK-0002."
+    },
+    {
+      "id": "HIST-API35-ALARM-NPE",
+      "source": "PDF pp. 25, 279/351",
+      "title": "API 35 instrumentation: AlarmReceiver.onReceive NPE at AlarmReceiver.kt:37",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "API 35 emulator and Gradle instrumentation are BLOCKED (TST-0106).",
+      "next_action": "Re-verify on API 35 instrumentation CI under TASK-0002 and TASK-0006."
+    },
+    {
+      "id": "HIST-API35-WIDGET-SPOOF",
+      "source": "PDF pp. 25, 279/351",
+      "title": "API 35 instrumentation: widget-provider spoofed-action crash",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "API 35 emulator and adb are BLOCKED (TST-0106).",
+      "next_action": "Re-verify widget broadcast receiver hardening on API 35 CI under TASK-0002 / TASK-0011."
+    },
+    {
+      "id": "HIST-API35-AI-HUB-ROUTE",
+      "source": "PDF pp. 25, 279/351; MainActivity.kt (15 NavHost routes); WholeLifeDomainCatalog.kt:46",
+      "title": "API 35 instrumentation: navigation attempts to 'ai_hub' without a graph",
+      "recorded_status": "FAILED",
+      "classification": "NOT APPLICABLE",
+      "current_evidence": "Source audit confirms 'ai_hub' is NOT a NavHost composable route in MainActivity.kt (only appears as a comment at WholeLifeDomainCatalog.kt:46; FND-0018). Caveat: instrumentation test itself was NOT re-run (TST-0106 BLOCKED).",
+      "next_action": "Confirm no lingering test or deep-link references to 'ai_hub' when API 35 instrumentation runs in TASK-0002."
+    },
+    {
+      "id": "HIST-API35-QUICKADD-TIMEOUT",
+      "source": "PDF pp. 25, 279/351; CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt:744",
+      "title": "API 35 instrumentation: quick-add sheet close timeout",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Assertion remains referenced at CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt:744; emulator/CI BLOCKED (TST-0106).",
+      "next_action": "Re-verify in API 35 instrumentation under TASK-0002 / TASK-0004."
+    },
+    {
+      "id": "HIST-API35-DIRECTBOOT-CORRUPT",
+      "source": "PDF pp. 25, 279/351",
+      "title": "API 35 instrumentation: direct-boot recovery returned Corrupt instead of backup recovery",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Direct Boot alarm storage is a protected invariant (AGENTS.md §5); emulator/CI BLOCKED (TST-0106).",
+      "next_action": "Re-verify Direct Boot recovery path on API 35 CI under TASK-0002 / TASK-0011."
+    },
+    {
+      "id": "HIST-API35-AI-SSRF-PLUGIN",
+      "source": "PDF pp. 25, 279/351",
+      "title": "API 35 instrumentation: AI/SSRF/plugin assertion failures",
+      "recorded_status": "FAILED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Prompt 9 replaced legacy AI stack with AiGatewayEngine/Transport and plugin:// regex exists at MainActivity.kt:153, but runtime tests are BLOCKED (TST-0106).",
+      "next_action": "Re-verify AI/SSRF/plugin suites in TASK-0002."
+    },
+    {
+      "id": "HIST-A08DBF6-SECURITY-SET",
+      "source": "docs/quality/BUG_REGISTER.md (CI runs 52047923225, 52047923245, 52047923252)",
+      "title": "a08dbf6 VERIFIED rows: N-VAULT-FAILCLOSED-01, N-KEYSTORE-PLAINTEXT-FALLBACK-01, N-GEMINI-MODEL-IDS-01 (CloudAiHubEngine.kt later retired in Prompt 9), N-BACKUP-PIN-LEAK-01, N-PIN-RATELIMIT-RACE-01, N-TEST-COMPILE-01, N-SELFTEST-PREFS-MUTATION-01, N-THEME-SYNC-01, N-CI-UNIT-ALIGN-02, N-CI-UNIT-ALIGN-03, N-SEED-HONESTY-01, N-CAPTURE-SHADOW-01, QA-VISUAL-GEOMETRY-MISMATCH-01, QA-VISUAL-WINDOW-ROOTS-01, N-PLAYBOOK-COMPILE-01 (65a208b), N-GITIGNORE-NATIVE-01",
+      "recorded_status": "VERIFIED (historical)",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Historical CI evidence predates Prompt 9/10 edits and local workspace lacks .git/, JDK 17, and CI access.",
+      "next_action": "Re-run full unit/lint/instrumentation gates on current HEAD in TASK-0002."
+    },
+    {
+      "id": "HIST-OTHER-PARTIALLY-VERIFIED",
+      "source": "docs/quality/BUG_REGISTER.md",
+      "title": "Earlier PARTIALLY VERIFIED CI/QA rows: CI-75-C39A37A, QA-PROTOTYPE-CLEANUP-01, N-A11Y-TOGGLE-01, N-INSET-LANDSCAPE-01, QA-VISUAL-ANALYZER-01, CI-51552590572 (Issues #74, #292, #298), CI-LAST20-AUDIT, CI-51567745436, ISSUE-74-HARDENING, CI-51575672915, CI-51583099523, CI-51590901293, CI-217-ROBOLECTRIC-SDK35, N-VAULT-BACKLABEL-01, N-VAULT-RESOURCES-TEST-01, PHASE2-PREVIEW-REMOVAL",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "No remote GitHub Issues/CI access or Android toolchain in local environment.",
+      "next_action": "Fetch remote issue/CI status and re-verify in TASK-0002."
+    },
+    {
+      "id": "VM-Prompt9-01",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt9)",
+      "title": "Prompt 9 AI gateway refactor (retired 20+ legacy AI files -> AiGatewayEngine, AiGatewayTransport, SensitiveDataSanitizer.kt, SafeJsonSupport.kt)",
+      "recorded_status": "CONTRADICTORY (header: VERIFIED, body: PARTIALLY VERIFIED)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Internal status contradiction recorded as FND-0004; compile/unit/instrumentation tests have not run since Prompt 9/10 edits.",
+      "next_action": "Reconcile BUG_REGISTER.md status and execute full CI gates under TASK-0002."
+    },
+    {
+      "id": "PROMPT10-EL01",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-01)",
+      "title": "Prompt 10 fixes pending CI: N-PROMPT10-KOTLIN-01, N-PROMPT10-NULLASSERT-01, N-PROMPT10-IMPORT-01, N-PROMPT10-STUB-01, N-PROMPT10-DOMAINFIELDS-01, N-PROMPT10-DOMAINCHIP-SYNTAX-01, N-PROMPT10-CLAMP-UNDEFINED-01, N-PROMPT10-FINDCHAIN-NULL-01",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Static syntax passed (TST-0003), but Kotlin compiler/unit tests did not run (TST-0103 BLOCKED).",
+      "next_action": "Compile and run unit tests in TASK-0002."
+    },
+    {
+      "id": "PROMPT10-EL03",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-03)",
+      "title": "Prompt 10 fixes pending CI: N-PROMPT10-TYPEMISMATCH-01, N-PROMPT10-DIFFICULTY-LOGIC-01, N-PROMPT10-CHAIN-INFINITE-LOOP-01, N-PROMPT10-DOMAINCHIP-REWRITE-01",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Kotlin compiler and unit tests BLOCKED (TST-0103).",
+      "next_action": "Compile and run unit tests in TASK-0002."
+    },
+    {
+      "id": "PROMPT10-EL04",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-04)",
+      "title": "Prompt 10 fixes pending CI: N-PROMPT10-CAPTURERECORD-PAREN-01, N-PROMPT10-LEARNINGECOSYSTEM-DUP-01, N-PROMPT10-ENUM-INIT-01, N-PROMPT10-CONSISTENCY-RATIO-01",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Kotlin compiler and unit tests BLOCKED (TST-0103).",
+      "next_action": "Compile and run unit tests in TASK-0002."
+    },
+    {
+      "id": "PROMPT10-EL05",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-05)",
+      "title": "Prompt 10 fixes pending CI: N-PROMPT10-ENUM-SEMICOLON-01, N-PROMPT10-JAVATERNARY-01, N-PROMPT10-INTVALUE-01",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Kotlin compiler and unit tests BLOCKED (TST-0103).",
+      "next_action": "Compile and run unit tests in TASK-0002."
+    },
+    {
+      "id": "PROMPT10-EL06",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-06)",
+      "title": "Prompt 9/10 fixes pending CI: N-P9VM-IMPORTS-01, N-P9VM-EXPORTSTATE-01, N-P9VM-RESTOREJOURNAL-01, N-P9VM-CANCELFLAG-01, N-P9REFLECT-OPTIN-01, N-P10TODAY-SCROLL-01, N-P10CHAIN-NULLABLE-01, N-P10ENUM-VALUES-01, N-P10REGRESS-UNITS-01, N-P9SECTION-MEMBERIMPORT-01, N-P9TESTCOMPILE-01",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Kotlin compiler and unit tests BLOCKED (TST-0103).",
+      "next_action": "Compile and run unit tests in TASK-0002."
+    },
+    {
+      "id": "PROMPT10-EL07",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-07)",
+      "title": "N-P9TEST-LOOPBACK-01",
+      "recorded_status": "PARTIALLY VERIFIED",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Unit test execution BLOCKED (TST-0103).",
+      "next_action": "Run targeted unit test in TASK-0002."
+    },
+    {
+      "id": "N-P10ORPHAN-01",
+      "source": "docs/quality/BUG_REGISTER.md (EL-Prompt10-07); 05_FINDINGS_REGISTER.md (FND-0005)",
+      "title": "LearningOsEngine.kt, LearningHierarchyEngine.kt, ProgressOsEngine.kt have zero callers in main; 12 *DomainConfidence fields (domain/Models.kt:1693-1704) never written (always 0)",
+      "recorded_status": "OPEN (Medium)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Confirmed orphaned engines and unread confidence fields in current source.",
+      "next_action": "Decide wire/defer/remove via OQ-0005 before TASK-0007."
+    },
+    {
+      "id": "FND-0001",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "Missing .git/, JDK 17, Gradle, Android SDK 36, adb, emulator, /dev/kvm",
+      "recorded_status": "verified limitation (CRITICAL)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Confirmed directly in workspace environment.",
+      "next_action": "Resolve environment/CI access under TASK-0002."
+    },
+    {
+      "id": "FND-0002",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "Growth Lab domain count mismatch: PDF says 14 vs source has 16 wl_* (WholeLifeDomainCatalog.kt) and 12 dom_* (domain/Models.kt:2337-2348)",
+      "recorded_status": "unresolved investigation (CRITICAL)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Exact rosters verified directly in source; reconciliation decision pending user approval (OQ-0001).",
+      "next_action": "Approve canonical domain mapping under OQ-0001 / TASK-0003."
+    },
+    {
+      "id": "FND-0003",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "Prompt 9/10 unverified compile/test backlog (no Gradle/CI run after refactor)",
+      "recorded_status": "historical report not yet reverified (HIGH)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "See PROMPT10-EL01..EL07 above.",
+      "next_action": "Execute full CI baseline in TASK-0002."
+    },
+    {
+      "id": "FND-0004",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "VM-Prompt9-01 contradictory header (VERIFIED) vs body (PARTIALLY VERIFIED)",
+      "recorded_status": "verified defect (HIGH)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Confirmed in docs/quality/BUG_REGISTER.md.",
+      "next_action": "Reconcile status after CI execution in TASK-0002."
+    },
+    {
+      "id": "FND-0005",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "Orphaned Prompt 10 engines and unread 12 *DomainConfidence fields (N-P10ORPHAN-01)",
+      "recorded_status": "verified defect (HIGH)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Confirmed in source and BUG_REGISTER.md.",
+      "next_action": "Resolve via OQ-0005 before TASK-0007."
+    },
+    {
+      "id": "FND-0006",
+      "source": "05_FINDINGS_REGISTER.md; AlarmReceiver.kt:257; DeviceProtectedAlarmStore.kt:454-458",
+      "title": "AlarmReceiver.kt:257 empty catch (_: Throwable) and DeviceProtectedAlarmStore.kt:454-458 primary file read before AtomicFile.openRead()",
+      "recorded_status": "verified defect (HIGH)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Verified directly in live Kotlin source; silent exception swallowing risks missed alarms and primary read bypasses AtomicFile backup recovery semantics.",
+      "next_action": "Fix and cover with regression tests in TASK-0006 / TASK-0011."
+    },
+    {
+      "id": "FND-0007",
+      "source": "05_FINDINGS_REGISTER.md; docs/quality/TEST_GAPS.md",
+      "title": "TEST_GAPS.md drift (stale counts 129/1,261, 131/1,274, 132/1,278 vs live 124/1,204 & 15/81; claims src/ deleted; missing prune_legacy_files.sh; duplicate item 10.)",
+      "recorded_status": "verified defect (MEDIUM)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Verified directly against live TST-0002 and filesystem.",
+      "next_action": "Refresh historical QA docs once CI baseline runs (TASK-0002 / TASK-0011)."
+    },
+    {
+      "id": "FND-0008",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "Root Vite/React src/ (16 files) still exists despite AGENTS.md §1/§7 and TEST_GAPS.md:5 claiming deletion",
+      "recorded_status": "verified defect (MEDIUM)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Confirmed live directory contents (package.json, vite.config.ts, src/App.tsx).",
+      "next_action": "Confirm archive/keep/remove policy via OQ-0004."
+    },
+    {
+      "id": "FND-0009",
+      "source": "05_FINDINGS_REGISTER.md; ThemePresets.kt; Theme.kt; Type.kt",
+      "title": "NordicDarkBg = #0B0F17 is near pure black vs PDF charcoal dark foundation rule; unused SageSanctuary*ColorScheme in Theme.kt; single bold fallback in Type.kt",
+      "recorded_status": "verified defect (MEDIUM)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Verified in ui/theme/ThemePresets.kt, Theme.kt, and Type.kt (236L); conflicts with approved charcoal/non-black dark foundation rule.",
+      "next_action": "Approve final numeric charcoal dark tokens and typography in TASK-0004 / OQ-0003."
+    },
+    {
+      "id": "FND-0010",
+      "source": "05_FINDINGS_REGISTER.md",
+      "title": "Room DB v5 (13 tables, identityHash 09205b0892ad3aba1e7b7ea51d981e92) declares 0 foreign keys",
+      "recorded_status": "verified limitation (MEDIUM)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Verified in native/app/schemas/.../5.json; referential integrity relies on application logic rather than SQLite FKs.",
+      "next_action": "Preserve v5 invariant during Phases 1-6; design edge-cleanup guards & tests in TASK-0008 / TASK-0010."
+    },
+    {
+      "id": "FND-0011",
+      "source": "05_FINDINGS_REGISTER.md; SelfCareHeroWidgetProvider.kt",
+      "title": "SelfCareHeroWidgetProvider.kt (107L) displays Streak and coins when unlocked (tension vs PDF Principle #5)",
+      "recorded_status": "suspected defect (MEDIUM)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Widget safely validates actions and redacts when pinLockEnabled, but exposes Streak and coins when unlocked.",
+      "next_action": "Confirm policy and update if required in TASK-0009 / OQ-0008."
+    },
+    {
+      "id": "FND-0012",
+      "source": "05_FINDINGS_REGISTER.md; BUG_REGISTER.md:155-162",
+      "title": "Historical a08dbf6 CI report (1,278/1,278 JVM + 93/93 API 31; 7 VERIFIED bugs) predates Prompt 9/10",
+      "recorded_status": "historical report not yet reverified (MEDIUM)",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Live test inventory now shows 1,204 unit @Test and 81 androidTest @Test; remote CI runs cannot be re-verified locally.",
+      "next_action": "Re-verify against fresh CI baseline in TASK-0002."
+    },
+    {
+      "id": "FND-0013",
+      "source": "05_FINDINGS_REGISTER.md; canonical PDF pp. 25, 279",
+      "title": "Historical PDF CI clues (Run #21 e1e1ce2, Run #22 a27df15, Run #109 561104d, API 35 45-test clues)",
+      "recorded_status": "historical report not yet reverified (MEDIUM)",
+      "classification": "NOT RE-TESTED",
+      "current_evidence": "Historical clues cite release-signing failure, ComposeHubsAndFormsRobolectricTest.kt:131,205 failures, AlarmReceiver.kt:37 NPE, widget spoofed-action crash, ai_hub unset graph, quick-add close timeout, direct-boot Corrupt return, and AI/SSRF/plugin assertions; ai_hub is absent from current NavHost.",
+      "next_action": "Re-verify via real CI and emulator execution in TASK-0002, TASK-0011."
+    },
+    {
+      "id": "FND-0014",
+      "source": "05_FINDINGS_REGISTER.md; domain/Models.kt:1693-1704, 2061",
+      "title": "12 unread *DomainConfidence fields (always 0) plus selfBaselineConfidence = \"\" at domain/Models.kt:2061",
+      "recorded_status": "verified defect (LOW)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Fields psychDomainConfidence..relationshipsDomainConfidence are never written anywhere in live source.",
+      "next_action": "Decide population or cleanup in TASK-0003 / TASK-0009."
+    },
+    {
+      "id": "FND-0015",
+      "source": "05_FINDINGS_REGISTER.md; AppShellChrome.kt",
+      "title": "Static 5-tab SanctuaryBottomBar + separate SanctuaryQuickAddFab vs PDF floating expandable dock",
+      "recorded_status": "verified limitation (LOW)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Verified in AppShellChrome.kt (1,252L); expected pre-Phase-1 architectural delta.",
+      "next_action": "Implement approved floating expandable five-space dock in TASK-0004."
+    },
+    {
+      "id": "FND-0016",
+      "source": "05_FINDINGS_REGISTER.md; canonical PDF",
+      "title": "Canonical PDF internal layout defects and verbatim duplicated page ranges (pp. 1-106==107-212, 213-284==285-356, 357-384==385-412; overlapping cards pp. 215/287, 224/296; text over hero p. 221/293; truncated copy p. 263/335; index swap p. 283/355)",
+      "recorded_status": "verified defect (LOW)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Observed directly in attached 412-page PDF. PDF itself must remain byte-for-byte unmodified.",
+      "next_action": "Reference canonical section numbers and live source rather than duplicated/corrupted PDF layout elements."
+    },
+    {
+      "id": "FND-0017",
+      "source": "05_FINDINGS_REGISTER.md; MainActivity.kt:1170; plugins/PluginExportContext.kt:272",
+      "title": "Legacy Things module inside GrowthHub has no canonical mapping in 5-space IA (PDF p. 217/289)",
+      "recorded_status": "unresolved investigation (LOW)",
+      "classification": "UNRESOLVED",
+      "current_evidence": "Present in MainActivity.kt:1170 and PluginExportContext.kt:272 without target destination decision.",
+      "next_action": "Confirm canonical destination before Phase 6 refactor (TASK-0009 / OQ-0007)."
+    },
+    {
+      "id": "FND-0018",
+      "source": "05_FINDINGS_REGISTER.md; WholeLifeDomainCatalog.kt:46",
+      "title": "'ai_hub' appears only as a comment in WholeLifeDomainCatalog.kt:46, not as a NavHost route",
+      "recorded_status": "false positive/disproven",
+      "classification": "NOT APPLICABLE",
+      "current_evidence": "Live MainActivity.kt contains 15 composable routes; 'ai_hub' is absent as a registered route.",
+      "next_action": "None unless historical API 35 test still targets 'ai_hub' (verify in TASK-0002)."
+    },
+    {
+      "id": "FND-0019",
+      "source": "05_FINDINGS_REGISTER.md; scripts/quality/run-qa.sh; TST-0005",
+      "title": "scripts/quality/run-qa.sh intentionally NOT_RUN in Phase 0 and TST-0005 node --test stdout truncated at 600 chars",
+      "recorded_status": "verified limitation (INFO)",
+      "classification": "NOT APPLICABLE",
+      "current_evidence": "run-qa.sh writes native/app/build/reports/qa-lab and deletes /tmp/cairn_qa_step.log so it was skipped to keep Phase 0 read-only. node --test returned RC=0 with only first 3 ok subtests visible (exact total NOT claimed).",
+      "next_action": "Record full output in TASK-0002 CI environment."
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+# 01_PROJECT_STATE — Verified Live Snapshot
+
+**Last audited:** 2026-12-27 (Phase 0 read-only audit)  
+**Audit scope:** Strictly read-only on application code, Room schema, tests, assets, and CI workflows.
+
+---
+
+## 1. Repository & Version Control State
+
+| Attribute | Verified Value | Evidence |
+|---|---|---|
+| Expected GitHub repo (per docs/PDF) | `mobinis/Self-care-and-life-changing-v3` | `AGENTS.md`, PDF p. 25/63/279 |
+| Local `.git/` directory | **NOT PRESENT** (`fatal: not a git repository`) | Shell verification (do not run `git init`) |
+| Active branch / HEAD commit SHA | **NOT VERIFIED** locally (no `.git/`) | Cannot inspect branch, log, or uncommitted diff |
+| App identity (Android) | `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"` | `native/app/build.gradle.kts`, `AGENTS.md` |
+| Android project root | `native/` (not legacy `SelfCareHeroNative`) | `native/settings.gradle.kts` (24L), `native/build.gradle.kts` (8L) |
+| Build toolchain versions (from files) | AGP `8.7.3`, Kotlin `2.0.21`, KSP `2.0.21-1.0.28`, JDK `17`, `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, Compose BOM `2024.12.01`, Material 3 `1.3.1`, Navigation Compose `2.8.4`, Room `2.6.1`, Robolectric `4.14.1` | `AGENTS.md`, `native/gradle/libs.versions.toml` (67L), `native/app/build.gradle.kts` (416L) |
+| Release build config | `isMinifyEnabled = true`, `isShrinkResources = true` (R8 enabled) | `AGENTS.md`, `native/app/build.gradle.kts` |
+| Canonical spec PDF | `docs/spec/Cairn_Master_Manager_Specification.pdf` (`9,818,343` bytes, `412` pp., SHA-256 `d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a`) | SHA-256 verified |
+
+---
+
+## 2. Live Directory & File Inventory (Measured)
+
+| Category | Verified Count | Source |
+|---|---|---|
+| Main Kotlin files (`native/app/src/main`) | `237` | `python3 native/scripts/check_static_quality.py` |
+| — `ui/screens/` | `57` | Direct directory inspection |
+| — `ui/components/` | `19` | Direct directory inspection |
+| — Non-screen / non-component main Kotlin files | `157` | Prior inspection (`57 + 19 + 157 = 233`; 4 files outside those counted buckets — exact 4 paths not broken out here) |
+| Unit test Kotlin files (`native/app/src/test`) | `124` (`1,204` `@Test` annotations) | `python3 scripts/quality/validate-test-inventory.py` |
+| Instrumentation test Kotlin files (`native/app/src/androidTest`) | `15` (`81` `@Test` annotations / `81` discovered methods) | `python3 scripts/quality/validate-test-inventory.py` |
+| Total Kotlin files checked for syntax | `376` (`237 + 124 + 15`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
+| Root `src/` (Vite/React import files) | `16` | Direct inspection (separate from `native/` Android app) |
+| Root web config files | `package.json` (24L), `vite.config.ts` (13L), `src/App.tsx` (208L) | Read in prior audit turn |
+| CI workflows | `3` (`.github/workflows/native.yml` 497L, `.github/workflows/cairn-qa-emulator.yml` 801L, `.github/workflows/repo-checks.yml` 101L) | Read in prior audit turn |
+| Room DB schema | Version `5`, hash `09205b0892ad3aba1e7b7ea51d981e92`, `13` tables, `0` declared FKs | `native/app/schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json` |
+| NavHost `composable(...)` routes | `15` (`TODAY`, `PLAN`, `LEARN`, `VAULT`, `YOU`, `REFLECT`, `URGE`, `TIME_BLOCK`, `GROWTH`, `INSIGHTS`, `REMINDERS`, `SETTINGS`, `PLUGINS`, `PLUGIN_DETAIL`, `PLUGIN_EDITOR`) | `native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt` (1,806L) |
+
+**Doc drift warning:** `docs/quality/TEST_GAPS.md` reports conflicting test counts (`129/1,261`, `131/1,274`, `132/1,278`, `1,204` unit; `93` vs `81` androidTest) and claims React/Vite `src/` was deleted while 16 files exist at root `src/`. Always trust live tool output over historical prose.
+
+---
+
+## 3. Local Environment & Toolchain Availability
+
+| Tool / Capability | Available? | Notes |
+|---|---|---|
+| `python3` | **YES** | Used for static quality, syntax, test inventory, skill verification, JSON validation |
+| `node` | **YES** | Used for `node --test` on `scripts/quality/*.test.js` |
+| `bash` | **YES** | Used for `bash -n` syntax checks |
+| `git` repository (`.git/`) | **NO** | `fatal: not a git repository` |
+| `java` / `javac` (JDK 17) | **NO** | Blocks all Gradle compilation/lint/unit tests |
+| `gradle` / Android build runtime | **NO** | Blocks `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug` |
+| `adb` / `sdkmanager` / Android SDK 36 | **NO** | Blocks APK verification and device install |
+| Emulator / `/dev/kvm` | **NO** | Blocks instrumentation & visual screenshot verification |
+| `pdfinfo` / `pdftotext` | **NO** | PDF verified via file size, SHA-256, and embedded page images (pp. 1–412) |
+
+**Consequence:** Zero Android runtime, compilation, unit test, lint, instrumentation, or visual device checks were executed locally.
+
+---
+
+## 4. Product & Architecture Implementation Reality (Summary)
+
+- **Shell & Navigation:** Static 5-tab `SanctuaryBottomBar` (`Today · Plan · Learn · Vault · You`) + separate `SanctuaryQuickAddFab` in `AppShellChrome.kt` (1,252L). PDF requires a **floating expandable five-space dock** and `Home` naming.
+- **Theme & Visuals:** `ThemePresets.kt` (866L) supports `spacious`/`compact`/`comfortable` density, 5 presets, `fontScaleFactor` `0.85f..2.0f`, `reducedMotion`. Default palette is earthy editorial (`InkEmber`); `NordicDarkBg = #0B0F17` is near pure black (conflicts with PDF charcoal dark foundation rule). `Theme.kt` contains unused `SageSanctuary*ColorScheme`. `Type.kt` (236L) uses a single bold fallback.
+- **Domains (Three-Way Conflict):**
+  - Canonical PDF: expects **"14 existing Growth Lab domains"** (placeholders on p. 272/344).
+  - `WholeLifeDomainCatalog.kt` (1,096L): **16 `wl_*` domains**.
+  - `domain/Models.kt`: **12 `dom_*` IDs + 12 `*DomainConfidence` fields** (read by `TodayScreen.kt` chips, never written anywhere).
+- **Prompt 9 AI Gateway:** Legacy AI (`CairnAgentHarnessEngine`, `CloudAiHubEngine`, `ManualAiHandoffEngine`, `WholeAppControlRegistry`, `AiHubV3Screen`, `AiCommandCenterScreen`, 20+ retired files) replaced by bounded `AiGatewayEngine` + `AiGatewayTransport` + `SensitiveDataSanitizer.kt` + `SafeJsonSupport.kt`. Status is **uncompiled locally** (`PARTIALLY VERIFIED`).
+- **Prompt 10 Engines:** `ProgressOsEngine.kt` (235L), `LearningOsEngine.kt` (221L), `LearningHierarchyEngine.kt` (181L) exist with **zero callers in `main`**. `ProgressOsEngine.kt` has no-op stubs (`recordActivity`, `recordCompletion`), `streakDays = longestStreak`, `learnedAt` overwritten on every review, and streak phrasing.
+- **Widget & Notifications:** `SelfCareHeroWidgetProvider.kt` (107L) has action allowlist and `pinLockEnabled` redaction, but surfaces `Streak` and `coins` when unlocked (tension with PDF principle #5). `AlarmReceiver.kt` (484L) has non-null `onReceive(context: Context, intent: Intent)` at L27, but an empty `catch (_: Throwable)` at L257. `DeviceProtectedAlarmStore.kt` (664L) implements `DirectBootRecoverySource` and `DirectBootLoadResult.Corrupt` with `loadWithRecovery(...)` at L460.
+- **Mind Map & Legacy Modules:** `MindMapEngine.kt` (1,214L) has 12 top-level declarations. `WorkoutTimerConfig` is at `domain/Models.kt:819`. Legacy `Things` module lives inside `GrowthHub` (`MainActivity.kt:1170`, `plugins/PluginExportContext.kt:272`).
+
+---
+
+## 5. Phase Status
+
+| Phase | Name | Status |
+|---|---|---|
+| Phase 0 | Read-only repository & preservation audit + control setup | **AUDIT COMPLETE** (docs in `docs/agent-control/`; zero app edits; remote CI & local toolchain still unavailable) |
+| Phase 1 | Shared shell & design-system foundation | `BLOCKED` on CI compile baseline + token/dock decisions |
+| Phase 2 | Home (hybrid protected + adaptive) | `NOT_STARTED` |
+| Phase 3 | Plan (Calendar, Timeline, Tasks, Projects, Roadmap, Insights, Execution, Alarms) | `NOT_STARTED` |
+| Phase 4 | Learn (adaptive studio + `ProgressOsEngine` reconciliation) | `NOT_STARTED` |
+| Phase 5 | Vault (knowledge studio + focused Knowledge Map) | `NOT_STARTED` |
+| Phase 6 | You (Understand, Care, Connect, Develop, Growth Evidence, 12/14/16 domain resolution) | `NOT_STARTED` |
+| Phase 7 | Cross-space integration & 7 canonical journeys | `NOT_STARTED` |
+| Phase 8 | Visual, accessibility, performance & reliability hardening | `NOT_STARTED` |
