@@ -44,6 +44,7 @@ import com.selfcarehero.nativeapp.domain.CaptureInboxMutation
 import com.selfcarehero.nativeapp.domain.CommitImportResult
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
+import com.selfcarehero.nativeapp.domain.CrossSpaceIntegrationEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
@@ -85,8 +86,10 @@ import com.selfcarehero.nativeapp.domain.RecallCaptureCategoryId
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ReviewPeriodSummary
 import com.selfcarehero.nativeapp.domain.RewardActionKind
+import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
+import com.selfcarehero.nativeapp.domain.VaultReturnContext
 import android.provider.Settings
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
@@ -374,6 +377,18 @@ class SanctuaryViewModel(
 
     private val _vaultSectionRequest = MutableStateFlow<String?>(null)
     val vaultSectionRequest: StateFlow<String?> = _vaultSectionRequest.asStateFlow()
+
+    private val _planSectionRequest = MutableStateFlow<String?>(null)
+    val planSectionRequest: StateFlow<String?> = _planSectionRequest.asStateFlow()
+
+    private val _youSectionRequest = MutableStateFlow<String?>(null)
+    val youSectionRequest: StateFlow<String?> = _youSectionRequest.asStateFlow()
+
+    private val _mindMapFocusRequest = MutableStateFlow<String?>(null)
+    val mindMapFocusRequest: StateFlow<String?> = _mindMapFocusRequest.asStateFlow()
+
+    private val _vaultReturnContext = MutableStateFlow<VaultReturnContext?>(null)
+    val vaultReturnContext: StateFlow<VaultReturnContext?> = _vaultReturnContext.asStateFlow()
 
     private val _showGlobalSearch = MutableStateFlow(savedStateHandle.get<Boolean>("showGlobalSearch") ?: false)
     val showGlobalSearch: StateFlow<Boolean> = _showGlobalSearch.asStateFlow()
@@ -1014,6 +1029,18 @@ class SanctuaryViewModel(
     fun setQuickAddOpen(open: Boolean) { _showQuickAdd.value = open }
     fun requestVaultSection(sectionId: String) { _vaultSectionRequest.value = sectionId }
     fun consumeVaultSectionRequest() { _vaultSectionRequest.value = null }
+    fun requestPlanSection(sectionId: String) { _planSectionRequest.value = sectionId }
+    fun consumePlanSectionRequest() { _planSectionRequest.value = null }
+    fun requestYouSection(sectionId: String) { _youSectionRequest.value = sectionId }
+    fun consumeYouSectionRequest() { _youSectionRequest.value = null }
+    fun requestMindMapFocus(nodeId: String?) { _mindMapFocusRequest.value = nodeId }
+    fun consumeMindMapFocusRequest() { _mindMapFocusRequest.value = null }
+    fun saveVaultReturnContext(context: VaultReturnContext?) { _vaultReturnContext.value = context }
+    fun consumeVaultReturnContext(): VaultReturnContext? {
+        val current = _vaultReturnContext.value
+        _vaultReturnContext.value = null
+        return current
+    }
     fun openGlobalSearch() {
         _showGlobalSearch.value = true
         savedStateHandle["showGlobalSearch"] = true
@@ -1057,6 +1084,8 @@ class SanctuaryViewModel(
 
     internal var lastPastLogSubmitKey: String? = null
     internal var lastPastLogSubmitAtMs: Long = 0L
+    internal var lastQuickAddKey: String? = null
+    internal var lastQuickAddAtMs: Long = 0L
 
     fun showToast(message: String) {
         val seq = toastSeq.incrementAndGet()
@@ -3188,7 +3217,7 @@ class SanctuaryViewModel(
 
     // === UNIVERSAL QUICK ADD ===
     fun submitQuickAdd(
-        kind: String, // 'inbox' | 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'learning' | 'journal' | 'experience' | 'reminder' | 'exploration'
+        kind: String, // 'inbox' | 'task' | 'timeblock' | 'project' | 'goal' | 'habit' | 'skill' | 'learning' | 'journal' | 'experience' | 'reminder' | 'exploration'
         title: String,
         categoryOrPillar: String,
         durationMinutes: Int,
@@ -3196,21 +3225,44 @@ class SanctuaryViewModel(
         dateStr: String
     ) {
         if (title.isBlank()) return
-        if (kind == "inbox") {
-            submitCapture(title, categoryOrPillar.ifBlank { CaptureInboxEngine.KIND_UNSORTED })
-            return
-        }
         val cleanTitle = title.trim()
         val now = System.currentTimeMillis()
+        val routePlan = CrossSpaceIntegrationEngine.planUniversalCreate(
+            kind = kind,
+            title = cleanTitle,
+            categoryOrPillar = categoryOrPillar,
+            startTime = startTime,
+            dateStr = dateStr
+        )
+        if (CrossSpaceIntegrationEngine.shouldSuppressDuplicateQuickAdd(
+                lastKey = lastQuickAddKey,
+                lastSubmittedAtMs = lastQuickAddAtMs,
+                newKey = routePlan.dedupKey,
+                nowMs = now
+            )
+        ) {
+            showToast("Already saved to ${routePlan.ownerSurfaceLabel}")
+            return
+        }
+        lastQuickAddKey = routePlan.dedupKey
+        lastQuickAddAtMs = now
+        if (kind == "inbox") {
+            submitCapture(cleanTitle, categoryOrPillar.ifBlank { CaptureInboxEngine.KIND_UNSORTED })
+            return
+        }
         val toastLabel = when (kind) {
             "timeblock" -> "time block"
+            "project", "roadmap" -> "project"
             "learning" -> "learning note"
             "journal" -> "journal entry"
             "experience" -> "experience"
             "reminder" -> "reminder"
             else -> kind
         }
-        updateState(rescheduleAlarms = kind == "timeblock" || kind == "reminder", toast = "Created $toastLabel '$cleanTitle'") { s ->
+        updateState(
+            rescheduleAlarms = kind == "timeblock" || kind == "reminder",
+            toast = "Saved $toastLabel '$cleanTitle' in ${routePlan.ownerSurfaceLabel}"
+        ) { s ->
             when (kind) {
                 "timeblock" -> {
                     val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
@@ -3245,6 +3297,19 @@ class SanctuaryViewModel(
                         connectedTasks = s.connectedTasks.orEmpty() + task,
                         connectedTimeBlocks = if (tb != null) s.connectedTimeBlocks.orEmpty() + tb else s.connectedTimeBlocks
                     )
+                }
+                "project", "roadmap" -> {
+                    val project = RoadmapGoal(
+                        id = DateTimeUtils.nextUniqueId("rg", now),
+                        title = cleanTitle,
+                        plannedStartDate = dateStr.takeIf { it.isNotBlank() },
+                        priority = "medium",
+                        status = "planned",
+                        domainId = categoryOrPillar.takeIf { it.isNotBlank() },
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                    s.copy(roadmapGoals = s.roadmapGoals.orEmpty() + project)
                 }
                 "goal" -> {
                     val goal = RelationshipEngine.createQuickAddGoal(

@@ -16,6 +16,7 @@ import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
+import com.selfcarehero.nativeapp.domain.CrossSpaceIntegrationEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +47,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val sourceType = intent.getStringExtra(EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: "Cairn"
                 val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Time for your scheduled check-in."
+                val category = intent.getStringExtra(EXTRA_CATEGORY) ?: ""
                 val deliveryMode = intent.getStringExtra(EXTRA_DELIVERY_MODE) ?: "normal"
                 val snoozeMins = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 10).coerceIn(1, 180)
                 val soundPreset = intent.getStringExtra(EXTRA_SOUND_PRESET) ?: "chime"
@@ -160,6 +162,7 @@ class AlarmReceiver : BroadcastReceiver() {
                                     uniqueKey = uniqueKey,
                                     sourceId = sourceId,
                                     sourceType = sourceType,
+                                    category = category,
                                     title = title,
                                     message = message,
                                     deliveryMode = deliveryMode,
@@ -184,6 +187,7 @@ class AlarmReceiver : BroadcastReceiver() {
                                 uniqueKey = uniqueKey,
                                 sourceId = sourceId,
                                 sourceType = sourceType,
+                                category = category,
                                 title = title,
                                 message = message,
                                 deliveryMode = deliveryMode,
@@ -281,6 +285,7 @@ class AlarmReceiver : BroadcastReceiver() {
         uniqueKey: String,
         sourceId: String,
         sourceType: String,
+        category: String,
         title: String,
         message: String,
         deliveryMode: String,
@@ -291,6 +296,27 @@ class AlarmReceiver : BroadcastReceiver() {
         requestCode: Int
     ) {
         if (!canPostNotifications(context)) return
+        val (pinEnabled, lockJournal, lockUrges) = NativeAlarmScheduler.readNotificationPrivacyFlags(context)
+        val (safeTitle, safeMessage) = CrossSpaceIntegrationEngine.redactNotificationContent(
+            title = title,
+            message = message,
+            sourceType = sourceType,
+            category = category,
+            pinLockEnabled = pinEnabled,
+            lockJournal = lockJournal,
+            lockUrges = lockUrges,
+            isPublicLockScreenSurface = false
+        )
+        val (publicTitle, publicMessage) = CrossSpaceIntegrationEngine.redactNotificationContent(
+            title = title,
+            message = message,
+            sourceType = sourceType,
+            category = category,
+            pinLockEnabled = pinEnabled,
+            lockJournal = lockJournal,
+            lockUrges = lockUrges,
+            isPublicLockScreenSurface = true
+        )
 
         val activityIntent = Intent(context, HardAlarmActivity::class.java).apply {
             addFlags(
@@ -301,8 +327,8 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(EXTRA_UNIQUE_KEY, uniqueKey)
             putExtra(EXTRA_SOURCE_ID, sourceId)
             putExtra(EXTRA_SOURCE_TYPE, sourceType)
-            putExtra(EXTRA_TITLE, title)
-            putExtra(EXTRA_MESSAGE, message)
+            putExtra(EXTRA_TITLE, safeTitle)
+            putExtra(EXTRA_MESSAGE, safeMessage)
             putExtra(EXTRA_DELIVERY_MODE, deliveryMode)
             putExtra(EXTRA_SNOOZE_MINUTES, snoozeMins)
             putExtra(EXTRA_SOUND_PRESET, soundPreset)
@@ -319,22 +345,22 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePi = buildActionPi(context, ACTION_MARK_DONE, offsetRequestCode(requestCode, 40_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val snoozePi = buildActionPi(context, ACTION_SNOOZE, offsetRequestCode(requestCode, 50_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val dismissPi = buildActionPi(context, ACTION_DISMISS, offsetRequestCode(requestCode, 60_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val donePi = buildActionPi(context, ACTION_MARK_DONE, offsetRequestCode(requestCode, 40_000), uniqueKey, sourceId, sourceType, safeTitle, safeMessage, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val snoozePi = buildActionPi(context, ACTION_SNOOZE, offsetRequestCode(requestCode, 50_000), uniqueKey, sourceId, sourceType, safeTitle, safeMessage, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val dismissPi = buildActionPi(context, ACTION_DISMISS, offsetRequestCode(requestCode, 60_000), uniqueKey, sourceId, sourceType, safeTitle, safeMessage, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val publicHard = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
-            .setContentTitle("Cairn · Scheduled Alarm")
-            .setContentText("Unlock to view alarm details.")
+            .setContentTitle(publicTitle)
+            .setContentText(publicMessage)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .build()
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle(safeTitle)
+            .setContentText(safeMessage)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(safeMessage))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -359,6 +385,7 @@ class AlarmReceiver : BroadcastReceiver() {
         uniqueKey: String,
         sourceId: String,
         sourceType: String,
+        category: String,
         title: String,
         message: String,
         deliveryMode: String,
@@ -369,6 +396,27 @@ class AlarmReceiver : BroadcastReceiver() {
         requestCode: Int
     ) {
         if (!canPostNotifications(context)) return
+        val (pinEnabled, lockJournal, lockUrges) = NativeAlarmScheduler.readNotificationPrivacyFlags(context)
+        val (safeTitle, safeMessage) = CrossSpaceIntegrationEngine.redactNotificationContent(
+            title = title,
+            message = message,
+            sourceType = sourceType,
+            category = category,
+            pinLockEnabled = pinEnabled,
+            lockJournal = lockJournal,
+            lockUrges = lockUrges,
+            isPublicLockScreenSurface = false
+        )
+        val (publicTitle, publicMessage) = CrossSpaceIntegrationEngine.redactNotificationContent(
+            title = title,
+            message = message,
+            sourceType = sourceType,
+            category = category,
+            pinLockEnabled = pinEnabled,
+            lockJournal = lockJournal,
+            lockUrges = lockUrges,
+            isPublicLockScreenSurface = true
+        )
 
         val openAppPi = PendingIntent.getActivity(
             context,
@@ -380,21 +428,21 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePi = buildActionPi(context, ACTION_MARK_DONE, offsetRequestCode(requestCode, 40_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val snoozePi = buildActionPi(context, ACTION_SNOOZE, offsetRequestCode(requestCode, 50_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val donePi = buildActionPi(context, ACTION_MARK_DONE, offsetRequestCode(requestCode, 40_000), uniqueKey, sourceId, sourceType, safeTitle, safeMessage, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val snoozePi = buildActionPi(context, ACTION_SNOOZE, offsetRequestCode(requestCode, 50_000), uniqueKey, sourceId, sourceType, safeTitle, safeMessage, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val publicReminder = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
-            .setContentTitle("Cairn · Reminder")
-            .setContentText("Unlock to view reminder details.")
+            .setContentTitle(publicTitle)
+            .setContentText(publicMessage)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle(safeTitle)
+            .setContentText(safeMessage)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(safeMessage))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

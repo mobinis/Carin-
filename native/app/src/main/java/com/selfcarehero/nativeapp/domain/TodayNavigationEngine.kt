@@ -127,6 +127,56 @@ object TodayNavigationEngine {
         return NavDestinationRecord(routeId = cleanRoute, growthHubId = cleanHub)
     }
 
+    data class SafeDeepLinkResolution(
+        val destination: NavDestinationRecord,
+        val wasFallback: Boolean,
+        val fallbackReason: String? = null
+    )
+
+    /**
+     * Explicit Phase 7 deep-link route validator (`TASK-0010` / `FND-0018`):
+     * - Blocks absent/retired `ai_hub` route from crashing or navigating to an unregistered graph node,
+     *   falling back safely to `settings` (AI preferences).
+     * - Falls back malformed/unknown destinations safely to `today` while surfacing fallback telemetry.
+     */
+    fun resolveSafeDeepLink(rawRoute: String?, rawHub: String? = null): SafeDeepLinkResolution {
+        val trimmed = rawRoute?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (trimmed.isEmpty()) {
+            return SafeDeepLinkResolution(
+                destination = NavDestinationRecord("today", null),
+                wasFallback = true,
+                fallbackReason = "empty_route"
+            )
+        }
+        if (trimmed == "ai_hub") {
+            return SafeDeepLinkResolution(
+                destination = NavDestinationRecord("settings", null),
+                wasFallback = true,
+                fallbackReason = "absent_route_ai_hub"
+            )
+        }
+        val normalized = normalizeDestination(trimmed, rawHub)
+        val canonicalRequest = when (trimmed) {
+            "timeblock", "time_block" -> "timeblocking"
+            "home" -> "today"
+            else -> trimmed
+        }
+        val unknownRoute = canonicalRequest !in supportedRouteIds
+        val invalidHub = canonicalRequest == "growth" &&
+            !rawHub.isNullOrBlank() &&
+            normalized.growthHubId == null
+        val reason = when {
+            unknownRoute -> "unsupported_route"
+            invalidHub -> "unsupported_growth_hub"
+            else -> null
+        }
+        return SafeDeepLinkResolution(
+            destination = normalized,
+            wasFallback = reason != null,
+            fallbackReason = reason
+        )
+    }
+
     fun resolveRouteMeta(routeId: String, growthHubId: String? = null): RouteScreenMeta {
         return when (routeId) {
             "today" -> RouteScreenMeta(

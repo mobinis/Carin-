@@ -121,6 +121,9 @@ fun CuratedResourceDetailDialog(
                             ) {
                                 CairnTagBadge(text = resource.kind.replace('_', ' '), isEmber = true)
                                 CairnTagBadge(text = resource.provenance.replace('_', ' '))
+                                if (resource.archived) {
+                                    CairnTagBadge(text = "Archived resource")
+                                }
                                 if (integrity.isBrokenLink) {
                                     CairnTagBadge(text = "Broken Link", isEmber = true)
                                 }
@@ -574,7 +577,15 @@ fun ResearchPackDetailDialog(
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            CairnTagBadge(text = "Research Pack Audit", isEmber = true)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                CairnTagBadge(text = "Research Pack Audit", isEmber = true)
+                                if (pack.archived) {
+                                    CairnTagBadge(text = "Archived pack")
+                                }
+                            }
                             Text(
                                 text = pack.title,
                                 style = MaterialTheme.typography.titleMedium,

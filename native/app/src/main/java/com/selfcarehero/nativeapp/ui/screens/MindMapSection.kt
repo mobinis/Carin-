@@ -191,6 +191,17 @@ fun MindMapStudioSection(
     var confirmDeleteNodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNodePickerDialog by rememberSaveable { mutableStateOf(false) }
     var scheduleConceptNodeId by rememberSaveable { mutableStateOf<String?>(null) }
+    val requestedFocusNodeId by viewModel.mindMapFocusRequest.collectAsState()
+
+    LaunchedEffect(requestedFocusNodeId) {
+        val targetId = requestedFocusNodeId ?: return@LaunchedEffect
+        if (targetId.isNotBlank()) {
+            focusedBranchId = targetId
+            selectedNodeId = targetId
+            pendingCenterNodeId = targetId
+        }
+        viewModel.consumeMindMapFocusRequest()
+    }
 
     fun toggleCollapseBranch(nodeId: String) {
         collapsedBranchIds = if (nodeId in collapsedBranchIds) {

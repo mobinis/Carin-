@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,30 @@ fun PlanHubScreen(
 
     val activeSection = PlanSection.entries.firstOrNull { it.id == activeSectionId } ?: PlanSection.OVERVIEW
     val selectedTaskBucket = PlanTaskBucket.entries.firstOrNull { it.id == selectedTaskBucketId } ?: PlanTaskBucket.TODAY
+    val planSectionRequest by viewModel.planSectionRequest.collectAsState()
+    LaunchedEffect(planSectionRequest) {
+        val requested = planSectionRequest ?: return@LaunchedEffect
+        when (requested.lowercase()) {
+            "tasks", "tasks_routines" -> activeSectionId = PlanSection.TASKS_ROUTINES.id
+            "goals" -> {
+                goalsSubTab = "goals"
+                activeSectionId = PlanSection.GOALS_PROJECTS.id
+            }
+            "projects" -> {
+                goalsSubTab = "projects"
+                activeSectionId = PlanSection.GOALS_PROJECTS.id
+            }
+            "calendar" -> activeSectionId = PlanSection.CALENDAR.id
+            "reviews" -> activeSectionId = PlanSection.REVIEWS.id
+            "overview" -> activeSectionId = PlanSection.OVERVIEW.id
+            else -> {
+                if (PlanSection.entries.any { it.id == requested }) {
+                    activeSectionId = requested
+                }
+            }
+        }
+        viewModel.consumePlanSectionRequest()
+    }
 
     val snapshot = remember(appState, todayStr, nowMinutes) {
         PlanWorkspaceEngine.buildSnapshot(

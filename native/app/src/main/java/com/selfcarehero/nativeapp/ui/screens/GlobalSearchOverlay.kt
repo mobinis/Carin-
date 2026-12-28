@@ -59,10 +59,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
+import com.selfcarehero.nativeapp.domain.GlobalSearchDateFilter
 import com.selfcarehero.nativeapp.domain.GlobalSearchEngine
 import com.selfcarehero.nativeapp.domain.GlobalSearchFilterCategory
 import com.selfcarehero.nativeapp.domain.GlobalSearchResult
+import com.selfcarehero.nativeapp.domain.GlobalSearchStatusFilter
 import com.selfcarehero.nativeapp.domain.GlobalSearchSuggestion
+import com.selfcarehero.nativeapp.domain.GlobalSearchWorkspaceFilter
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
@@ -102,12 +105,21 @@ fun GlobalSearchOverlay(
     var rawQuery by rememberSaveable { mutableStateOf("") }
     var debouncedQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilterId by rememberSaveable { mutableStateOf(GlobalSearchFilterCategory.ALL.id) }
+    var selectedWorkspaceId by rememberSaveable { mutableStateOf(GlobalSearchWorkspaceFilter.ALL.id) }
+    var selectedStatusId by rememberSaveable { mutableStateOf(GlobalSearchStatusFilter.ALL.id) }
+    var selectedDateFilterId by rememberSaveable { mutableStateOf(GlobalSearchDateFilter.ALL.id) }
     var resourceFiltersExpanded by rememberSaveable { mutableStateOf(false) }
     var resourceQuickFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var isDebouncing by remember { mutableStateOf(false) }
 
     val selectedFilter = GlobalSearchFilterCategory.entries.firstOrNull { it.id == selectedFilterId }
         ?: GlobalSearchFilterCategory.ALL
+    val selectedWorkspace = GlobalSearchWorkspaceFilter.entries.firstOrNull { it.id == selectedWorkspaceId }
+        ?: GlobalSearchWorkspaceFilter.ALL
+    val selectedStatus = GlobalSearchStatusFilter.entries.firstOrNull { it.id == selectedStatusId }
+        ?: GlobalSearchStatusFilter.ALL
+    val selectedDateFilter = GlobalSearchDateFilter.entries.firstOrNull { it.id == selectedDateFilterId }
+        ?: GlobalSearchDateFilter.ALL
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -134,13 +146,26 @@ fun GlobalSearchOverlay(
         }
     }
 
-    val rawResponse = remember(appState, journalRecords, isUnlocked, debouncedQuery, selectedFilter) {
-        GlobalSearchEngine.search(
+    val rawResponse = remember(
+        appState,
+        journalRecords,
+        isUnlocked,
+        debouncedQuery,
+        selectedFilter,
+        selectedWorkspace,
+        selectedStatus,
+        selectedDateFilter
+    ) {
+        GlobalSearchEngine.searchWithFilters(
             state = appState,
             query = debouncedQuery,
             selectedFilter = selectedFilter,
             journalRecords = journalRecords,
             isUnlocked = isUnlocked,
+            workspaceFilter = selectedWorkspace,
+            statusFilter = selectedStatus,
+            dateFilter = selectedDateFilter,
+            includeArchived = selectedStatus == GlobalSearchStatusFilter.ARCHIVED,
             maxResults = 80
         )
     }
@@ -161,6 +186,10 @@ fun GlobalSearchOverlay(
             rawResponse.copy(results = filtered, totalMatchCount = filtered.size)
         }
     }
+    val activeFacetCount = (if (selectedWorkspace != GlobalSearchWorkspaceFilter.ALL) 1 else 0) +
+        (if (selectedStatus != GlobalSearchStatusFilter.ALL) 1 else 0) +
+        (if (selectedDateFilter != GlobalSearchDateFilter.ALL) 1 else 0) +
+        (if (!resourceQuickFilter.isNullOrBlank()) 1 else 0)
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -325,43 +354,86 @@ fun GlobalSearchOverlay(
                                 )
                             }
                             CairnSelectChip(
-                                label = if (!resourceQuickFilter.isNullOrBlank()) {
-                                    "Filter: $resourceQuickFilter"
+                                label = if (activeFacetCount > 0) {
+                                    "Filters ($activeFacetCount)"
                                 } else if (resourceFiltersExpanded) {
                                     "Hide Filters"
                                 } else {
                                     "Filters"
                                 },
-                                selected = resourceFiltersExpanded || !resourceQuickFilter.isNullOrBlank(),
+                                selected = resourceFiltersExpanded || activeFacetCount > 0,
                                 onClick = { resourceFiltersExpanded = !resourceFiltersExpanded },
-                                isEmberHighlight = !resourceQuickFilter.isNullOrBlank()
+                                isEmberHighlight = activeFacetCount > 0
                             )
                         }
                         if (resourceFiltersExpanded) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    "reading" to "Reading",
-                                    "review" to "Needs Review",
-                                    "broken" to "Broken Link",
-                                    "pack" to "Packs"
-                                ).forEach { (id, label) ->
-                                    CairnSelectChip(
-                                        label = label,
-                                        selected = resourceQuickFilter == id,
-                                        onClick = {
-                                            resourceQuickFilter = if (resourceQuickFilter == id) null else id
-                                        }
-                                    )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    GlobalSearchWorkspaceFilter.entries.forEach { ws ->
+                                        CairnSelectChip(
+                                            label = ws.label,
+                                            selected = selectedWorkspace == ws,
+                                            onClick = { selectedWorkspaceId = ws.id }
+                                        )
+                                    }
                                 }
-                                if (!resourceQuickFilter.isNullOrBlank()) {
-                                    CairnSelectChip(
-                                        label = "Reset",
-                                        selected = false,
-                                        onClick = { resourceQuickFilter = null }
-                                    )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    GlobalSearchStatusFilter.entries.forEach { st ->
+                                        CairnSelectChip(
+                                            label = st.label,
+                                            selected = selectedStatus == st,
+                                            onClick = { selectedStatusId = st.id }
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    GlobalSearchDateFilter.entries.forEach { df ->
+                                        CairnSelectChip(
+                                            label = df.label,
+                                            selected = selectedDateFilter == df,
+                                            onClick = { selectedDateFilterId = df.id }
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        "reading" to "Reading",
+                                        "review" to "Needs Review",
+                                        "broken" to "Broken Link",
+                                        "pack" to "Packs"
+                                    ).forEach { (id, label) ->
+                                        CairnSelectChip(
+                                            label = label,
+                                            selected = resourceQuickFilter == id,
+                                            onClick = {
+                                                resourceQuickFilter = if (resourceQuickFilter == id) null else id
+                                            }
+                                        )
+                                    }
+                                    if (activeFacetCount > 0) {
+                                        CairnSelectChip(
+                                            label = "Reset Filters",
+                                            selected = false,
+                                            onClick = {
+                                                selectedWorkspaceId = GlobalSearchWorkspaceFilter.ALL.id
+                                                selectedStatusId = GlobalSearchStatusFilter.ALL.id
+                                                selectedDateFilterId = GlobalSearchDateFilter.ALL.id
+                                                resourceQuickFilter = null
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -437,6 +509,18 @@ fun GlobalSearchOverlay(
                             CairnSunkenBox {
                                 Text(
                                     text = "Money Privacy Mask is active — financial balances and ledger notes stay hidden in search results.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
+                        }
+                    }
+
+                    response.partialIndexNote?.takeIf { it.isNotBlank() }?.let { note ->
+                        item(key = "search_partial_index_banner") {
+                            CairnSunkenBox {
+                                Text(
+                                    text = note,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = style.text2
                                 )
@@ -602,6 +686,9 @@ private fun SearchResultRow(
             .heightIn(min = 60.dp)
             .clip(RoundedCornerShape(style.controlCorner))
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${item.title}, ${item.typeLabel} in ${item.workspaceOwner}, ${item.badge ?: item.statusBucket}"
+            }
     ) {
         Row(
             modifier = Modifier
@@ -649,6 +736,7 @@ private fun SearchResultRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    CairnTagBadge(text = item.workspaceOwner)
                     CairnTagBadge(
                         text = item.typeLabel,
                         tint = pal.ink,

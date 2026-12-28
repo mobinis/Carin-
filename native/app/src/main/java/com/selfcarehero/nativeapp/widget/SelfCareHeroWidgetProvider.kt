@@ -73,7 +73,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(
                         R.id.widget_stats,
                         if (locked) "Open Cairn and unlock to view your progress."
-                        else "Habits: $doneCount/$totalCount • Streak: ${state.dailyThreeStreak.cur}d • ${state.coins} 🪙"
+                        else "Habits: $doneCount/$totalCount today • ${state.coins} 🪙"
                     )
                     views.setTextViewText(
                         R.id.widget_xp,

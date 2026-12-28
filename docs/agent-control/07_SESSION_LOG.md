@@ -167,3 +167,52 @@
   - `bash scripts/quality/run-qa.sh --tier 1`: **`20/20 PASS`** (`exit=0`, `OVERALL: OK`).
   - Targeted grep across modified Phase 5 UI files: **`0` raw colors / `FontWeight.Black`**, **`0` TODOs**, **`0` leaked Kotlin property names in user-facing copy**.
 - **Not Executed / Blocked:** Android Gradle compilation, unit tests, lint, and API 35 emulator checks remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phase 5 remains honestly **`IMPLEMENTED_UNVERIFIED`** until pushed to GitHub Actions CI.
+
+
+## Session 2026-12-28 (Follow-up 6) — Phase 6 You Sanctuary & Studio + 16/12 Domain Reconciliation (`TASK-0009` / `AGL-0008`)
+- **User Instruction:** Proceed with the next phase (`TASK-0009` — Phase 6 You Sanctuary & Studio) strictly following the canonical PDF (`docs/spec/Cairn_Master_Manager_Specification.pdf`, verbatim `p044`, `p157`–`p166`, `p175`).
+- **Changes Implemented:**
+  1. **`YouSanctuaryStudioEngine.kt` & `SanctuaryViewModelYou.kt` (`PDF pp. 157–166`, `DEC-0018`, `OQ-0006`):**
+     - Implemented explicit 16 `wl_*` ↔ 12 `dom_*` ↔ 12 `*DomainConfidence` ↔ 6 Personal Development domain bridge with revisable self-reported confidence labels (`0–100%`, zero fixed identity traits).
+     - Added **Understand** (`Discover` check-in flagging unedited hypotheses as stale while preserving user corrections, `Reflect` with App Lock redaction + explicit AI consent toggle `canProcessReflectionWithAi`, `Observe` with bounded date windows, source counts, uncertainty notes, and confirm/correct/dismiss controls).
+     - Added **Care** (`Garden` cumulative care progress that never resets on skipped days + equal **Body, Mind, Daily Routines, Environment** practical list/form controls with compassionate complete/skip/pause/resume and zero punishment).
+     - Added **Connect** (Active Listening, Grounded Empathy, Clear Boundaries, Disagreement & Conflict Repair, and Public Speaking coaching + practice logging).
+     - Added **Growth Evidence** strictly separating the **4** PDF dimensions (**Self-reported growth**, **Observed pattern**, **Practiced ability**, **Demonstrated capability**) with **zero overall personal score**, non-destructive reference dismissal (leaving journals/workouts/goals intact), user corrections, and safe `"Source record unavailable"` fallback for deleted/archived source items.
+     - Added **Single Canonical Workout Timer Recovery** (`CanonicalWorkoutTimerSnapshot`) persisted inside `AppState.userSettings` with monotonic active-segment accounting so paused intervals never count toward workout elapsed time across dismiss, screen recreation, or process death.
+  2. **`YouWorkspaceEngine.kt`, `YouHubScreen.kt`, `YouPdfSanctuaryViews.kt`, & `YouSectionViews.kt` (`PDF p. 157`):**
+     - Expanded `YouSection` with `UNDERSTAND`, `CARE`, `CONNECT`, and `GROWTH_EVIDENCE` alongside `OVERVIEW`, `DEVELOPMENT` (`Develop`), `PROFILE`, `MONEY`, `BODY`, and `SETTINGS`.
+     - Added the **6** primary PDF `You` area chips in the primary row (`Overview`, `Understand`, `Care`, `Connect`, `Develop`, `Growth Evidence`) and preserved `Profile`, `Money`, `Body`, and `Settings` in the secondary row plus `"Money & Venture Pillar"` prominent in `Overview` and `Money`.
+     - Updated Principle #5 copy in `YouSectionViews.kt:188` (`"& patterns"`) and surfaced the 16/12 domain bridge card in `Develop`.
+  3. **`GrowthHubBodyAndMindMap.kt` & `SelfCareHeroWidgetProvider.kt`:**
+     - Wired `WorkoutPlayerDialog` and `BodyAndWorkoutHub` (plus Care's launcher) to `CanonicalWorkoutTimerSnapshot` recovery callbacks.
+     - Removed coercive `"Streak: ..."` wording from `SelfCareHeroWidgetProvider.kt` (`"Habits: $doneCount/$totalCount today"`).
+  4. **`YouSanctuaryStudioEngineTest.kt`:** Added `6` JUnit4 unit tests covering 16/12 domain bridge & clamping, pause-safe workout timer recovery across process death, compassionate Care routines with zero punishment, Understand user correction preservation & AI consent boundary, 4-dimension Growth Evidence non-destructive dismissal & missing-source fallback, and Connect coaching.
+- **Protected Invariants Untouched:** Room schema v5 (`5.json`), Keystore/PIN/biometric ciphers, Direct Boot storage (`DeviceProtectedAlarmStore.kt:453-459`), `AndroidManifest.xml`, `io.github.mobinis.cairn`, signing config, canonical PDF, and root `src/` preview.
+- **Verification Run:**
+  - `bash scripts/quality/run-qa.sh --tier 1`: **`20/20 PASS`** (`exit=0`, `OVERALL: OK`, Kotlin syntax trap checker `0`, static quality `0`).
+  - Targeted grep across Phase 6 files: **`0` raw colors / `FontWeight.Black`**, **`0` PDF-excluded copy hits**.
+- **Not Executed / Blocked:** Android Gradle compilation, unit tests, lint, and API 35 emulator checks remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phase 6 remains honestly **`IMPLEMENTED_UNVERIFIED`** until pushed to GitHub Actions CI.
+
+
+## Session 2026-12-28 (Follow-up 7) — Phase 7 Cross-Space Integration, 7 Journeys, Global Search, Notifications & Deep Links (`TASK-0010` / `AGL-0009`)
+- **User Instruction:** Move into Phase 7 (`TASK-0010` — Cross-Space Integration) strictly following `docs/spec/Cairn_Master_Manager_Specification.pdf` (`§§3.3–3.6, §§6.1–6.7, §7, §7.1, §10.3, §11 Phase 7, §12.2`).
+- **Changes Implemented:**
+  1. **Domain Integration & Search Engines:**
+     - `CrossSpaceIntegrationEngine.kt` (NEW): Added `SpaceOwner`, `CrossSpaceTargetKind`, 0-FK `resolveReference(...)` (App Lock + Archived + unavailable safety), `validateCrossSpaceLinkCreation(...)` (self-link, unknown target, missing endpoint, and duplicate edge blocking), `findCrossSpaceLinkedItemsForVaultNode(...)`, `VaultReturnContext`, `planUniversalCreate(...)` & 2.5s idempotency guard (`shouldSuppressDuplicateQuickAdd`), `redactNotificationContent(...)`, `deduplicateScheduledAlarms(...)`, `detectOfflineRecordConflict(...)`, and `isDateInFilter(...)`.
+     - `EntityRelationEngine.kt`: Made `deleteRoadmapGoalAndCascade(...)` non-destructively detach linked `connectedTasks` (`goalId = null`) and `timeBlocks` (`linkedEntityType = "standalone"`, `linkedEntityId = null`).
+     - `TodayNavigationEngine.kt`: Added `SafeDeepLinkResolution` + `resolveSafeDeepLink(rawRoute, rawHub)` (`ai_hub` safely routes to `settings`; unknown/empty routes safely fall back to `today`).
+     - `AdaptiveReminderEngine.kt`: Wired `CrossSpaceIntegrationEngine.deduplicateScheduledAlarms` inside `buildReschedulePlan(...)` so parent + simultaneous nested sub-block alerts never duplicate while distinct sub-block alerts are preserved.
+     - `GlobalSearchEngine.kt`: Added `GlobalSearchWorkspaceFilter`, `GlobalSearchStatusFilter`, `GlobalSearchDateFilter`, `GlobalSearchActionKind.OPEN_YOU_CARE`, Care routine indexing via `YouSanctuaryStudioEngine.readCareState(state)`, archived resource inclusion under the Archived filter, `TimeBlockTask.date` in `secondaryId`, `partialIndexNote`, and `searchWithFilters(...)`.
+  2. **UI / Navigation / ViewModel Wiring:**
+     - `SanctuaryViewModel.kt`, `PlanHubScreen.kt`, `YouHubScreen.kt`, `MindMapSection.kt`, `ResearchDetailDialogs.kt`, `VaultSectionViews.kt` (`"Connected Across Cairn"`), `VaultHubScreen.kt` (`VaultReturnContext` capture & exact restoration on back), `GlobalModals.kt` (`Project` option + double-tap lock + 48dp buttons), `GlobalSearchOverlay.kt` (workspace/status/date facet drawer + owner badges + `partialIndexNote`), and `MainActivity.kt` (safe deep-link resolution + `OPEN_YOU_CARE`, `OPEN_MINDMAP`, and `OPEN_TIME_BLOCK` date handoff).
+  3. **Direct Boot Notification Privacy Redaction (`alarms/`):**
+     - `NativeAlarmScheduler.kt`: Persists `pin_lock_enabled`, `lock_journal`, and `lock_urges` flags to Direct-Boot-safe `devicePrefs` with fast non-blocking `readNotificationPrivacyFlags(context)` lookup.
+     - `AlarmReceiver.kt` & `AlarmRingingService.kt`: Redacts private journal/urge payloads and `setPublicVersion(...)` lock-screen notifications via `CrossSpaceIntegrationEngine.redactNotificationContent(...)` without slowing down `startForeground(...)`.
+  4. **Unit Tests & Symbol Audit:**
+     - `CrossSpaceIntegrationEngineTest.kt` (NEW): Covers Journeys `6.1`–`6.7`, `GlobalSearchEngine.searchWithFilters`, Universal Create `"project"` routing + rapid duplicate suppression, `resolveSafeDeepLink("ai_hub")`, non-destructive `RoadmapGoal` delete, link validation, notification redaction, and offline edit conflict detection.
+     - Caught and fixed symbol mismatches prior to handoff (`YouSanctuaryStudioEngine.readCareState`, `buildGrowthEvidenceSummary`, `TimeBlockingEngine.computeTaskPlannedVsActual`, `CaptureInboxEngine.addCapture` `.nextState`/`.captureId`, `HabitStackLink`, `JournalHubMetadata.entryId`, and `GlobalSearchEngine.searchWithFilters` parameter names).
+- **Protected Invariants Untouched:** Room schema v5 (`5.json`), Keystore/PIN/biometric ciphers, `DeviceProtectedAlarmStore.kt`, `AndroidManifest.xml`, `io.github.mobinis.cairn`, signing config, `SanctuaryRoute` (15), `GrowthHub` (14), single `rememberInfiniteTransition` site, canonical PDF, and root `src/` preview.
+- **Verification Run:**
+  - `bash scripts/quality/run-qa.sh --tier 1`: **`20/20 PASS`** (`exit=0`, `OVERALL: OK`).
+  - Targeted grep across Phase 7 files: **`0` raw colors / `FontWeight.Black`**, **`0` extra `rememberInfiniteTransition`**, **`0` empty catch blocks**.
+- **Not Executed / Blocked:** Android Gradle compilation, unit tests, lint, and API 35 emulator checks remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phase 7 is honestly recorded as **`IMPLEMENTED_UNVERIFIED`** until pushed to GitHub Actions CI.

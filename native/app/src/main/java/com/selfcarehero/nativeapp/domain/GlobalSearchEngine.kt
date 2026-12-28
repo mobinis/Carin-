@@ -29,6 +29,28 @@ enum class GlobalSearchFilterCategory(val id: String, val label: String) {
     JOURNAL("journal", "Journal")
 }
 
+enum class GlobalSearchWorkspaceFilter(val id: String, val label: String) {
+    ALL("all", "All Spaces"),
+    PLAN("plan", "Plan"),
+    LEARN("learn", "Learn"),
+    VAULT("vault", "Vault"),
+    YOU("you", "You")
+}
+
+enum class GlobalSearchStatusFilter(val id: String, val label: String) {
+    ALL("all", "Any Status"),
+    OPEN("open", "Open / Active"),
+    COMPLETED("completed", "Completed"),
+    ARCHIVED("archived", "Archived")
+}
+
+enum class GlobalSearchDateFilter(val id: String, val label: String) {
+    ALL("all", "Any Date"),
+    TODAY("today", "Today"),
+    THIS_WEEK("this_week", "This Week"),
+    OVERDUE("overdue", "Overdue")
+}
+
 enum class GlobalSearchActionKind(val id: String) {
     OPEN_PLAN_TASKS("open_plan_tasks"),
     OPEN_TIME_BLOCK("open_time_block"),
@@ -51,6 +73,7 @@ enum class GlobalSearchActionKind(val id: String) {
     OPEN_CLX_PACKAGE("open_clx_package"),
     OPEN_EXPLORATION("open_exploration"),
     OPEN_REFLECT("open_reflect"),
+    OPEN_YOU_CARE("open_you_care"),
     QUICK_ADD_TASK("quick_add_task"),
     OPEN_RESOURCE_CAPTURE("open_resource_capture"),
     OPEN_VAULT_RESOURCES("open_vault_resources"),
@@ -69,7 +92,10 @@ data class GlobalSearchResult(
     val actionKind: GlobalSearchActionKind,
     val targetId: String? = null,
     val secondaryId: String? = null,
-    val isProtectedSensitive: Boolean = false
+    val isProtectedSensitive: Boolean = false,
+    val workspaceOwner: String = "Home",
+    val statusBucket: String = "open",
+    val dateIso: String? = null
 )
 
 data class GlobalSearchSuggestion(
@@ -92,7 +118,12 @@ data class GlobalSearchResponse(
     val reviewsLocked: Boolean,
     val journalAccessNote: String?,
     val isMoneyMasked: Boolean,
-    val emptyQuerySuggestions: List<GlobalSearchSuggestion>
+    val emptyQuerySuggestions: List<GlobalSearchSuggestion>,
+    val selectedWorkspace: GlobalSearchWorkspaceFilter = GlobalSearchWorkspaceFilter.ALL,
+    val selectedStatus: GlobalSearchStatusFilter = GlobalSearchStatusFilter.ALL,
+    val selectedDateFilter: GlobalSearchDateFilter = GlobalSearchDateFilter.ALL,
+    val includeArchived: Boolean = false,
+    val partialIndexNote: String? = null
 ) {
     override fun toString(): String {
         return "GlobalSearchResponse(" +
@@ -127,6 +158,27 @@ object GlobalSearchEngine {
         journalRecords: List<JournalHubRecord> = emptyList(),
         isUnlocked: Boolean = false,
         maxResults: Int = 80
+    ): GlobalSearchResponse = searchWithFilters(
+        state = state,
+        query = query,
+        selectedFilter = selectedFilter,
+        journalRecords = journalRecords,
+        isUnlocked = isUnlocked,
+        maxResults = maxResults
+    )
+
+    fun searchWithFilters(
+        state: AppState,
+        query: String,
+        selectedFilter: GlobalSearchFilterCategory = GlobalSearchFilterCategory.ALL,
+        selectedWorkspace: GlobalSearchWorkspaceFilter = GlobalSearchWorkspaceFilter.ALL,
+        selectedStatus: GlobalSearchStatusFilter = GlobalSearchStatusFilter.ALL,
+        selectedDateFilter: GlobalSearchDateFilter = GlobalSearchDateFilter.ALL,
+        includeArchived: Boolean = false,
+        todayIso: String = DateTimeUtils.todayStr(),
+        journalRecords: List<JournalHubRecord> = emptyList(),
+        isUnlocked: Boolean = false,
+        maxResults: Int = 80
     ): GlobalSearchResponse {
         val trimmedQuery = query.trim()
         val journalLocked = state.pinLockEnabled && state.lockJournal && !isUnlocked
@@ -138,6 +190,12 @@ object GlobalSearchEngine {
         } else {
             null
         }
+        val partialNote = if (journalLocked || reviewsLocked) {
+            "Local search active · Protected journal or review items are withheld until unlocked."
+        } else {
+            null
+        }
+        val effectiveIncludeArchived = includeArchived || selectedStatus == GlobalSearchStatusFilter.ARCHIVED
 
         val suggestions = buildEmptyQuerySuggestions(
             state = state,
@@ -155,7 +213,12 @@ object GlobalSearchEngine {
                 reviewsLocked = reviewsLocked,
                 journalAccessNote = journalNote,
                 isMoneyMasked = moneyMasked,
-                emptyQuerySuggestions = suggestions
+                emptyQuerySuggestions = suggestions,
+                selectedWorkspace = selectedWorkspace,
+                selectedStatus = selectedStatus,
+                selectedDateFilter = selectedDateFilter,
+                includeArchived = effectiveIncludeArchived,
+                partialIndexNote = partialNote
             )
         }
 
@@ -172,7 +235,12 @@ object GlobalSearchEngine {
                 reviewsLocked = reviewsLocked,
                 journalAccessNote = journalNote,
                 isMoneyMasked = moneyMasked,
-                emptyQuerySuggestions = suggestions
+                emptyQuerySuggestions = suggestions,
+                selectedWorkspace = selectedWorkspace,
+                selectedStatus = selectedStatus,
+                selectedDateFilter = selectedDateFilter,
+                includeArchived = effectiveIncludeArchived,
+                partialIndexNote = partialNote
             )
         }
 
@@ -192,7 +260,9 @@ object GlobalSearchEngine {
             actionKind: GlobalSearchActionKind,
             targetId: String? = null,
             secondaryId: String? = null,
-            isProtectedSensitive: Boolean = false
+            isProtectedSensitive: Boolean = false,
+            statusBucketOverride: String? = null,
+            dateIso: String? = null
         ) {
             val cleanTitle = title.trim()
             if (cleanTitle.isEmpty()) return
@@ -203,6 +273,13 @@ object GlobalSearchEngine {
                 rawMetadata = if (keywords.isBlank()) subtitle else "$subtitle $keywords"
             )
             if (relevance <= 0) return
+
+            val inferredOwner = CrossSpaceIntegrationEngine.inferWorkspaceOwner(actionKind).label
+            val resolvedStatusBucket = statusBucketOverride ?: when (badge?.trim()?.lowercase(Locale.ROOT)) {
+                "done", "completed", "assessed" -> "completed"
+                "archived" -> "archived"
+                else -> "open"
+            }
 
             val recencyTie = computeBoundedRecencyBonus(recencyMs)
             val totalScore = relevance + activeTieBreak.coerceIn(0, 300) + recencyTie
@@ -218,7 +295,10 @@ object GlobalSearchEngine {
                 actionKind = actionKind,
                 targetId = targetId,
                 secondaryId = secondaryId,
-                isProtectedSensitive = isProtectedSensitive
+                isProtectedSensitive = isProtectedSensitive,
+                workspaceOwner = inferredOwner,
+                statusBucket = resolvedStatusBucket,
+                dateIso = dateIso?.trim()?.takeIf { it.isNotBlank() }
             )
         }
 
@@ -251,7 +331,9 @@ object GlobalSearchEngine {
                 activeTieBreak = if (isOpen) 220 else 20,
                 recencyMs = task.updatedAt.coerceAtLeast(task.createdAt),
                 actionKind = GlobalSearchActionKind.OPEN_PLAN_TASKS,
-                targetId = task.id
+                targetId = task.id,
+                statusBucketOverride = if (isOpen) "open" else if (task.status == "archived") "archived" else "completed",
+                dateIso = task.scheduledDate
             )
         }
 
@@ -276,7 +358,10 @@ object GlobalSearchEngine {
                     keywords = "${block.category} ${block.tags.orEmpty().joinToString(" ")} ${block.actualNotes.orEmpty()}",
                     activeTieBreak = if (!isDone) 200 else 15,
                     actionKind = GlobalSearchActionKind.OPEN_TIME_BLOCK,
-                    targetId = block.id
+                    targetId = block.id,
+                    secondaryId = block.date,
+                    statusBucketOverride = if (isDone) "completed" else "open",
+                    dateIso = block.date
                 )
             }
         }
@@ -301,7 +386,10 @@ object GlobalSearchEngine {
                     activeTieBreak = if (!isDone) 190 else 15,
                     recencyMs = block.updatedAt.coerceAtLeast(block.createdAt),
                     actionKind = GlobalSearchActionKind.OPEN_TIME_BLOCK,
-                    targetId = block.id
+                    targetId = block.id,
+                    secondaryId = block.date,
+                    statusBucketOverride = if (isDone) "completed" else "open",
+                    dateIso = block.date
                 )
             }
         }
@@ -774,7 +862,7 @@ object GlobalSearchEngine {
         )
 
         val curatedLib = state.curatedLibrary
-        curatedLib?.resources.orEmpty().filterNot { it.archived }.forEach { res ->
+        curatedLib?.resources.orEmpty().filter { effectiveIncludeArchived || !it.archived }.forEach { res ->
             val domainLabel = res.domainId?.let { id ->
                 WholeLifeDomainCatalog.DOMAINS.find { it.id == id }?.shortTitle ?: id.removePrefix("wl_").replace('_', ' ')
             }
@@ -786,6 +874,7 @@ object GlobalSearchEngine {
                 res.description?.takeIf { it.isNotBlank() }?.take(64)
             ).joinToString(" · ")
             val badgeText = when {
+                res.archived -> "Archived"
                 res.verificationStatus == "broken_link" -> "Broken Link"
                 res.classification?.status == "needs_review" -> "Review classification"
                 res.status == "reading" -> "Continue learning"
@@ -803,11 +892,12 @@ object GlobalSearchEngine {
                 badge = badgeText,
                 categoryKey = "learning",
                 keywords = "${res.tags.joinToString(" ")} ${res.domainId.orEmpty()} ${domainLabel.orEmpty()} ${res.provenance} ${res.verificationStatus} ${res.status} $clsKeywords $linkKeywords ${res.canonicalUrl.orEmpty()}",
-                activeTieBreak = if (res.inStudyQueue) 165 else 95,
+                activeTieBreak = if (res.archived) 25 else if (res.inStudyQueue) 165 else 95,
                 recencyMs = res.updatedAtMs.coerceAtLeast(res.createdAtMs),
                 actionKind = GlobalSearchActionKind.OPEN_VAULT_RESOURCES,
                 targetId = res.id,
-                secondaryId = "curated_resource"
+                secondaryId = "curated_resource",
+                statusBucketOverride = if (res.archived) "archived" else if (res.status == "completed") "completed" else "open"
             )
         }
 
@@ -1142,23 +1232,69 @@ object GlobalSearchEngine {
             }
         }
 
+        // 9. You Care Sanctuary Routines
+        YouSanctuaryStudioEngine.readCareState(state).routines.forEach { routine ->
+            val catLabel = CareRoutineCategory.entries.firstOrNull { it.id == routine.categoryId }?.label ?: routine.categoryId
+            val isCompleted = routine.status == "completed_today"
+            val isPaused = routine.status == "paused"
+            val statusBadge = when (routine.status) {
+                "completed_today" -> "Done today"
+                "skipped_today" -> "Skipped calmly"
+                "paused" -> "Paused"
+                else -> "Care"
+            }
+            consider(
+                id = "care_${routine.id}",
+                category = GlobalSearchFilterCategory.TASKS_HABITS,
+                typeLabel = "Care Routine",
+                title = routine.title,
+                subtitle = "$catLabel · ${routine.gentleStep}",
+                badge = statusBadge,
+                categoryKey = "care",
+                keywords = "$catLabel ${routine.gentleStep} care sanctuary body mind routine environment",
+                activeTieBreak = if (isPaused) 40 else 155,
+                actionKind = GlobalSearchActionKind.OPEN_YOU_CARE,
+                targetId = routine.id,
+                statusBucketOverride = if (isCompleted) "completed" else "open",
+                dateIso = routine.lastCompletedDate.takeIf { it.isNotBlank() }
+            )
+        }
+
         val sortedAll = matches.sortedWith(
             compareByDescending<GlobalSearchResult> { it.score }
                 .thenBy { it.title.lowercase(Locale.ROOT) }
         )
 
+        val facetFiltered = sortedAll.filter { res ->
+            val workspaceOk = when (selectedWorkspace) {
+                GlobalSearchWorkspaceFilter.ALL -> true
+                GlobalSearchWorkspaceFilter.PLAN -> res.workspaceOwner.equals("Plan", ignoreCase = true)
+                GlobalSearchWorkspaceFilter.LEARN -> res.workspaceOwner.equals("Learn", ignoreCase = true)
+                GlobalSearchWorkspaceFilter.VAULT -> res.workspaceOwner.equals("Vault", ignoreCase = true)
+                GlobalSearchWorkspaceFilter.YOU -> res.workspaceOwner.equals("You", ignoreCase = true)
+            }
+            val statusOk = when (selectedStatus) {
+                GlobalSearchStatusFilter.ALL -> true
+                GlobalSearchStatusFilter.OPEN -> res.statusBucket == "open"
+                GlobalSearchStatusFilter.COMPLETED -> res.statusBucket == "completed"
+                GlobalSearchStatusFilter.ARCHIVED -> res.statusBucket == "archived"
+            }
+            val dateOk = CrossSpaceIntegrationEngine.isDateInFilter(res.dateIso, selectedDateFilter, todayIso)
+            workspaceOk && statusOk && dateOk
+        }
+
         val countsByCategory = mutableMapOf<GlobalSearchFilterCategory, Int>()
-        countsByCategory[GlobalSearchFilterCategory.ALL] = sortedAll.size
+        countsByCategory[GlobalSearchFilterCategory.ALL] = facetFiltered.size
         GlobalSearchFilterCategory.entries
             .filter { it != GlobalSearchFilterCategory.ALL }
             .forEach { cat ->
-                countsByCategory[cat] = sortedAll.count { it.category == cat }
+                countsByCategory[cat] = facetFiltered.count { it.category == cat }
             }
 
         val filtered = if (selectedFilter == GlobalSearchFilterCategory.ALL) {
-            sortedAll
+            facetFiltered
         } else {
-            sortedAll.filter { it.category == selectedFilter }
+            facetFiltered.filter { it.category == selectedFilter }
         }
 
         return GlobalSearchResponse(
@@ -1171,7 +1307,12 @@ object GlobalSearchEngine {
             reviewsLocked = reviewsLocked,
             journalAccessNote = journalNote,
             isMoneyMasked = moneyMasked,
-            emptyQuerySuggestions = suggestions
+            emptyQuerySuggestions = suggestions,
+            selectedWorkspace = selectedWorkspace,
+            selectedStatus = selectedStatus,
+            selectedDateFilter = selectedDateFilter,
+            includeArchived = effectiveIncludeArchived,
+            partialIndexNote = partialNote
         )
     }
 

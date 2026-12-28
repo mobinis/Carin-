@@ -753,7 +753,10 @@ object AlarmNextTriggerCalculator {
             }
         }
 
-        return scheduled.sortedBy { it.triggerAtEpochMs }
+        return CrossSpaceIntegrationEngine.deduplicateScheduledAlarms(
+            alarms = scheduled.sortedBy { it.triggerAtEpochMs },
+            timeBlocks = timeBlocks
+        )
     }
 
     fun stableRequestCode(uniqueKey: String): Int {

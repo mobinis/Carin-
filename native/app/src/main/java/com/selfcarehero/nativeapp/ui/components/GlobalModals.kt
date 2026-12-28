@@ -1085,6 +1085,7 @@ fun UniversalQuickAddDialog(
         "inbox" to "Capture",
         "task" to "Task",
         "timeblock" to "Time Block",
+        "project" to "Project",
         "goal" to "Goal",
         "habit" to "Habit",
         "skill" to "Skill",
@@ -1095,7 +1096,7 @@ fun UniversalQuickAddDialog(
     )
     val (spaceContextLabel, preferredOrder) = remember(activeRouteKey) {
         when (activeRouteKey.lowercase()) {
-            "plan", "timeblocking", "reminders", "insights" -> "Plan" to listOf("task", "timeblock", "goal", "reminder", "inbox")
+            "plan", "timeblocking", "reminders", "insights" -> "Plan" to listOf("task", "timeblock", "project", "goal", "reminder", "inbox")
             "learn" -> "Learn" to listOf("learning", "skill", "task", "inbox")
             "vault" -> "Vault" to listOf("inbox", "learning", "skill", "experience", "goal")
             "you", "reflect", "growth", "urge" -> "You" to listOf("goal", "journal", "habit", "experience", "reminder")
@@ -1116,6 +1117,7 @@ fun UniversalQuickAddDialog(
     var startTime by remember { mutableStateOf("10:00") }
     var startTimeError by remember { mutableStateOf<String?>(null) }
     var durationStr by remember { mutableStateOf("30") }
+    var isSubmitting by remember { mutableStateOf(false) }
     val today = remember { DateTimeUtils.todayStr() }
     val hhmmRegex = remember { Regex("^([01]\\d|2[0-3]):[0-5]\\d$") }
 
@@ -1333,10 +1335,12 @@ fun UniversalQuickAddDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Cancel") }
                     CairnPrimaryButton(
+                        enabled = !isSubmitting,
                         onClick = {
+                            if (isSubmitting) return@CairnPrimaryButton
                             val trimmedTitle = title.trim()
                             val normalizedTime = startTime.trim().ifBlank { "10:00" }
                             if (trimmedTitle.isBlank()) {
@@ -1347,6 +1351,7 @@ fun UniversalQuickAddDialog(
                                 startTimeError = "Use 24h HH:mm (e.g. 09:30)"
                                 return@CairnPrimaryButton
                             }
+                            isSubmitting = true
                             onCreate(
                                 kind,
                                 trimmedTitle,
@@ -1357,7 +1362,7 @@ fun UniversalQuickAddDialog(
                             )
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text(if (kind == "inbox") "Save to Inbox" else "Create") }
                 }
             }

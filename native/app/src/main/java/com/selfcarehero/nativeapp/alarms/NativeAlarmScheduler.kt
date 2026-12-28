@@ -693,6 +693,9 @@ class NativeAlarmScheduler(
         devicePrefs.edit()
             .putLong(KEY_LAST_RESCHEDULED_AT, rescheduledAt)
             .putBoolean(KEY_ALLOW_HARD_ALARMS, allowHard)
+            .putBoolean(KEY_PIN_LOCK_ENABLED, settings.pinLockEnabled)
+            .putBoolean(KEY_LOCK_JOURNAL, settings.lockJournal)
+            .putBoolean(KEY_LOCK_URGES, settings.lockUrges)
             .commit()
 
         val overflowSuffix = if (fullPlan.size > osPlan.size) ";deferred=${fullPlan.size - osPlan.size}" else ""
@@ -1246,6 +1249,19 @@ class NativeAlarmScheduler(
         private const val KEY_LAST_WATCHDOG_SOURCE = "last_watchdog_source"
         private const val KEY_LAST_EVENT_SUMMARY = "last_event_summary"
         private const val KEY_ALLOW_HARD_ALARMS = "allow_hard_alarms"
+        private const val KEY_PIN_LOCK_ENABLED = "pin_lock_enabled"
+        private const val KEY_LOCK_JOURNAL = "lock_journal"
+        private const val KEY_LOCK_URGES = "lock_urges"
         private const val SEVEN_DAYS_MS = 7L * 24L * 60L * 60L * 1000L
+
+        fun readNotificationPrivacyFlags(context: Context): Triple<Boolean, Boolean, Boolean> {
+            val prefs = context.applicationContext.createDeviceProtectedStorageContext()
+                .getSharedPreferences(DEVICE_PREFS_NAME, Context.MODE_PRIVATE)
+            return Triple(
+                prefs.getBoolean(KEY_PIN_LOCK_ENABLED, false),
+                prefs.getBoolean(KEY_LOCK_JOURNAL, false),
+                prefs.getBoolean(KEY_LOCK_URGES, false)
+            )
+        }
     }
 }

@@ -131,9 +131,31 @@ class AlarmRingingService : Service() {
         val sourceId = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm"
         val uniqueKey = intent?.getStringExtra(AlarmReceiver.EXTRA_UNIQUE_KEY) ?: "active:$sourceId"
         val sourceType = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
-        val title = intent?.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Cairn"
-        val message = intent?.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
+        val category = intent?.getStringExtra(AlarmReceiver.EXTRA_CATEGORY) ?: ""
+        val rawTitle = intent?.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Cairn"
+        val rawMessage = intent?.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
             ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss."
+        val (pinEnabled, lockJournal, lockUrges) = NativeAlarmScheduler.readNotificationPrivacyFlags(applicationContext)
+        val (title, message) = com.selfcarehero.nativeapp.domain.CrossSpaceIntegrationEngine.redactNotificationContent(
+            title = rawTitle,
+            message = rawMessage,
+            sourceType = sourceType,
+            category = category,
+            pinLockEnabled = pinEnabled,
+            lockJournal = lockJournal,
+            lockUrges = lockUrges,
+            isPublicLockScreenSurface = false
+        )
+        val (publicTitle, publicMessage) = com.selfcarehero.nativeapp.domain.CrossSpaceIntegrationEngine.redactNotificationContent(
+            title = rawTitle,
+            message = rawMessage,
+            sourceType = sourceType,
+            category = category,
+            pinLockEnabled = pinEnabled,
+            lockJournal = lockJournal,
+            lockUrges = lockUrges,
+            isPublicLockScreenSurface = true
+        )
         val deliveryMode = intent?.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard"
         val snoozeMins = (intent?.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5) ?: 5).coerceIn(1, 180)
         val soundPreset = intent?.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET) ?: "chime"
@@ -273,8 +295,8 @@ class AlarmRingingService : Service() {
 
         val publicRinging = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
-            .setContentTitle("Cairn · Scheduled Alarm")
-            .setContentText("Unlock to view alarm details.")
+            .setContentTitle(publicTitle)
+            .setContentText(publicMessage)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .build()
 

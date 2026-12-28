@@ -14,13 +14,17 @@ package com.selfcarehero.nativeapp.domain
  * - Optional starter templates: SeedDataFactory.optionalFaithNodes/optionalFaithAlerts/optionalMedicationAlerts (explicit opt-in only)
  */
 
-enum class YouSection(val id: String, val label: String) {
-    OVERVIEW("overview", "Overview"),
-    PROFILE("profile", "Profile"),
-    DEVELOPMENT("development", "Development"),
-    MONEY("money", "Money"),
-    BODY("body", "Body"),
-    SETTINGS("settings", "Settings")
+enum class YouSection(val id: String, val label: String, val isPrimaryPdfArea: Boolean = true) {
+    OVERVIEW("overview", "Overview", true),
+    UNDERSTAND("understand", "Understand", true),
+    CARE("care", "Care", true),
+    CONNECT("connect", "Connect", true),
+    DEVELOPMENT("development", "Develop", true),
+    GROWTH_EVIDENCE("growth_evidence", "Growth Evidence", true),
+    PROFILE("profile", "Profile", false),
+    MONEY("money", "Money", false),
+    BODY("body", "Body", false),
+    SETTINGS("settings", "Settings", false)
 }
 
 data class YouProfileSummary(
@@ -78,6 +82,12 @@ data class YouWorkspaceSnapshot(
     val todayStr: String,
     val profile: YouProfileSummary,
     val development: YouDevelopmentSummary,
+    val understand: YouUnderstandSummary,
+    val care: YouCareSummary,
+    val connect: YouConnectSummary,
+    val growthEvidence: YouGrowthEvidenceSummary,
+    val domainBridge: List<DomainConfidenceBridgeEntry>,
+    val activeWorkoutTimer: CanonicalWorkoutTimerSnapshot?,
     val moneyOverview: MoneyPillarOverviewSummary,
     val moneyCurrencyCode: String,
     val moneyPrivacyMasked: Boolean,
@@ -190,10 +200,34 @@ object YouWorkspaceEngine {
             hasMedReminder = state.rm.any { it.id == "r_meds" }
         )
 
+        val understandSummary = YouSanctuaryStudioEngine.buildUnderstandSummary(
+            state = state,
+            isUnlocked = isUnlocked,
+            todayStr = todayStr
+        )
+        val careSummary = YouSanctuaryStudioEngine.buildCareSummary(
+            state = state,
+            todayStr = todayStr
+        )
+        val connectSummary = YouSanctuaryStudioEngine.buildConnectSummary(state)
+        val evidenceSummary = YouSanctuaryStudioEngine.buildGrowthEvidenceSummary(
+            state = state,
+            isUnlocked = isUnlocked,
+            todayStr = todayStr
+        )
+        val domainBridge = YouSanctuaryStudioEngine.reconcileAllDomains(state)
+        val activeTimer = YouSanctuaryStudioEngine.readActiveWorkoutTimer(state)
+
         return YouWorkspaceSnapshot(
             todayStr = todayStr,
             profile = profile,
             development = development,
+            understand = understandSummary,
+            care = careSummary,
+            connect = connectSummary,
+            growthEvidence = evidenceSummary,
+            domainBridge = domainBridge,
+            activeWorkoutTimer = activeTimer,
             moneyOverview = moneyOverview,
             moneyCurrencyCode = moneyState.primaryCurrencyCode,
             moneyPrivacyMasked = moneyState.privacyMasked,

@@ -639,7 +639,11 @@ internal fun SanctuaryAppRoot(
                     onConsumePendingRoute()
                     return@LaunchedEffect
                 }
-                val normalized = TodayNavigationEngine.normalizeDestination(pendingRoute, pendingHub)
+                val resolution = TodayNavigationEngine.resolveSafeDeepLink(pendingRoute, pendingHub)
+                val normalized = resolution.destination
+                if (resolution.fallbackReason == "absent_route_ai_hub") {
+                    viewModel.showToast("AI workspace lives inside Settings → AI Gateway.")
+                }
                 val targetRoute = SanctuaryRoute.entries.firstOrNull { it.route == normalized.routeId }
                 if (targetRoute != null) {
                     if (targetRoute == SanctuaryRoute.REMINDERS) {
@@ -1165,12 +1169,28 @@ internal fun SanctuaryAppRoot(
                         }
                         viewModel.closeGlobalSearch()
                         when (actionKind) {
-                            GlobalSearchActionKind.OPEN_PLAN_TASKS,
-                            GlobalSearchActionKind.OPEN_PLAN_GOALS -> navigateTo(SanctuaryRoute.PLAN)
-                            GlobalSearchActionKind.OPEN_TIME_BLOCK -> navigateTo(SanctuaryRoute.TIME_BLOCK)
+                            GlobalSearchActionKind.OPEN_PLAN_TASKS -> {
+                                viewModel.requestPlanSection("tasks")
+                                navigateTo(SanctuaryRoute.PLAN)
+                            }
+                            GlobalSearchActionKind.OPEN_PLAN_GOALS -> {
+                                viewModel.requestPlanSection("goals")
+                                navigateTo(SanctuaryRoute.PLAN)
+                            }
+                            GlobalSearchActionKind.OPEN_TIME_BLOCK -> {
+                                pendingTimeBlockDate = secondaryId?.takeIf { it.isNotBlank() }
+                                navigateTo(SanctuaryRoute.TIME_BLOCK)
+                            }
                             GlobalSearchActionKind.OPEN_PLAN_INITIATIVES -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.ROADMAP)
                             GlobalSearchActionKind.OPEN_SYSTEMS -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.SYSTEMS)
-                            GlobalSearchActionKind.OPEN_MINDMAP -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.MINDMAP)
+                            GlobalSearchActionKind.OPEN_MINDMAP -> {
+                                viewModel.requestMindMapFocus(targetId)
+                                navigateTo(SanctuaryRoute.GROWTH, GrowthHub.MINDMAP)
+                            }
+                            GlobalSearchActionKind.OPEN_YOU_CARE -> {
+                                viewModel.requestYouSection("care")
+                                navigateTo(SanctuaryRoute.YOU)
+                            }
                             GlobalSearchActionKind.OPEN_PD_DOMAIN -> viewModel.openLearningEcosystem(
                                 mode = "path",
                                 domainId = targetId
@@ -1218,7 +1238,10 @@ internal fun SanctuaryAppRoot(
                             GlobalSearchActionKind.OPEN_REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
                             GlobalSearchActionKind.QUICK_ADD_TASK -> viewModel.setQuickAddOpen(true)
                             GlobalSearchActionKind.OPEN_RESOURCE_CAPTURE -> viewModel.openResourceCapture()
-                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> navigateTo(SanctuaryRoute.VAULT)
+                            GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> {
+                                viewModel.requestVaultSection(VaultSection.RESOURCES.id)
+                                navigateTo(SanctuaryRoute.VAULT)
+                            }
                             GlobalSearchActionKind.OPEN_VAULT_INBOX -> {
                                 viewModel.requestVaultSection(VaultSection.INBOX.id)
                                 navigateTo(SanctuaryRoute.VAULT)

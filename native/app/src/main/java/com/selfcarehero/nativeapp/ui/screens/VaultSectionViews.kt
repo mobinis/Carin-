@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp.ui.screens
 
+import com.selfcarehero.nativeapp.domain.VaultLinkedDestination
+
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -882,7 +884,9 @@ fun LazyListScope.vaultStructureSection(
     onExpandDepth: () -> Unit = {},
     listQuery: String = "",
     onListQueryChange: (String) -> Unit = {},
-    onOpenConnections: () -> Unit = {}
+    onOpenConnections: () -> Unit = {},
+    crossSpaceLinks: List<VaultLinkedDestination> = emptyList(),
+    onOpenLinkedDestination: (VaultLinkedDestination) -> Unit = {}
 ) {
     val structure = snapshot.structure
     val stats = structure.stats
@@ -985,6 +989,27 @@ fun LazyListScope.vaultStructureSection(
                     Text("Review Connections")
                 }
             }
+        }
+    }
+
+    if (crossSpaceLinks.isNotEmpty()) {
+        item(key = "vault_structure_cross_space_heading") {
+            VaultSubHeading("Connected Across Cairn (${crossSpaceLinks.size})")
+        }
+        items(crossSpaceLinks.take(12), key = { it.id }) { dest ->
+            VaultCompactRow(
+                title = dest.title,
+                subtitle = dest.subtitle,
+                badge = if (dest.isArchived) "${dest.owner.label} · Archived" else dest.owner.label,
+                categoryKey = when (dest.owner.id) {
+                    "plan" -> "deep-work"
+                    "learn" -> "learning"
+                    "you" -> "joy"
+                    else -> "systems"
+                },
+                icon = CairnIcons.Link2,
+                onClick = { onOpenLinkedDestination(dest) }
+            )
         }
     }
 

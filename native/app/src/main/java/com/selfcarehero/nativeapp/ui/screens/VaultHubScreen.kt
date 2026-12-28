@@ -29,11 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.selfcarehero.nativeapp.domain.CaptureStatus
+import com.selfcarehero.nativeapp.domain.CrossSpaceIntegrationEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EdgeProvenance
+import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
 import com.selfcarehero.nativeapp.domain.KnowledgeGraphIntegrityEngine
 import com.selfcarehero.nativeapp.domain.VaultResourceStatusFilter
 import com.selfcarehero.nativeapp.domain.VaultResourceType
+import com.selfcarehero.nativeapp.domain.VaultReturnContext
 import com.selfcarehero.nativeapp.domain.VaultSection
 import com.selfcarehero.nativeapp.domain.VaultWorkspaceEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
@@ -45,6 +48,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnStatusBanner
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import com.selfcarehero.nativeapp.ui.openCuratedResourceDetail
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openResourceCapture
 import com.selfcarehero.nativeapp.ui.practiceEnglishPlaybook
@@ -116,10 +120,27 @@ fun VaultHubScreen(
     val inboxStatus = CaptureStatus.entries.firstOrNull { it.id == inboxStatusId } ?: CaptureStatus.INBOX
     val connectionProvenanceFilter = EdgeProvenance.fromId(connectionProvenanceFilterId)
     val vaultSectionRequest by viewModel.vaultSectionRequest.collectAsState()
-    LaunchedEffect(vaultSectionRequest) {
-        val requested = vaultSectionRequest ?: return@LaunchedEffect
-        if (VaultSection.entries.any { it.id == requested }) activeSectionId = requested
-        viewModel.consumeVaultSectionRequest()
+    val pendingReturnContext by viewModel.vaultReturnContext.collectAsState()
+    LaunchedEffect(vaultSectionRequest, pendingReturnContext) {
+        val requested = vaultSectionRequest
+        if (requested != null) {
+            if (VaultSection.entries.any { it.id == requested }) activeSectionId = requested
+            viewModel.consumeVaultSectionRequest()
+        } else if (pendingReturnContext != null) {
+            val restored = viewModel.consumeVaultReturnContext()
+            if (restored != null) {
+                if (VaultSection.entries.any { it.id == restored.sectionId }) {
+                    activeSectionId = restored.sectionId
+                }
+                mapFocusedNodeId = restored.focusedNodeId
+                mapShowFullNetwork = restored.showFullNetwork
+                mapDepth = restored.neighborhoodDepth
+                mapListQuery = restored.mapQuery
+                connectionQuery = restored.connectionQuery
+                connectionProvenanceFilterId = restored.connectionProvenanceId
+                resourceQuery = restored.resourceQuery
+            }
+        }
     }
     val resourceType = VaultResourceType.entries.firstOrNull { it.id == resourceTypeId } ?: VaultResourceType.ALL
     val resourceStatus = VaultResourceStatusFilter.entries.firstOrNull { it.id == resourceStatusId }
@@ -148,6 +169,19 @@ fun VaultHubScreen(
     }
     val recentItems = remember(appState.captureInbox, appState.fieldbookGuides, appState.learnedItems) {
         KnowledgeGraphIntegrityEngine.buildRecentVaultItems(appState)
+    }
+    val structureFocusId = remember(appState.nodes, mapFocusedNodeId) {
+        val activeNodes = appState.nodes.filter { it.isArchived != true }
+        mapFocusedNodeId?.takeIf { id -> activeNodes.any { it.id == id } }
+            ?: activeNodes.firstOrNull { it.p == "0" }?.id
+            ?: activeNodes.firstOrNull()?.id
+    }
+    val crossSpaceLinks = remember(appState, structureFocusId, activeSection) {
+        if (activeSection != VaultSection.STRUCTURE || structureFocusId.isNullOrBlank()) {
+            emptyList()
+        } else {
+            CrossSpaceIntegrationEngine.findCrossSpaceLinkedItemsForVaultNode(appState, structureFocusId)
+        }
     }
 
     if (isStateLoading && !snapshot.hasAnyKnowledgeContent && !snapshot.hasAnyRecordsContent && !snapshot.hasAnyStructureContent && !snapshot.hasAnyInboxContent) {
@@ -336,7 +370,24 @@ fun VaultHubScreen(
 
             VaultSection.STRUCTURE -> vaultStructureSection(
                 snapshot = snapshot,
-                onNavigateGrowth = onNavigateGrowth,
+                onNavigateGrowth = { hub ->
+                    viewModel.saveVaultReturnContext(
+                        VaultReturnContext(
+                            sectionId = activeSectionId,
+                            focusedNodeId = structureFocusId,
+                            showFullNetwork = mapShowFullNetwork,
+                            neighborhoodDepth = mapDepth,
+                            mapQuery = mapListQuery,
+                            connectionQuery = connectionQuery,
+                            connectionProvenanceId = connectionProvenanceFilterId,
+                            resourceQuery = resourceQuery
+                        )
+                    )
+                    if (hub == GrowthHub.MINDMAP) {
+                        viewModel.requestMindMapFocus(structureFocusId)
+                    }
+                    onNavigateGrowth(hub)
+                },
                 nodes = appState.nodes,
                 habitStacks = appState.habitStacks,
                 focusedNodeId = mapFocusedNodeId,
@@ -350,7 +401,43 @@ fun VaultHubScreen(
                 onExpandDepth = { mapDepth = (mapDepth + 1).coerceAtMost(6) },
                 listQuery = mapListQuery,
                 onListQueryChange = { mapListQuery = it },
-                onOpenConnections = { activeSectionId = VaultSection.CONNECTIONS.id }
+                onOpenConnections = { activeSectionId = VaultSection.CONNECTIONS.id },
+                crossSpaceLinks = crossSpaceLinks,
+                onOpenLinkedDestination = { dest ->
+                    viewModel.saveVaultReturnContext(
+                        VaultReturnContext(
+                            sectionId = activeSectionId,
+                            focusedNodeId = structureFocusId,
+                            showFullNetwork = mapShowFullNetwork,
+                            neighborhoodDepth = mapDepth,
+                            mapQuery = mapListQuery,
+                            connectionQuery = connectionQuery,
+                            connectionProvenanceId = connectionProvenanceFilterId,
+                            resourceQuery = resourceQuery
+                        )
+                    )
+                    when (dest.actionKind) {
+                        GlobalSearchActionKind.OPEN_PLAN_TASKS -> {
+                            viewModel.requestPlanSection("tasks")
+                            onNavigate(SanctuaryRoute.PLAN)
+                        }
+                        GlobalSearchActionKind.OPEN_TIME_BLOCK -> onNavigate(SanctuaryRoute.TIME_BLOCK)
+                        GlobalSearchActionKind.OPEN_PLAN_INITIATIVES -> onNavigateGrowth(GrowthHub.ROADMAP)
+                        GlobalSearchActionKind.OPEN_PLAN_GOALS -> {
+                            viewModel.requestPlanSection("goals")
+                            onNavigate(SanctuaryRoute.PLAN)
+                        }
+                        GlobalSearchActionKind.OPEN_THINGS_LEARNED -> onNavigateGrowth(GrowthHub.THINGS_LEARNED)
+                        GlobalSearchActionKind.OPEN_VAULT_RESOURCES -> {
+                            if (dest.secondaryId == "curated_resource") {
+                                viewModel.openCuratedResourceDetail(dest.targetId)
+                            } else {
+                                activeSectionId = VaultSection.RESOURCES.id
+                            }
+                        }
+                        else -> onNavigateGrowth(GrowthHub.MINDMAP)
+                    }
+                }
             )
 
             VaultSection.RESOURCES -> vaultResourcesSection(

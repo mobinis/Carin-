@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,18 +34,39 @@ import com.selfcarehero.nativeapp.domain.YouWorkspaceEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addYouCustomCareRoutine
+import com.selfcarehero.nativeapp.ui.adjustCanonicalWorkoutTimerRemaining
+import com.selfcarehero.nativeapp.ui.clearCanonicalWorkoutTimer
+import com.selfcarehero.nativeapp.ui.completeYouCareRoutine
 import com.selfcarehero.nativeapp.ui.components.CairnBannerTone
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnStatusBanner
+import com.selfcarehero.nativeapp.ui.correctYouGrowthEvidence
+import com.selfcarehero.nativeapp.ui.dismissYouGrowthEvidence
+import com.selfcarehero.nativeapp.ui.dismissYouUnderstandHypothesis
+import com.selfcarehero.nativeapp.ui.openEnglishStudio
 import com.selfcarehero.nativeapp.ui.openLearningEcosystem
 import com.selfcarehero.nativeapp.ui.openMoneyPillar
+import com.selfcarehero.nativeapp.ui.pauseCanonicalWorkoutTimer
+import com.selfcarehero.nativeapp.ui.recordYouConnectSkillPractice
+import com.selfcarehero.nativeapp.ui.restoreYouGrowthEvidence
+import com.selfcarehero.nativeapp.ui.reviewYouObservation
+import com.selfcarehero.nativeapp.ui.saveWorkoutSession
+import com.selfcarehero.nativeapp.ui.saveYouUnderstandHypothesis
+import com.selfcarehero.nativeapp.ui.sendCareRoutineToPlan
+import com.selfcarehero.nativeapp.ui.setYouAiReflectionConsent
+import com.selfcarehero.nativeapp.ui.skipYouCareRoutine
+import com.selfcarehero.nativeapp.ui.startOrResumeCanonicalWorkoutTimer
+import com.selfcarehero.nativeapp.ui.submitYouDiscoverCheckIn
+import com.selfcarehero.nativeapp.ui.switchCanonicalWorkoutTimerPhase
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.toggleYouCareRoutinePause
+import com.selfcarehero.nativeapp.ui.updateYouLegacyDomainConfidence
 
 /**
- * Reconstructed You workspace organizing personal identity/preferences, development,
- * separated Money & Venture Pillar entry points, body/personal practices, and clearly
- * separated Application Settings — without duplicating data owners or inferring traits.
+ * Reconstructed You Sanctuary & Studio organizing Overview, Understand, Care, Connect,
+ * Develop, and Growth Evidence alongside Profile, Money, Body, and Application Settings.
  */
 @Composable
 fun YouHubScreen(
@@ -63,6 +85,7 @@ fun YouHubScreen(
     var todayStr by rememberSaveable { mutableStateOf(DateTimeUtils.todayStr()) }
     var activeSectionId by rememberSaveable { mutableStateOf(YouSection.OVERVIEW.id) }
     var templateFeedback by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCareWorkoutPlayer by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val freshToday = DateTimeUtils.todayStr()
@@ -72,6 +95,15 @@ fun YouHubScreen(
     }
 
     val activeSection = YouSection.entries.firstOrNull { it.id == activeSectionId } ?: YouSection.OVERVIEW
+    val youSectionRequest by viewModel.youSectionRequest.collectAsState()
+    LaunchedEffect(youSectionRequest) {
+        val requested = youSectionRequest ?: return@LaunchedEffect
+        val matched = YouSection.entries.firstOrNull { it.id.equals(requested, ignoreCase = true) }
+        if (matched != null) {
+            activeSectionId = matched.id
+        }
+        viewModel.consumeYouSectionRequest()
+    }
 
     val snapshot = remember(
         appState,
@@ -110,6 +142,9 @@ fun YouHubScreen(
         }
         return
     }
+
+    val primaryPdfSections = remember { YouSection.entries.filter { it.isPrimaryPdfArea } }
+    val secondaryYouSections = remember { YouSection.entries.filterNot { it.isPrimaryPdfArea } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -155,7 +190,21 @@ fun YouHubScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(YouSection.entries, key = { it.id }) { section ->
+                    items(primaryPdfSections, key = { it.id }) { section ->
+                        CairnSelectChip(
+                            label = section.label,
+                            selected = activeSection == section,
+                            onClick = { activeSectionId = section.id },
+                            isEmberHighlight = activeSection == section
+                        )
+                    }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(secondaryYouSections, key = { it.id }) { section ->
                         CairnSelectChip(
                             label = section.label,
                             selected = activeSection == section,
@@ -179,6 +228,55 @@ fun YouHubScreen(
                 onOpenPersonalDev = { viewModel.openLearningEcosystem(mode = "domains") },
                 onNavigate = onNavigate,
                 onNavigateGrowth = onNavigateGrowth
+            )
+
+            YouSection.UNDERSTAND -> youUnderstandSection(
+                snapshot = snapshot,
+                onSetAiReflectionConsent = { viewModel.setYouAiReflectionConsent(it) },
+                onSaveHypothesis = { id, title, note, correction ->
+                    viewModel.saveYouUnderstandHypothesis(
+                        id = id,
+                        title = title,
+                        note = note,
+                        status = if (id != null) "confirmed" else "revisable",
+                        userCorrection = correction
+                    )
+                },
+                onDismissHypothesis = { viewModel.dismissYouUnderstandHypothesis(it) },
+                onSubmitDiscoverCheckIn = { focus, energy, depth ->
+                    viewModel.submitYouDiscoverCheckIn(focus, energy, depth)
+                },
+                onReviewObservation = { obsId, status, correction ->
+                    viewModel.reviewYouObservation(obsId, status, correction)
+                },
+                onOpenReflect = { onNavigate(SanctuaryRoute.REFLECT) },
+                onOpenAiSettings = { onNavigate(SanctuaryRoute.SETTINGS) }
+            )
+
+            YouSection.CARE -> youCareSection(
+                snapshot = snapshot,
+                onCompleteRoutine = { viewModel.completeYouCareRoutine(it) },
+                onSkipRoutine = { viewModel.skipYouCareRoutine(it) },
+                onTogglePauseRoutine = { id, paused -> viewModel.toggleYouCareRoutinePause(id, paused) },
+                onAddCustomRoutine = { title, cat, step -> viewModel.addYouCustomCareRoutine(title, cat, step) },
+                onSendToPlan = { title, catId -> viewModel.sendCareRoutineToPlan(title, catId) },
+                onLaunchWorkoutTimer = { showCareWorkoutPlayer = true },
+                onNavigateGrowth = onNavigateGrowth
+            )
+
+            YouSection.CONNECT -> youConnectSection(
+                snapshot = snapshot,
+                onRecordPractice = { viewModel.recordYouConnectSkillPractice(it) },
+                onOpenCommScenarios = { viewModel.openLearningEcosystem(mode = "scenarios") },
+                onOpenEnglishStudio = { viewModel.openEnglishStudio() },
+                onOpenRelationships = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) }
+            )
+
+            YouSection.GROWTH_EVIDENCE -> youGrowthEvidenceSection(
+                snapshot = snapshot,
+                onDismissEvidence = { viewModel.dismissYouGrowthEvidence(it) },
+                onRestoreDismissed = { viewModel.restoreYouGrowthEvidence() },
+                onCorrectEvidence = { id, note -> viewModel.correctYouGrowthEvidence(id, note) }
             )
 
             YouSection.PROFILE -> youProfileSection(
@@ -223,6 +321,9 @@ fun YouHubScreen(
                 snapshot = snapshot,
                 onOpenPersonalDev = { viewModel.openLearningEcosystem(mode = "domains") },
                 onOpenMoneyTab = { tab -> viewModel.openMoneyPillar(tab = tab) },
+                onUpdateLegacyDomainConfidence = { domId, pct ->
+                    viewModel.updateYouLegacyDomainConfidence(domId, pct)
+                },
                 onNavigate = onNavigate,
                 onNavigateGrowth = onNavigateGrowth
             )
@@ -244,4 +345,39 @@ fun YouHubScreen(
             )
         }
     }
+
+    if (showCareWorkoutPlayer) {
+        WorkoutPlayerDialog(
+            template = appState.workoutTemplates.firstOrNull(),
+            exerciseLibrary = appState.exerciseLibrary,
+            prepDefault = appState.workoutTimerConfig?.preparationSeconds ?: 15,
+            restDefault = appState.workoutTimerConfig?.restSeconds ?: 45,
+            persistedTimer = snapshot.activeWorkoutTimer,
+            onTimerStartOrResume = { name, id ->
+                viewModel.startOrResumeCanonicalWorkoutTimer(name, id)
+            },
+            onTimerPause = { viewModel.pauseCanonicalWorkoutTimer() },
+            onTimerSwitchPhase = { nextPhase, nextDur, keepRunning ->
+                viewModel.switchCanonicalWorkoutTimerPhase(nextPhase, nextDur, keepRunning)
+            },
+            onTimerAdjustRemaining = { delta ->
+                viewModel.adjustCanonicalWorkoutTimerRemaining(delta)
+            },
+            onTimerClear = { viewModel.clearCanonicalWorkoutTimer() },
+            onDismiss = { showCareWorkoutPlayer = false },
+            onSaveSession = { name, mins, logs, notes, overallRpe ->
+                viewModel.clearCanonicalWorkoutTimer()
+                viewModel.saveWorkoutSession(
+                    routineName = name,
+                    durationMinutes = mins,
+                    exercises = logs,
+                    notes = notes,
+                    overallRpe = overallRpe,
+                    routineId = appState.workoutTemplates.firstOrNull()?.id
+                )
+                showCareWorkoutPlayer = false
+            }
+        )
+    }
 }
+

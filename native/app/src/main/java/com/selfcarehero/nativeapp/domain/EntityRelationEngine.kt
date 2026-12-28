@@ -256,10 +256,26 @@ object EntityRelationEngine {
         val nextCourses = state.courses?.map { course ->
             if (course.linkedRoadmapGoalId == goalId) course.copy(linkedRoadmapGoalId = null, updatedAt = nowMs) else course
         }
+        val nextTasks = state.connectedTasks?.map { task ->
+            if (task.goalId == goalId) {
+                task.copy(goalId = null, updatedAt = nowMs)
+            } else {
+                task
+            }
+        }
+        val nextTimeBlocks = state.timeBlocks?.map { tb ->
+            if (tb.linkedEntityId == goalId && tb.linkedEntityType in setOf("goal", "roadmap", "project", "roadmap_project")) {
+                tb.copy(linkedEntityType = "standalone", linkedEntityId = null)
+            } else {
+                tb
+            }
+        }
         val nextRm = state.rm.filterNot { it.id == "rm_rg_$goalId" }
         return state.copy(
             roadmapGoals = nextGoals,
             roadmapSteps = nextSteps,
+            connectedTasks = nextTasks,
+            timeBlocks = nextTimeBlocks,
             systems = nextSystems,
             measurableTargets = nextTargets,
             connectedTimeBlocks = nextConnectedBlocks,

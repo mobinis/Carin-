@@ -149,16 +149,48 @@ fun LazyListScope.youOverviewSection(
         }
     }
 
-    // Personal spaces: Profile, Development, Body (distinct from configuration)
+    // Personal spaces: Understand, Care, Connect, Develop, Growth Evidence + Profile & Body
     item(key = "you_overview_personal_heading") {
         YouAreaHeading(
-            title = "Personal Direction & Practice",
-            subtitle = "Profile, self-understanding, development & body practices"
+            title = "You Sanctuary & Studio",
+            subtitle = "Understand, care, connect, develop & review multidimensional growth evidence"
         )
     }
 
     item(key = "you_overview_personal_cards") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            YouSectionRow(
+                title = "Understand (Discover · Reflect · Observe)",
+                subtitle = "${snapshot.understand.activeHypotheses.size} revisable note(s) · ${snapshot.understand.observations.size} observation(s)",
+                badge = "Understand",
+                icon = CairnIcons.Compass,
+                categoryKey = "rest",
+                onClick = { onSelectSection(YouSection.UNDERSTAND) }
+            )
+            YouSectionRow(
+                title = "Care Sanctuary & Gentle Routines",
+                subtitle = "${snapshot.care.completedTodayCount}/${snapshot.care.routines.size} tended today · ${snapshot.care.gardenStageLabel}",
+                badge = "Care",
+                icon = CairnIcons.Sprout,
+                categoryKey = "health",
+                onClick = { onSelectSection(YouSection.CARE) }
+            )
+            YouSectionRow(
+                title = "Connect & Communication Coaching",
+                subtitle = "${snapshot.connect.practicedIds.size}/${snapshot.connect.skills.size} communication skills · ${snapshot.connect.activeContactsCount} contact(s)",
+                badge = "Connect",
+                icon = CairnIcons.Heart,
+                categoryKey = "relationships",
+                onClick = { onSelectSection(YouSection.CONNECT) }
+            )
+            YouSectionRow(
+                title = "Growth Evidence (4 Dimensions)",
+                subtitle = "${snapshot.growthEvidence.totalVisibleCount} separated evidence item(s) — zero overall personal score",
+                badge = "Evidence",
+                icon = CairnIcons.CheckCircle2,
+                categoryKey = "learning",
+                onClick = { onSelectSection(YouSection.GROWTH_EVIDENCE) }
+            )
             YouSectionRow(
                 title = "My Profile & Preferences",
                 subtitle = "${snapshot.profile.displayName} · ${snapshot.profile.activeGoalsCount} active goal(s) · optional templates",
@@ -185,7 +217,7 @@ fun LazyListScope.youOverviewSection(
             )
             YouSectionRow(
                 title = "Insights & Analytics",
-                subtitle = "Long-term trends, completion balance & streaks",
+                subtitle = "Long-term trends, completion balance & patterns",
                 badge = "Analytics",
                 icon = CairnIcons.BarChart3,
                 categoryKey = "learning",
@@ -417,6 +449,7 @@ fun LazyListScope.youDevelopmentSection(
     snapshot: YouWorkspaceSnapshot,
     onOpenPersonalDev: () -> Unit,
     onOpenMoneyTab: (String) -> Unit,
+    onUpdateLegacyDomainConfidence: (domId: String, confidencePct: Int) -> Unit,
     onNavigate: (SanctuaryRoute) -> Unit,
     onNavigateGrowth: (GrowthHub) -> Unit
 ) {
@@ -507,6 +540,14 @@ fun LazyListScope.youDevelopmentSection(
                 Text("Update Money Self-Assessment")
             }
         }
+    }
+
+    item(key = "you_dev_domain_bridge") {
+        YouDomainBridgeCard(
+            entries = snapshot.domainBridge,
+            onUpdateLegacyDomainConfidence = onUpdateLegacyDomainConfidence,
+            onOpenWholeLifeDomains = { onNavigateGrowth(GrowthHub.DOMAINS) }
+        )
     }
 }
 

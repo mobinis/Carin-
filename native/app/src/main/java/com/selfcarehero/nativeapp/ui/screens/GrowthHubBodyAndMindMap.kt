@@ -90,6 +90,8 @@ import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutScienceEngine
 import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.WorkoutSet
+import com.selfcarehero.nativeapp.domain.CanonicalWorkoutTimerSnapshot
+import com.selfcarehero.nativeapp.domain.YouSanctuaryStudioEngine
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
 import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
@@ -992,13 +994,29 @@ fun CalisthenicsWorkoutHubSection(
     }
 
     if (showPlayer) {
+        val activeWorkoutTimer = remember(appState.userSettings) {
+            YouSanctuaryStudioEngine.readActiveWorkoutTimer(appState)
+        }
         WorkoutPlayerDialog(
             template = activeTemplateForPlayer,
             exerciseLibrary = appState.exerciseLibrary,
             prepDefault = appState.workoutTimerConfig?.preparationSeconds ?: 15,
             restDefault = appState.workoutTimerConfig?.restSeconds ?: 45,
+            persistedTimer = activeWorkoutTimer,
+            onTimerStartOrResume = { name, id ->
+                viewModel.startOrResumeCanonicalWorkoutTimer(name, id)
+            },
+            onTimerPause = { viewModel.pauseCanonicalWorkoutTimer() },
+            onTimerSwitchPhase = { nextPhase, nextDur, keepRunning ->
+                viewModel.switchCanonicalWorkoutTimerPhase(nextPhase, nextDur, keepRunning)
+            },
+            onTimerAdjustRemaining = { delta ->
+                viewModel.adjustCanonicalWorkoutTimerRemaining(delta)
+            },
+            onTimerClear = { viewModel.clearCanonicalWorkoutTimer() },
             onDismiss = { showPlayer = false },
             onSaveSession = { name, mins, logs, notes, overallRpe ->
+                viewModel.clearCanonicalWorkoutTimer()
                 viewModel.saveWorkoutSession(
                     routineName = name,
                     durationMinutes = mins,
@@ -1072,24 +1090,47 @@ fun WorkoutPlayerDialog(
     prepDefault: Int,
     restDefault: Int,
     onDismiss: () -> Unit,
-    onSaveSession: (routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?, overallRpe: Double?) -> Unit
+    onSaveSession: (routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?, overallRpe: Double?) -> Unit,
+    persistedTimer: CanonicalWorkoutTimerSnapshot? = null,
+    onTimerStartOrResume: ((routineName: String, routineId: String?) -> Unit)? = null,
+    onTimerPause: (() -> Unit)? = null,
+    onTimerSwitchPhase: ((nextPhase: String, nextPhaseDurationSeconds: Int, keepRunning: Boolean?) -> Unit)? = null,
+    onTimerAdjustRemaining: ((deltaSeconds: Int) -> Unit)? = null,
+    onTimerClear: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
     val today = remember { DateTimeUtils.todayStr() }
+    val initialNowMs = remember { System.currentTimeMillis() }
 
-    var routineName by remember { mutableStateOf(template?.name ?: "Calisthenics Strength Session") }
-    var phase by remember { mutableStateOf("prep") } // prep | work | rest | complete
-    var timerRunning by remember { mutableStateOf(false) }
+    var routineName by remember { mutableStateOf(persistedTimer?.routineName ?: template?.name ?: "Calisthenics Strength Session") }
+    var phase by remember { mutableStateOf(persistedTimer?.phase ?: "prep") } // prep | work | rest | complete
+    var timerRunning by remember { mutableStateOf(persistedTimer?.isRunning ?: false) }
     var soundEnabled by remember { mutableStateOf(true) }
-    var remainingSeconds by remember { mutableIntStateOf(prepDefault.coerceIn(5, 60)) }
-    var elapsedTotalSeconds by remember { mutableIntStateOf(0) }
+    var remainingSeconds by remember {
+        mutableIntStateOf(
+            persistedTimer?.computeRemainingSeconds(initialNowMs) ?: prepDefault.coerceIn(5, 60)
+        )
+    }
+    var elapsedTotalSeconds by remember {
+        mutableIntStateOf(persistedTimer?.computeElapsedWorkSeconds(initialNowMs) ?: 0)
+    }
     var selectedExIdx by remember { mutableIntStateOf(0) }
     var showFormCues by remember { mutableStateOf(true) }
     var showAddExercisePicker by remember { mutableStateOf(false) }
     var showFinishConfirm by remember { mutableStateOf(false) }
     var overallRpe by remember { mutableFloatStateOf(7.5f) }
     var notes by remember { mutableStateOf("") }
+
+    LaunchedEffect(persistedTimer) {
+        if (persistedTimer != null) {
+            val now = System.currentTimeMillis()
+            phase = persistedTimer.phase
+            timerRunning = persistedTimer.isRunning
+            remainingSeconds = persistedTimer.computeRemainingSeconds(now)
+            elapsedTotalSeconds = persistedTimer.computeElapsedWorkSeconds(now)
+        }
+    }
 
     val exerciseLogs = remember {
         mutableStateListOf<WorkoutExerciseLog>().apply {
@@ -1119,27 +1160,57 @@ fun WorkoutPlayerDialog(
         }
     }
 
-    LaunchedEffect(timerRunning, phase) {
+    LaunchedEffect(timerRunning, phase, persistedTimer) {
         while (timerRunning && phase != "complete") {
             delay(1000L)
-            elapsedTotalSeconds++
-            if (remainingSeconds > 1) {
-                remainingSeconds--
+            val now = System.currentTimeMillis()
+            val snap = persistedTimer
+            if (snap != null && snap.isRunning) {
+                elapsedTotalSeconds = snap.computeElapsedWorkSeconds(now)
+                val nextRem = snap.computeRemainingSeconds(now)
+                if (nextRem > 0) {
+                    remainingSeconds = nextRem
+                } else {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (soundEnabled) playSafeCueTone()
+                    when (phase) {
+                        "prep", "rest" -> {
+                            phase = "work"
+                            remainingSeconds = 45
+                            onTimerSwitchPhase?.invoke("work", 45, true)
+                        }
+                        "work" -> {
+                            val restSec = restDefault.coerceIn(10, 180)
+                            phase = "rest"
+                            remainingSeconds = restSec
+                            onTimerSwitchPhase?.invoke("rest", restSec, true)
+                        }
+                    }
+                }
             } else {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                if (soundEnabled) playSafeCueTone()
-                when (phase) {
-                    "prep" -> {
-                        phase = "work"
-                        remainingSeconds = 45
-                    }
-                    "work" -> {
-                        phase = "rest"
-                        remainingSeconds = restDefault.coerceIn(10, 180)
-                    }
-                    "rest" -> {
-                        phase = "work"
-                        remainingSeconds = 45
+                elapsedTotalSeconds++
+                if (remainingSeconds > 1) {
+                    remainingSeconds--
+                } else {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (soundEnabled) playSafeCueTone()
+                    when (phase) {
+                        "prep" -> {
+                            phase = "work"
+                            remainingSeconds = 45
+                            onTimerSwitchPhase?.invoke("work", 45, true)
+                        }
+                        "work" -> {
+                            val restSec = restDefault.coerceIn(10, 180)
+                            phase = "rest"
+                            remainingSeconds = restSec
+                            onTimerSwitchPhase?.invoke("rest", restSec, true)
+                        }
+                        "rest" -> {
+                            phase = "work"
+                            remainingSeconds = 45
+                            onTimerSwitchPhase?.invoke("work", 45, true)
+                        }
                     }
                 }
             }
@@ -1246,32 +1317,54 @@ fun WorkoutPlayerDialog(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                CairnPrimaryButton(onClick = { timerRunning = !timerRunning }) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        if (timerRunning) {
+                                            timerRunning = false
+                                            onTimerPause?.invoke()
+                                        } else {
+                                            timerRunning = true
+                                            onTimerStartOrResume?.invoke(routineName, template?.id)
+                                        }
+                                    }
+                                ) {
                                     Icon(if (timerRunning) CairnIcons.Pause else CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(if (timerRunning) "Pause" else "Start")
                                 }
                                 CairnSecondaryButton(
                                     onClick = {
-                                        phase = if (phase == "rest") "work" else "rest"
-                                        remainingSeconds = if (phase == "rest") restDefault.coerceIn(10, 180) else 45
+                                        val nextP = if (phase == "rest") "work" else "rest"
+                                        val nextDur = if (nextP == "rest") restDefault.coerceIn(10, 180) else 45
+                                        phase = nextP
+                                        remainingSeconds = nextDur
+                                        onTimerSwitchPhase?.invoke(nextP, nextDur, null)
                                     }
                                 ) { Text(if (phase == "rest") "Skip Rest" else "Rest") }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             CairnSecondaryButton(
-                                onClick = { remainingSeconds = max(3, remainingSeconds - 15) },
+                                onClick = {
+                                    remainingSeconds = max(3, remainingSeconds - 15)
+                                    onTimerAdjustRemaining?.invoke(-15)
+                                },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             ) { Text("-15s", style = MaterialTheme.typography.labelSmall) }
                             CairnSecondaryButton(
-                                onClick = { remainingSeconds += 15 },
+                                onClick = {
+                                    remainingSeconds += 15
+                                    onTimerAdjustRemaining?.invoke(15)
+                                },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             ) { Text("+15s", style = MaterialTheme.typography.labelSmall) }
                             CairnSecondaryButton(
-                                onClick = { remainingSeconds += 30 },
+                                onClick = {
+                                    remainingSeconds += 30
+                                    onTimerAdjustRemaining?.invoke(30)
+                                },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             ) { Text("+30s", style = MaterialTheme.typography.labelSmall) }
@@ -1437,9 +1530,11 @@ fun WorkoutPlayerDialog(
                                                         val updatedSets = currentLog.sets.toMutableList()
                                                         updatedSets[setIdx] = st.copy(isCompleted = true, completedAt = System.currentTimeMillis())
                                                         exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                        val restDur = restDefault.coerceIn(10, 180)
                                                         phase = "rest"
-                                                        remainingSeconds = restDefault.coerceIn(10, 180)
+                                                        remainingSeconds = restDur
                                                         timerRunning = true
+                                                        onTimerSwitchPhase?.invoke("rest", restDur, true)
                                                     },
                                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                                 ) { Text("Log Set", fontSize = 11.sp) }
@@ -1669,6 +1764,7 @@ fun WorkoutPlayerDialog(
                                 phase = "complete"
                                 val mins = max(5, elapsedTotalSeconds / 60)
                                 showFinishConfirm = false
+                                onTimerClear?.invoke()
                                 onSaveSession(routineName, mins, exerciseLogs.toList(), notes.takeIf { it.isNotBlank() }, rpeStep)
                             },
                             modifier = Modifier.weight(1f)
