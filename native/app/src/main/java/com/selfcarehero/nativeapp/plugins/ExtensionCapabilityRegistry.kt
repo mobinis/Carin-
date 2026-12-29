@@ -153,6 +153,9 @@ object ExtensionCapabilityRegistry {
      * same canonical capability as the requirement.
      */
     fun grantsCover(grantedCapabilities: Collection<String>, requiredCapability: String): Boolean {
+        // Denied capabilities are never covered, even by an exact-id grant
+        // (defense in depth; brokers also check denial before calling this).
+        if (isDenied(requiredCapability)) return false
         if (requiredCapability in grantedCapabilities) return true
         val requiredCanonical = canonicalIdForLegacy(requiredCapability) ?: return false
         return grantedCapabilities.any { canonicalIdForLegacy(it) == requiredCanonical }
