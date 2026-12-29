@@ -1714,6 +1714,10 @@ object PluginWorkspaceV2Templates {
  * and orphaned preserved data on uninstall.
  */
 class PluginWorkspaceV2Store(private val baseDir: File) {
+    companion object {
+        const val QUARANTINE_FAILURE_THRESHOLD = 3
+    }
+
     private val rootDir = File(baseDir, "cairn_plugins_v2")
     private val packagesDir = File(rootDir, "packages")
     private val statesDir = File(rootDir, "states")
@@ -1884,6 +1888,16 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         val stamped = pkg.copy(packageSha256 = validation.packageSha256)
         val reg = loadRegistry()
         val existing = reg.plugins.firstOrNull { it.pluginId == stamped.pluginId }
+        val samePackage = existing?.packageSha256 == stamped.packageSha256
+        if (existing?.quarantined == true && samePackage) {
+            return Result.failure(IllegalStateException("Plugin '${stamped.pluginId}' is quarantined. Re-import a different validated version or use explicit recovery."))
+        }
+        if (existing?.quarantined == true && !samePackage && stamped.versionCode <= existing.versionCode) {
+            return Result.failure(IllegalStateException("Plugin '${stamped.pluginId}' remains quarantined. Re-import a newer validated version or use explicit recovery."))
+        }
+        if (existing != null && stamped.versionCode == existing.versionCode && stamped.packageSha256 != existing.packageSha256) {
+            return Result.failure(IllegalArgumentException("VERSION_CODE_REUSE_BLOCKED: a different package must use a higher versionCode."))
+        }
         // EXT-T2: updates must be monotonic in versionCode. Re-importing an older
         // package over a newer install is a downgrade attack/corruption vector;
         // the explicit rollback flow (rollbackToPrevious) remains the only way back.
@@ -1894,6 +1908,9 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
                         "Use Rollback in Plugin Manager to restore the previous version instead of re-importing an older package."
                 )
             )
+        }
+        if (existing?.quarantined == true) {
+            return Result.failure(IllegalStateException("Plugin '${stamped.pluginId}' is quarantined. A newer package must be imported through staged validation or explicit recovery."))
         }
         val existingPkg = if (existing != null) loadPackage(stamped.pluginId) else null
 
@@ -1913,6 +1930,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         }
 
         val safeGrants = PluginWorkspacePermissionBroker.filterSafeGrants(stamped, approvedCapabilities)
+        val consecutiveFailures = if (samePackage) existing?.failureCount ?: 0 else 0
         val safePlacements = selectedPlacements
             .filter { PluginPlacementOption.fromId(it) != null }
             .distinct()
@@ -1943,14 +1961,17 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
             description = stamped.description,
             version = stamped.version,
             versionCode = stamped.versionCode,
-            enabled = true,
+            enabled = existing?.enabled ?: true,
             activePlacements = safePlacements,
             grantedCapabilities = safeGrants,
             packageSha256 = stamped.packageSha256,
             installedAtEpochMs = existing?.installedAtEpochMs ?: nowMs,
             updatedAtEpochMs = nowMs,
             hasRollbackSnapshot = File(rollbacksDir, "${safeFileName(stamped.pluginId)}.json").exists(),
-            previousVersion = existing?.version
+            previousVersion = existing?.version,
+            failureCount = consecutiveFailures,
+            lastError = if (consecutiveFailures > 0) existing?.lastError.orEmpty() else "",
+            quarantined = samePackage && existing?.quarantined == true
         )
         val nextList = reg.plugins.filterNot { it.pluginId == stamped.pluginId } + record
         saveRegistry(reg.copy(plugins = nextList))
@@ -1970,6 +1991,10 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
             )
         }.getOrNull() ?: return Result.failure(IllegalStateException("Rollback snapshot could not be read."))
 
+        val restoredValidation = PluginWorkspaceV2Validator.validate(snap.previousPackage)
+        if (!restoredValidation.valid || (snap.previousPackage.packageSha256.isNotBlank() && snap.previousPackage.packageSha256 != restoredValidation.packageSha256)) {
+            return Result.failure(IllegalStateException("Rollback package failed re-validation; registry was not updated."))
+        }
         writeAtomic(
             File(packagesDir, "${safeFileName(pluginId)}.json"),
             PluginWorkspaceV2Json.strict.encodeToString(PluginWorkspaceV2Package.serializer(), snap.previousPackage)
@@ -1988,7 +2013,11 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
                     packageSha256 = snap.previousPackage.packageSha256,
                     updatedAtEpochMs = nowMs,
                     hasRollbackSnapshot = false,
-                    previousVersion = null
+                    previousVersion = null,
+                    enabled = false,
+                    quarantined = false,
+                    failureCount = 0,
+                    lastError = ""
                 ).also { restoredRecord = it }
             } else rec
         }
@@ -2050,24 +2079,101 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
             ?: Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
     }
 
+    fun pluginDiagnostics(pluginId: String): Result<InstalledPluginWorkspaceV2> {
+        val record = loadRegistry().plugins.firstOrNull { it.pluginId == pluginId }
+            ?: return Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
+        return Result.success(record)
+    }
+
     fun setEnabled(
         pluginId: String,
         enabled: Boolean,
         nowMs: Long = System.currentTimeMillis()
     ): Result<InstalledPluginWorkspaceV2> {
         val reg = loadRegistry()
+        val current = reg.plugins.firstOrNull { it.pluginId == pluginId }
+            ?: return Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
+        if (current.quarantined && !enabled) {
+            return Result.failure(IllegalStateException("Plugin '$pluginId' is quarantined. Recover it before changing its enabled state."))
+        }
+        if (enabled && current.quarantined) {
+            return Result.failure(IllegalStateException("Plugin '$pluginId' is quarantined. Review the error and recover it before enabling."))
+        }
         var updated: InstalledPluginWorkspaceV2? = null
         saveRegistry(
             reg.copy(
                 plugins = reg.plugins.map { rec ->
                     if (rec.pluginId == pluginId) {
-                        rec.copy(enabled = enabled, updatedAtEpochMs = nowMs).also { updated = it }
+                        rec.copy(
+                            enabled = enabled,
+                            failureCount = if (enabled) 0 else rec.failureCount,
+                            lastError = if (enabled) "" else rec.lastError,
+                            updatedAtEpochMs = nowMs
+                        ).also { updated = it }
                     } else rec
                 }
             )
         )
         return updated?.let { Result.success(it) }
             ?: Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
+    }
+
+    /** Records a runtime failure and quarantines the plugin after repeated consecutive failures. */
+    fun recordExecutionFailure(
+        pluginId: String,
+        error: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): InstalledPluginWorkspaceV2? {
+        val reg = loadRegistry()
+        val currentRecord = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return null
+        if (currentRecord.quarantined) return currentRecord
+        var updated: InstalledPluginWorkspaceV2? = null
+        val next = reg.plugins.map { current ->
+            if (current.pluginId != pluginId) current else {
+                val count = (current.failureCount + 1).coerceAtMost(QUARANTINE_FAILURE_THRESHOLD)
+                current.copy(
+                    enabled = if (count >= QUARANTINE_FAILURE_THRESHOLD) false else current.enabled,
+                    quarantined = current.quarantined || count >= QUARANTINE_FAILURE_THRESHOLD,
+                    failureCount = count,
+                    lastError = error.filterNot { it.isISOControl() && it !in "\n\t" }.take(512),
+                    updatedAtEpochMs = nowMs
+                ).also { updated = it }
+            }
+        }
+        if (updated != null) saveRegistry(reg.copy(plugins = next))
+        return updated
+    }
+
+    fun recordExecutionSuccess(pluginId: String, nowMs: Long = System.currentTimeMillis()) {
+        val reg = loadRegistry()
+        val next = reg.plugins.map { current ->
+            if (current.pluginId != pluginId || current.quarantined || current.failureCount == 0) current
+            else current.copy(failureCount = 0, lastError = "", updatedAtEpochMs = nowMs)
+        }
+        if (next != reg.plugins) saveRegistry(reg.copy(plugins = next))
+    }
+
+    /** Clears quarantine only after the installed package revalidates; remains disabled pending manual enable. */
+    fun recoverQuarantined(pluginId: String, nowMs: Long = System.currentTimeMillis()): Result<InstalledPluginWorkspaceV2> {
+        val reg = loadRegistry()
+        val current = reg.plugins.firstOrNull { it.pluginId == pluginId }
+            ?: return Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
+        if (!current.quarantined) return Result.failure(IllegalStateException("Plugin '$pluginId' is not quarantined."))
+        val pkg = loadPackage(pluginId)
+            ?: return Result.failure(IllegalStateException("Installed package '$pluginId' is missing."))
+        val validation = PluginWorkspaceV2Validator.validate(pkg)
+        if (!validation.valid || (pkg.packageSha256.isNotBlank() && pkg.packageSha256 != validation.packageSha256)) {
+            return Result.failure(IllegalStateException("Installed package failed re-validation; quarantine remains in place."))
+        }
+        val recovered = current.copy(
+            enabled = false,
+            quarantined = false,
+            failureCount = 0,
+            lastError = "",
+            updatedAtEpochMs = nowMs
+        )
+        saveRegistry(reg.copy(plugins = reg.plugins.map { if (it.pluginId == pluginId) recovered else it }))
+        return Result.success(recovered)
     }
 
     fun uninstall(pluginId: String, keepData: Boolean): Boolean {

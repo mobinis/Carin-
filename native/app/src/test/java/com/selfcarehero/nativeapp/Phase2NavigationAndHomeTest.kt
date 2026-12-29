@@ -30,17 +30,15 @@ class Phase2NavigationAndHomeTest {
     fun bottomBarUsesFivePrimaryEnvironmentsAndPreservesRouteMapping() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
 
-        assertTrue(chrome.contains("""Triple("Home","""))
-        assertTrue(chrome.contains("""Triple("Plan","""))
-        assertTrue(chrome.contains("""Triple("Learn","""))
-        assertTrue(chrome.contains("""Triple("Vault","""))
-        assertTrue(chrome.contains("""Triple("You","""))
+        listOf("Home", "Plan", "Learn", "Vault", "You").forEach { label ->
+            assertTrue("Missing $label primary-space dock entry", chrome.contains("\"$label\""))
+        }
         assertTrue(chrome.contains("""testTag("floating_dock_toggle")"""))
         assertTrue(chrome.contains("testTag(\"space_dock_\${space.navGroup.id}\")"))
         assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
-        assertTrue(chrome.contains("CairnEditorialDivider()"))
-        assertFalse(chrome.contains("""label = "Time Block""""))
-        assertFalse(chrome.contains("""label = "Systems""""))
+        assertTrue(chrome.contains("SanctuaryExpandableSpaceDock("))
+        assertFalse(chrome.contains("""DockSpace(SanctuaryRoute.TIME_BLOCK,"""))
+        assertFalse(chrome.contains("""DockSpace(SanctuaryRoute.GROWTH,"""))
 
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("plan"))

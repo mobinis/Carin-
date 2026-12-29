@@ -92,10 +92,18 @@ object CxextPlatformEngine {
     )
 
     private val TAGGED_VAULT_RE = Regex("^vault\\.read_tagged:[a-z0-9_-]{1,40}$")
-    private val VALID_OPS = setOf(
-        "set_state", "increment", "append_log", "filter_list", "aggregate",
-        "if_else", "emit_evidence", "open_route", "propose_plan_block"
-    )
+    // Keep this set identical to the operations implemented by evaluateRule.
+    // Unsupported manifest operations must fail validation/evaluation, not no-op.
+    private val VALID_OPS = setOf("set_state", "increment", "append_log", "emit_evidence")
+
+    fun isOperationSupported(op: String): Boolean = op in VALID_OPS
+
+    fun unsupportedOperations(): Set<String> =
+        setOf("set_state", "increment", "append_log", "filter_list", "aggregate", "if_else", "emit_evidence", "open_route", "propose_plan_block") - VALID_OPS
+
+    fun validateManifestOperations(manifest: CxextManifest): List<String> = manifest.rules.mapNotNull { rule ->
+        rule.op.takeUnless(::isOperationSupported)?.let { "Rule '${rule.id}' requests unsupported operation '$it'." }
+    }
 
     val TEMPLATES: List<CxextManifest> = listOf(
         CxextManifest(
@@ -223,9 +231,15 @@ object CxextPlatformEngine {
             )
         }
         val rule = ext.manifest.rules.firstOrNull { it.id == ruleId }
-        if (rule == null || rule.op !in VALID_OPS || simulatedError != null) {
+        if (simulatedError != null || rule == null || (rule != null && !isOperationSupported(rule.op))) {
             val count = ext.errorCount + 1
-            val msg = simulatedError ?: "Invalid or missing rule: $ruleId"
+            val msg = simulatedError ?: if (rule == null) {
+                "Invalid or missing rule: $ruleId"
+            } else if (!isOperationSupported(rule.op)) {
+                "Unsupported operation '${rule.op}'. This operation is not available in this Cairn version."
+            } else {
+                "Rule execution failed."
+            }
             return CxextEvalOutcome(
                 ok = false,
                 opsUsed = 1,

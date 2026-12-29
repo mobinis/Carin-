@@ -2129,13 +2129,13 @@ class SanctuaryViewModel(
     private fun disableRestoredExtensionRegistries() {
         // V2 registry
         runCatching {
-            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_plugins_v2/registry.json")
+            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_plugins_v2/registry_v2.json")
             if (regFile.exists()) {
                 val raw = regFile.readText()
                 val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
                     com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), raw
                 )
-                val disabled = reg.copy(plugins = reg.plugins.map { it.copy(enabled = false) })
+                val disabled = reg.copy(plugins = reg.plugins.map { it.copy(enabled = false, quarantined = false, failureCount = 0, lastError = "") })
                 regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
                     com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), disabled
                 ))
@@ -2143,13 +2143,20 @@ class SanctuaryViewModel(
         }
         // V3 registry
         runCatching {
-            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_extensions_v3/registry.json")
+            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_extensions_v3/registry_v3.json")
             if (regFile.exists()) {
                 val raw = regFile.readText()
                 val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
                     com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), raw
                 )
-                val disabled = reg.copy(extensions = reg.extensions.map { it.copy(enabled = false) })
+                val disabled = reg.copy(extensions = reg.extensions.map {
+                    it.copy(
+                        enabled = false,
+                        lifecycleState = com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store.STATE_DISABLED,
+                        failureCount = 0,
+                        lastError = ""
+                    )
+                })
                 regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
                     com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), disabled
                 ))
@@ -2182,7 +2189,27 @@ class SanctuaryViewModel(
                 val rel = runCatching { file.relativeTo(base).invariantSeparatorsPath }.getOrNull() ?: return@forEach
                 // Never export transient caches; keep packages/state/registries.
                 if (rel.endsWith(".tmp") || rel.contains("/cache/")) return@forEach
-                runCatching { out[rel] = file.readBytes() }
+                val remaining = com.selfcarehero.nativeapp.domain.BackupEngine.MAX_EXTENSION_EXPORT_BYTES - out.values.sumOf { it.size.toLong() }
+                if (remaining <= 0L || file.length() > remaining) return@forEach
+                runCatching {
+                    file.inputStream().use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0L
+                        var exceededLimit = false
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > remaining) {
+                                exceededLimit = true
+                                break
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        if (!exceededLimit) out[rel] = output.toByteArray()
+                    }
+                }
             }
         }
         return out

@@ -4,6 +4,8 @@ import com.selfcarehero.nativeapp.plugins.ExtensionDependency
 import com.selfcarehero.nativeapp.plugins.ExtensionPackageV3
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceRuntimeState
+import com.selfcarehero.nativeapp.plugins.WorkspaceCollectionSchema
+import com.selfcarehero.nativeapp.plugins.WorkspaceRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -178,6 +180,53 @@ class ExtensionPlatformV3StoreTest {
         assertTrue(store.deleteOrphanedData("org.cairn.demo"))
         assertTrue(store.listOrphanedData().isEmpty())
         assertFalse(store.deleteOrphanedData("org.cairn.demo"))
+    }
+
+    @Test
+    fun relinkCopiesOnlyAlignedCollectionsAndExportsOrphanJson() {
+        val store = tempStore()
+        val target = pkg(id = "org.cairn.target").copy(
+            collections = listOf(WorkspaceCollectionSchema(id = "known", name = "Known"))
+        )
+        assertTrue(store.installOrUpdate(target, caps, nowMs = 1000L).isSuccess)
+        val orphanId = "org.cairn.orphan"
+        store.saveRuntimeState(
+            PluginWorkspaceRuntimeState(
+                pluginId = orphanId,
+                recordsByCollection = mapOf(
+                    "known" to listOf(WorkspaceRecord(id = "1", collectionId = "known")),
+                    "removed" to listOf(WorkspaceRecord(id = "2", collectionId = "removed"))
+                ),
+                variables = mapOf("k" to "v"),
+                updatedAtEpochMs = 2L
+            )
+        )
+
+        val exported = store.exportOrphanedDataJson(orphanId).getOrThrow()
+        assertTrue(exported.contains("removed"))
+        val relinked = store.relinkOrphanedData(orphanId, target.pluginId, nowMs = 2000L).getOrThrow()
+        assertEquals(setOf("known"), relinked.recordsByCollection.keys)
+        assertEquals("1", relinked.recordsByCollection["known"]?.single()?.id)
+        assertEquals("v", relinked.variables["k"])
+        assertTrue("source orphan must remain recoverable", store.loadRuntimeState(orphanId).recordsByCollection.containsKey("removed"))
+        assertTrue(store.exportOrphanedDataJson(orphanId).getOrThrow().contains("removed"))
+
+        val secondOrphan = "org.cairn.orphan.second"
+        store.saveRuntimeState(PluginWorkspaceRuntimeState(pluginId = secondOrphan, variables = mapOf("other" to "value")))
+        assertTrue("existing target data must require explicit replacement", store.relinkOrphanedData(secondOrphan, target.pluginId).isFailure)
+        val replaced = store.relinkOrphanedData(secondOrphan, target.pluginId, replaceExisting = true, nowMs = 3000L).getOrThrow()
+        assertEquals("value", replaced.variables["other"])
+        assertFalse(replaced.variables.containsKey("k"))
+    }
+
+    @Test
+    fun stageAndActivateRunsValidatedStagedLifecycle() {
+        val store = tempStore()
+        val result = store.stageAndActivate(pkg(), caps, nowMs = 1000L)
+        assertTrue("stage and activate failed: ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(ExtensionPlatformV3Store.STATE_ENABLED, result.getOrThrow().lifecycleState)
+        assertTrue(store.loadPackage("org.cairn.demo") != null)
+        assertNull(store.loadStagedPackage("org.cairn.demo"))
     }
 
     @Test

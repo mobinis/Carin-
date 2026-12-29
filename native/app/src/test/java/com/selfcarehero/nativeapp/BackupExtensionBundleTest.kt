@@ -38,6 +38,7 @@ class BackupExtensionBundleTest {
         assertFalse(oversized.included)
         assertTrue(oversized.files.isEmpty())
         assertTrue(oversized.warning?.contains("not included") == true)
+        assertTrue(runCatching { BackupEngine.collectExtensionBundle(files, maxBytes = 0L) }.isFailure)
     }
 
     @Test

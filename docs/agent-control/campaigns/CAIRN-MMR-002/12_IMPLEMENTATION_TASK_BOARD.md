@@ -262,7 +262,7 @@ Specs: `sessions/H/H_UNIVERSAL_EXTENSION_PLATFORM_SPEC.md` (H), `sessions/I/I_PD
 
 ## Status Update (2026-12-29/30) — amendment task board reconciliation
 
-This section records the verified implementation status of the task board after the EXT-T1…T6 implementation waves, per the task board's own wording. "VERIFIED" requires a green CI verdict for the commit that introduced the task's code (or a manual `workflow_dispatch` re-run of the same tree).
+This section records implementation status honestly. "VERIFIED" requires a green CI verdict for the commit that introduced the task's code (or a manual `workflow_dispatch` re-run of the same tree); a red Gradle unit-test/quality gate is not waived because other lanes passed.
 
 | Task | Status | Evidence |
 |---|---|---|
@@ -272,12 +272,12 @@ This section records the verified implementation status of the task board after 
 | EXT-T3 | **Implemented / VERIFIED** | Commit `a2a791e` (registry + deny-first fix) + corrections in the `9dc2233` tree; covered by the `9dc2233` manual dispatch re-run (run `52474510500`, all lanes success). |
 | EXT-T4 | **Implemented / VERIFIED** | Commit `7a25351` (+ `kotlinx.serialization.encodeToString` import fix in the `9dc2233` tree); covered by the `9dc2233` manual dispatch re-run (run `52474510500`, all lanes success). |
 | EXT-T5 | **Implemented / VERIFIED** | Commit `9dc2233`; push-run Native/Repository success (runs `52467841239`, `52467841260`); push-run Visual QA failed transiently (systemui shade state in 3 chaos profile-sweep steps), but the manual `workflow_dispatch` re-run of the same tree (run `52474510500`, all lanes success). |
-| EXT-T6 | **Partial** | Commit `f59d5f6`; all three workflows success (Repository run `52478939563`, Native run `52478939448`, Visual QA run `52478939345`). Covers: V1/S2/V2→v3 converters (warning-based lossy handling), all 4 bundled samples convert + validate via `ExtensionPlatformV3ImportersTest`. Missing per task wording: Robolectric smoke-render of converted samples; v3-path orphan-relink ("where schemas align"); unalignable collections exported as JSON alongside; v3 fixture shipping; convert→stage→approve→activate flow. |
-| EXT-T7 | **Not started** | — |
+| EXT-T6 | **Implemented locally / PARTIALLY VERIFIED** | Commit `f59d5f6` has green CI (Repository run `52478939563`, Native run `52478939448`, Visual QA run `52478939345`) for converters and bundled sample validation. Unpushed additive tests/code now cover V3 relink of schema-aligned records, preserved orphan export, and stage-to-activate flow. No Robolectric smoke-render, shipping fixture bundle, or CI verification exists for these local additions. |
+| EXT-T7 | **Implemented / PARTIALLY VERIFIED** | Commit `e6fa7d6` plus fixes through `9c3222e` add unified V1/V2 placement aliases, budget aggregation, Hub v4 detail and revocation. Regression tests were fixed locally; `dac3eb3` introduced no EXT-T7 source changes. The prior tree's Native unit job failed (run `52510896568`), and its failure log is not accessible without authenticated artifact access; this task remains unverified pending that root-cause review. |
 | EXT-T8 | **Not started** | — |
 | EXT-T9 | **Not started** | — |
-| EXT-T10 | **Not started** | — |
-| EXT-T11 | **Partial** | 5 of 9 advertised Cxext ops are silently no-ops (`CxextPlatformEngine.kt` `VALID_OPS` vs implemented ops); V2 auto-quarantine missing; per-extension diagnostics (errors/budgets/lifecycle) in Hub for all kinds missing. |
+| EXT-T10 | **Implemented / PARTIALLY VERIFIED** | Commit `74761bf` plus `dac3eb3` compile fix adds extension bundle export/restore staging. Native unit job failed in run `52510896568`; instrumentation compilation succeeded, and API 31 Visual QA/instrumentation lanes succeeded in `52510896593`. No post-restore review UI is recorded. |
+| EXT-T11 | **Partial / local changes in progress** | Existing Cxext `VALID_OPS` advertised five operations without execution; local unpushed changes restrict accepted operations to implemented operations and test explicit rejection. Local unpushed changes add V2 failure counts/quarantine/recovery and Hub diagnostics; no CI evidence yet. |
 | EXT-T12 | **Not started** | — |
 | EXT-T13 | **Not started** | — |
 | PDM-T1 | **Not started** | — |

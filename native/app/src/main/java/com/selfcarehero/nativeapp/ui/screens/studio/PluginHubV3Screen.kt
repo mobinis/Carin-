@@ -47,6 +47,7 @@ import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.plugins.ExtensionPlacementRegistry
 import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Store
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.clearPluginV2ExportPreview
@@ -68,6 +69,7 @@ import com.selfcarehero.nativeapp.ui.loadInstalledPluginV2IntoBuilder
 import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
 import com.selfcarehero.nativeapp.ui.openProjectInStudio
 import com.selfcarehero.nativeapp.ui.rollbackPluginV2
+import com.selfcarehero.nativeapp.ui.recoverPluginV2FromQuarantine
 import com.selfcarehero.nativeapp.ui.stagePluginV2DraftForReview
 import com.selfcarehero.nativeapp.ui.stagePluginV2ImportJson
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
@@ -283,6 +285,13 @@ fun PluginHubV3Screen(
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = style.text3
                                             )
+                                            if (plugin.quarantined) {
+                                                Text(
+                                                    "Quarantined after repeated failures — open details to recover",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.error
+                                                )
+                                            }
                                             Text("Tap for details", style = MaterialTheme.typography.labelSmall, color = style.ember)
                                         }
                                         CairnSwitch(
@@ -608,7 +617,14 @@ fun PluginHubV3Screen(
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(plugin.name, style = MaterialTheme.typography.titleMedium, color = style.text)
-                        CairnTagBadge(if (plugin.enabled) "Enabled" else "Disabled", isEmber = plugin.enabled)
+                         CairnTagBadge(
+                             when {
+                                 plugin.quarantined -> "Quarantined"
+                                 plugin.enabled -> "Enabled"
+                                 else -> "Disabled"
+                             },
+                             isEmber = plugin.enabled && !plugin.quarantined
+                         )
                     }
                     Text("v${plugin.version} · plugin ${plugin.pluginId}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text3)
                     HorizontalDivider(color = style.line)
@@ -636,10 +652,19 @@ fun PluginHubV3Screen(
                     HorizontalDivider(color = style.line)
                     Text("Diagnostics", style = MaterialTheme.typography.titleSmall, color = style.text)
                     Text(
-                        "State: ${if (plugin.enabled) "enabled" else "disabled"} · rollback: ${if (plugin.hasRollbackSnapshot) "available (${plugin.previousVersion ?: "prev"})" else "none"} · package: ${plugin.packageSha256.take(12)}…",
+                        "State: ${if (plugin.quarantined) "quarantined" else if (plugin.enabled) "enabled" else "disabled"} · failures: ${plugin.failureCount}/${PluginWorkspaceV2Store.QUARANTINE_FAILURE_THRESHOLD} · rollback: ${if (plugin.hasRollbackSnapshot) "available (${plugin.previousVersion ?: "prev"})" else "none"} · package: ${plugin.packageSha256.take(12)}…",
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
+                    if (plugin.lastError.isNotBlank()) {
+                        Text("Last error: ${plugin.lastError}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    }
+                    if (plugin.quarantined) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.recoverPluginV2FromQuarantine(plugin.pluginId) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Revalidate & Recover") }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CairnSecondaryButton(onClick = { viewModel.exportPluginV2Json(plugin.pluginId) }, modifier = Modifier.weight(1f)) { Text("Export") }
                         CairnSecondaryButton(onClick = { uninstallTarget = plugin; detailPluginId = null }, modifier = Modifier.weight(1f)) { Text("Remove") }

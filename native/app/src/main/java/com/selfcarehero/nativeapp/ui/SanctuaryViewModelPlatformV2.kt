@@ -52,6 +52,12 @@ fun SanctuaryViewModel.openPluginWorkspaceV2(pluginId: String, initialScreenId: 
         val pkg = pluginV2Store.loadInstalledPackage(pluginId)
         val installed = pluginV2Store.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId }
         if (pkg != null && installed != null) {
+            if (!installed.enabled || installed.quarantined) {
+                _activePluginV2Package.value = pkg
+                _activePluginV2State.value = pluginV2Store.loadState(pluginId, pkg)
+                refreshPluginWorkspacesV2Internal()
+                return@launch
+            }
             var state = pluginV2Store.loadState(pluginId, pkg)
             if (!initialScreenId.isNullOrBlank() && pkg.screens.any { it.id == initialScreenId }) {
                 state = state.copy(activeScreenId = initialScreenId)
@@ -211,6 +217,17 @@ fun SanctuaryViewModel.rollbackPluginV2(pluginId: String) {
     }
 }
 
+fun SanctuaryViewModel.recoverPluginV2FromQuarantine(pluginId: String) {
+    viewModelScope.launch(pluginIoDispatcher) {
+        pluginV2Store.recoverQuarantined(pluginId).onSuccess {
+            refreshPluginWorkspacesV2Internal()
+            showToast("${it.name} passed validation and is disabled pending manual enable")
+        }.onFailure { err ->
+            showToast(err.message ?: "Plugin recovery failed")
+        }
+    }
+}
+
 fun SanctuaryViewModel.uninstallPluginV2(pluginId: String, keepData: Boolean) {
     viewModelScope.launch(pluginIoDispatcher) {
         val ok = pluginV2Store.uninstall(pluginId, keepData = keepData)
@@ -309,7 +326,7 @@ fun SanctuaryViewModel.submitPluginV2FormOrWorkflow(
     viewModelScope.launch(pluginIoDispatcher) {
         val pkg = pluginV2Store.loadInstalledPackage(pluginId) ?: return@launch
         val installed = pluginV2Store.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
-        if (!installed.enabled) {
+        if (!installed.enabled || installed.quarantined) {
             showToast("${installed.name} is currently disabled")
             return@launch
         }
@@ -337,9 +354,12 @@ fun SanctuaryViewModel.submitPluginV2FormOrWorkflow(
             inputs = formInputs
         )
         if (!res.ok) {
+            pluginV2Store.recordExecutionFailure(pluginId, res.errorMessage ?: "Workflow failed")
+            refreshPluginWorkspacesV2Internal()
             showToast(res.errorMessage ?: "Workflow could not complete")
             return@launch
         }
+        pluginV2Store.recordExecutionSuccess(pluginId)
         pluginV2Store.saveState(res.nextState)
         _activePluginV2State.value = res.nextState
 
@@ -360,22 +380,27 @@ private fun SanctuaryViewModel.runMatchingWorkflowsV2(
     triggerType: String,
     triggerSourceId: String
 ): PluginWorkspaceRuntimeState {
-    if (!installed.enabled) return currentState
+    if (!installed.enabled || installed.quarantined) return currentState
     var state = currentState
     pkg.workflows
         .filter { it.triggerType == triggerType && (it.triggerSourceId.isBlank() || it.triggerSourceId == triggerSourceId) }
         .forEach { wf ->
+            val latest = pluginV2Store.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pkg.pluginId }
+            if (latest == null || !latest.enabled || latest.quarantined) return@forEach
             val res = PluginWorkspaceV2Runtime.executeWorkflow(
                 pkg = pkg,
                 workflow = wf,
                 state = state,
-                grantedCapabilities = installed.grantedCapabilities.toSet()
+                grantedCapabilities = latest.grantedCapabilities.toSet()
             )
             if (res.ok) {
+                pluginV2Store.recordExecutionSuccess(pkg.pluginId)
                 state = res.nextState
                 if (res.pendingHostActions.isNotEmpty()) {
                     _pendingPluginV2CairnActions.value = (_pendingPluginV2CairnActions.value + res.pendingHostActions).takeLast(12)
                 }
+            } else {
+                pluginV2Store.recordExecutionFailure(pkg.pluginId, res.errorMessage ?: "Workflow failed")
             }
         }
     if (state != currentState) {
@@ -387,7 +412,7 @@ private fun SanctuaryViewModel.runMatchingWorkflowsV2(
 fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
     val action = _pendingPluginV2CairnActions.value.firstOrNull { it.actionId == actionId } ?: return
     val installed = _pluginV2Registry.value.firstOrNull { it.pluginId == action.pluginId }
-    if (installed == null || !installed.enabled) {
+    if (installed == null || !installed.enabled || installed.quarantined) {
         _pendingPluginV2CairnActions.value = _pendingPluginV2CairnActions.value.filterNot { it.actionId == actionId }
         showToast("Action cancelled: plugin is disabled or removed")
         return

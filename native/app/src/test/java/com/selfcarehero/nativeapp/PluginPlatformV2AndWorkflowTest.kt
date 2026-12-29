@@ -182,6 +182,34 @@ class PluginPlatformV2AndWorkflowTest {
     }
 
     @Test
+    fun v2RepeatedRuntimeFailuresQuarantineUntilValidatedRecovery() {
+        val store = PluginWorkspaceV2Store(tempFilesDir())
+        val pkg = PluginWorkspaceV2Templates.blankWorkspace()
+        val installed = store.installOrUpdate(pkg, pkg.requestedCapabilities).getOrThrow()
+        assertTrue(installed.enabled)
+
+        store.recordExecutionFailure(pkg.pluginId, "first", nowMs = 100L)
+        store.recordExecutionFailure(pkg.pluginId, "second", nowMs = 200L)
+        val afterTwo = store.loadRegistry().plugins.single()
+        assertTrue(afterTwo.enabled)
+        assertFalse(afterTwo.quarantined)
+        assertEquals(2, afterTwo.failureCount)
+
+        val quarantined = store.recordExecutionFailure(pkg.pluginId, "third", nowMs = 300L)!!
+        assertFalse(quarantined.enabled)
+        assertTrue(quarantined.quarantined)
+        assertEquals("third", quarantined.lastError)
+        assertTrue(store.setEnabled(pkg.pluginId, true, nowMs = 400L).isFailure)
+        assertEquals(3, store.recordExecutionFailure(pkg.pluginId, "ignored", nowMs = 450L)?.failureCount)
+
+        val recovered = store.recoverQuarantined(pkg.pluginId, nowMs = 500L).getOrThrow()
+        assertFalse(recovered.enabled)
+        assertFalse(recovered.quarantined)
+        assertEquals(0, recovered.failureCount)
+        assertTrue(store.setEnabled(pkg.pluginId, true, nowMs = 600L).isSuccess)
+    }
+
+    @Test
     fun storeSupportsRestartPersistence_updatePermissionDiff_rollback_andUninstallRetentionChoices() {
         val dir = tempFilesDir()
         val store1 = PluginWorkspaceV2Store(dir)

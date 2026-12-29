@@ -351,7 +351,13 @@ data class InstalledPluginWorkspaceV2(
     val installedAtEpochMs: Long = 0L,
     val updatedAtEpochMs: Long = 0L,
     val hasRollbackSnapshot: Boolean = false,
-    val previousVersion: String? = null
+    val previousVersion: String? = null,
+    /** Consecutive runtime failures used to prevent repeated faulty execution. */
+    val failureCount: Int = 0,
+    /** Last runtime error, surfaced to the Plugin Hub diagnostics. */
+    val lastError: String = "",
+    /** Quarantined packages remain installed and recoverable, but cannot run. */
+    val quarantined: Boolean = false
 )
 
 @Serializable

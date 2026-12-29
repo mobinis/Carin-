@@ -305,6 +305,7 @@ object BackupEngine {
         maxBytes: Long = MAX_EXTENSION_EXPORT_BYTES
     ): ExportedExtensionBundle {
         if (files.isEmpty()) return ExportedExtensionBundle(included = false)
+        require(maxBytes > 0L) { "Extension backup limit must be positive." }
         val total = files.values.sumOf { it.size.toLong() }
         if (total > maxBytes) {
             return ExportedExtensionBundle(

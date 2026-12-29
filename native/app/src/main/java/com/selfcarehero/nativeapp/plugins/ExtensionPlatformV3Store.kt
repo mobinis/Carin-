@@ -300,6 +300,23 @@ class ExtensionPlatformV3Store(private val baseDir: File) {
      * [approvedCapabilities]/[selectedPlacements] override the staged intent
      * when non-null (Plugin Manager re-approval flows).
      */
+    /** Stages a validated package, records explicit grants, then activates it transactionally. */
+    fun stageAndActivate(
+        pkg: ExtensionPackageV3,
+        approvedCapabilities: Collection<String>,
+        selectedPlacements: List<String> = pkg.placements,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<InstalledExtensionV3> {
+        val staged = stage(pkg, approvedCapabilities, selectedPlacements, nowMs)
+        if (staged.isFailure) return staged
+        return activateStaged(
+            pluginId = pkg.pluginId,
+            approvedCapabilities = approvedCapabilities,
+            selectedPlacements = selectedPlacements,
+            nowMs = nowMs
+        )
+    }
+
     fun activateStaged(
         pluginId: String,
         approvedCapabilities: Collection<String>? = null,
@@ -626,8 +643,68 @@ class ExtensionPlatformV3Store(private val baseDir: File) {
     }
 
     fun deleteOrphanedData(pluginId: String): Boolean {
+        ensureDirectoriesInitialized()
         val f = File(statesDir, "${safeFileName(pluginId)}.json")
         return f.exists() && f.delete()
+    }
+
+    /**
+     * EXT-T6: relink orphaned v3 runtime state to an installed extension.
+     * Copies (never moves) the orphan state into the target extension's state
+     * namespace after re-validating against the active package's collections.
+     * Unalignable collections are dropped from the relinked state but preserved
+     * in the original orphan file until the caller explicitly deletes it.
+     */
+    fun relinkOrphanedData(
+        orphanPluginId: String,
+        targetPluginId: String,
+        replaceExisting: Boolean = false,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<PluginWorkspaceRuntimeState> = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
+        val orphanFile = File(statesDir, "${safeFileName(orphanPluginId)}.json")
+        if (!orphanFile.exists()) {
+            return@synchronized Result.failure(IllegalArgumentException("No orphaned state found for '$orphanPluginId'."))
+        }
+        val orphanState = runCatching {
+            PluginWorkspaceV2Json.tolerant.decodeFromString(PluginWorkspaceRuntimeState.serializer(), orphanFile.readText(Charsets.UTF_8))
+        }.getOrElse { return@synchronized Result.failure(IllegalArgumentException("Orphaned state is unreadable.")) }
+        val targetPkg = loadPackage(targetPluginId)
+            ?: return@synchronized Result.failure(IllegalArgumentException("Target extension '$targetPluginId' is not installed."))
+        if (orphanPluginId == targetPluginId) {
+            return@synchronized Result.failure(IllegalArgumentException("Orphan and target extension must be different."))
+        }
+        val targetCollections = targetPkg.collections.map { it.id }.toSet()
+        val aligned = orphanState.recordsByCollection.filterKeys { it in targetCollections }
+        val existingTargetState = loadRuntimeState(targetPluginId, targetPkg)
+        if (!replaceExisting && (existingTargetState.recordsByCollection.isNotEmpty() || existingTargetState.variables.isNotEmpty())) {
+            return@synchronized Result.failure(IllegalStateException("Target extension already has state. Explicitly confirm replacement before relinking."))
+        }
+        val relinked = PluginWorkspaceRuntimeState(
+            pluginId = targetPluginId,
+            recordsByCollection = if (replaceExisting) aligned else existingTargetState.recordsByCollection + aligned,
+            variables = if (replaceExisting) orphanState.variables else existingTargetState.variables + orphanState.variables,
+            updatedAtEpochMs = nowMs
+        )
+        saveRuntimeState(relinked)
+        Result.success(relinked)
+    }
+
+    /** EXT-T6: export orphaned state as JSON (for unalignable-collections manual recovery). */
+    fun exportOrphanedDataJson(orphanPluginId: String): Result<String> = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
+        val orphanFile = File(statesDir, "${safeFileName(orphanPluginId)}.json")
+        if (!orphanFile.exists()) {
+            return@synchronized Result.failure(IllegalArgumentException("No orphaned state found for '$orphanPluginId'."))
+        }
+        val raw = runCatching { orphanFile.readText(Charsets.UTF_8) }.getOrElse {
+            return@synchronized Result.failure(IllegalArgumentException("Orphaned state is unreadable."))
+        }
+        // Return canonicalized JSON (tolerant read -> strict write) so export is well-formed.
+        val state = runCatching {
+            PluginWorkspaceV2Json.tolerant.decodeFromString(PluginWorkspaceRuntimeState.serializer(), raw)
+        }.getOrElse { return@synchronized Result.failure(IllegalArgumentException("Orphaned state is not valid JSON state.")) }
+        Result.success(PluginWorkspaceV2Json.strict.encodeToString(PluginWorkspaceRuntimeState.serializer(), state))
     }
 
     private fun parseSemverTriple(version: String): Triple<Int, Int, Int>? {

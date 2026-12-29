@@ -7,6 +7,8 @@ import com.selfcarehero.nativeapp.domain.ClxLearningEngine
 import com.selfcarehero.nativeapp.domain.ClxPackageProgress
 import com.selfcarehero.nativeapp.domain.ClxTimestampNote
 import com.selfcarehero.nativeapp.domain.ClxValidationResult
+import com.selfcarehero.nativeapp.domain.CxextActionRule
+import com.selfcarehero.nativeapp.domain.CxextManifest
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.MoneyPillarState
@@ -93,6 +95,17 @@ class V4CapabilitiesEngineTest {
         assertEquals("ACTIVE", err1.nextExtension.status)
         val err2 = CxextPlatformEngine.evaluateRule(err1.nextExtension, "bad_rule", 2002L)
         assertEquals("QUARANTINED", err2.nextExtension.status)
+
+        assertEquals(setOf("filter_list", "aggregate", "if_else", "open_route", "propose_plan_block"), CxextPlatformEngine.unsupportedOperations())
+        val unsupported = CxextManifest(
+            id = "cx.test.unsupported",
+            name = "Unsupported operation test",
+            rules = listOf(CxextActionRule("r1", "Filter", "filter_list"))
+        )
+        assertEquals(1, CxextPlatformEngine.validateManifestOperations(unsupported).size)
+        val unsupportedResult = CxextPlatformEngine.evaluateRule(CxextPlatformEngine.instantiate(unsupported), "r1")
+        assertFalse(unsupportedResult.ok)
+        assertTrue(unsupportedResult.error.orEmpty().contains("Unsupported operation"))
     }
 
     @Test
