@@ -1,0 +1,11 @@
+area,paths,disposition,justification,risk,migration_impact
+playSafeCueTone(),ui/screens/GrowthHubBodyAndMindMap.kt:123-129,FIX_NARROWLY,Premature release() silences 140ms cue beep; match TimeBlockingAlmanacViews delay,LOW,None
+SelfCareHeroWidgetProvider scope,widget/SelfCareHeroWidgetProvider.kt:38,FIX_NARROWLY,Use SupervisorJob() + Dispatchers.IO matching alarms/ convention,LOW,None
+Type.kt font weight fallback,ui/theme/Type.kt:25-44,REFACTOR,Supply real 500/600 weights or map Medium cleanly once Session G sets font budget,MEDIUM,Visual change across 4 presets
+LearningOsEngine & LearningHierarchyEngine,domain/LearningOsEngine.kt; LearningHierarchyEngine.kt,NEEDS_MORE_EVIDENCE,Confirm owner intent (integrate vs remove) per OQ-A-005,LOW,0 callers today
+ProgressOsEngine stubs,"domain/ProgressOsEngine.kt:128,145",REFACTOR,Either wire append*Idempotent to repository or deprecate unused stubs,LOW,Update ProgressOsEngineTest
+SanctuaryStatePanel adoption,ui/components/SanctuaryStatePrimitives.kt,REFACTOR,Adopt across all 5 workspaces for consistent empty/error/offline/recovery UX,MEDIUM,Screen-level UI updates
+SanctuaryViewModel monolith,"ui/SanctuaryViewModel.kt (4,847L)",REFACTOR,Decompose progressively by workspace only after CI test baseline is green,HIGH,Broad blast radius
+DeviceProtectedAlarmStore primary read,alarms/DeviceProtectedAlarmStore.kt:453-459,KEEP,Intentional safeguard against AndroidX core:1.15.0 deleting corrupt primary evidence,CRITICAL_DO_NOT_REVERT,N/A
+Room v5 schema,data/AppDatabase.kt; schemas/5.json,KEEP,Protected invariant per AGENTS.md §5,CRITICAL_DO_NOT_REVERT,N/A
+AlarmKlaxonPlayer HandlerThread,alarms/AlarmKlaxonPlayer.kt,KEEP,Dedicated background HandlerThread + AudioFocus properly isolated from UI,LOW,N/A

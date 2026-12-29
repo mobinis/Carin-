@@ -1,0 +1,13 @@
+scenario_id,pdf_ref,scenario_description,expected_invariant,android_test_coverage,risk_level
+XS-01,p.273/345,"One task shown in Plan, Home, and Project remains one canonical record","Single Room row / ID, no clones",PARTIAL (unit only),HIGH
+XS-02,p.232-234,"Hide a Home section, verify source record stays in Plan & search",Hide never deletes source record,MISSING_ANDROID_TEST (HomeLayoutEngine),HIGH
+XS-03,p.242-246,Delete/archive project with linked tasks/resources,Correct cascade/orphan handling (0 SQLite FKs in v5!),PARTIAL (EntityRelationEngine unit),CRITICAL
+XS-04,p.256-262,Remove graph edge; verify both nodes & unrelated edges survive,Endpoints preserved,MISSING_ANDROID_TEST (KnowledgeGraphIntegrityEngine),HIGH
+XS-05,p.259/331,"Reject AI-suggested edge, reopen Vault; verify remains rejected",Persisted rejection state,MISSING_ANDROID_TEST,MEDIUM
+XS-06,p.247-255,Complete lesson but fail assessment; verify zero false mastery,Completion != competence,MISSING_ANDROID_TEST (ProgressOsEngine),HIGH
+XS-07,p.252/324,Double-tap challenge submit quickly,"1,500ms dedup prevents duplicate attempts",UNIT_ONLY (Phase 8),MEDIUM
+XS-08,p.240/312,Start/pause/kill process/reboot active timer,Paused time excluded; actual 45m != planned 60m,PARTIAL (PinAlarmsAndWorkers),CRITICAL
+XS-09,p.238-241,Move time block across midnight/timezone/DST,Accurate dates & duration,PARTIAL (unit only),HIGH
+XS-10,p.229-230,Private reflection searched/notified/AI-queried while locked,"Zero leak across Home, Search, Notifications, Widget",PARTIAL (Home fixed Phase 8),CRITICAL
+XS-11,p.256-272,Navigate Vault node -> Learn/Plan/You -> Back,Focused map selection/position restored,MISSING_ANDROID_TEST (CrossSpaceIntegrationEngine),MEDIUM
+XS-12,p.263-272,Skip routines repeatedly,"Zero shame, punitive score, or destructive streak copy",PARTIAL (Widget copy OQ-A-006),MEDIUM

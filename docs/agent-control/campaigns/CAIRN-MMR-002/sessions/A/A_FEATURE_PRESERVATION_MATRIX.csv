@@ -52,4 +52,4 @@ SYS:BackupSaf,Protected Invariant,Encrypted SAF backup/restore,importexport/Back
 SYS:Widget,Platform Integration,SelfCareHeroWidgetProvider (app widget),widget/SelfCareHeroWidgetProvider.kt,SanctuaryRepository sync,Home Screen widget,PARTIAL_PRINCIPLE5_TENSION,REFACTOR_COPY_AND_LIFECYCLE
 SYS:OrphanedLearningOs,Dead/Orphan Code,LearningOsEngine.kt & LearningHierarchyEngine.kt,domain/LearningOsEngine.kt; domain/LearningHierarchyEngine.kt,None (0 callers),None,ORPHANED_ZERO_CALLERS_ZERO_TESTS,DECIDE_WIRE_OR_REMOVE
 SYS:StatePrimitives,Shared UI,SanctuaryStatePanel / SanctuaryStateKind,ui/components/SanctuaryStatePrimitives.kt,None,0 ui/screens callers,BUILT_NOT_ADOPTED,WIRE_ACROSS_5_SPACES
-SYS:RootWebPreview,Separate Web App,Root Vite/React files (src/App.tsx missing ./components/* & ./state/*),src/; package.json; vite.config.ts,localStorage (intended),Port 3000,BROKEN_MISSING_MODULES,OWNER_DECISION_KEEP_OR_REMOVE
+SYS:RootWebPreview,Separate Web App,"Root Vite/React preview (repaired AppShell, CairnBrand, Modals, useCairnStore)",src/; package.json; vite.config.ts,localStorage (intended),Port 3000,BUILD_PASSING_POLICY_CONFLICT,OWNER_DECISION_KEEP_OR_REMOVE

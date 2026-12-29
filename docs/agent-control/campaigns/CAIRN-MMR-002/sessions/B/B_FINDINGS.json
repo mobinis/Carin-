@@ -1,0 +1,88 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "B",
+  "date": "2026-12-28",
+  "read_only_snapshot": true,
+  "findings": [
+    {
+      "id": "F-B-001",
+      "severity": "P2",
+      "title": "playSafeCueTone() releases ToneGenerator synchronously before 140ms tone plays",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/GrowthHubBodyAndMindMap.kt:123-129",
+      "confidence": "VERIFIED",
+      "disposition": "FIX_NARROWLY"
+    },
+    {
+      "id": "F-B-002",
+      "severity": "P2",
+      "title": "SelfCareHeroWidgetProvider uses unsupervised CoroutineScope(Dispatchers.IO)",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/widget/SelfCareHeroWidgetProvider.kt:38",
+      "confidence": "VERIFIED",
+      "disposition": "FIX_NARROWLY"
+    },
+    {
+      "id": "F-B-003",
+      "severity": "P2",
+      "title": "Three font families in Type.kt map Medium/SemiBold/Bold to identical bold TTF",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/Type.kt:25-44",
+      "confidence": "VERIFIED",
+      "disposition": "REFACTOR"
+    },
+    {
+      "id": "F-B-004",
+      "severity": "P1",
+      "title": "LearningOsEngine & LearningHierarchyEngine have 0 callers and 0 tests",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/domain/LearningOsEngine.kt",
+      "confidence": "VERIFIED",
+      "disposition": "NEEDS_OWNER_DECISION"
+    },
+    {
+      "id": "F-B-005",
+      "severity": "P2",
+      "title": "ProgressOsEngine retains UUID-only stubs and unused append*Idempotent helpers",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/domain/ProgressOsEngine.kt:128,145",
+      "confidence": "VERIFIED",
+      "disposition": "REFACTOR"
+    },
+    {
+      "id": "F-B-006",
+      "severity": "P2",
+      "title": "SanctuaryStatePanel has 0 callers in ui/screens/",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/SanctuaryStatePrimitives.kt:51",
+      "confidence": "VERIFIED",
+      "disposition": "REFACTOR"
+    },
+    {
+      "id": "F-B-007",
+      "severity": "P2",
+      "title": "HomeLayoutEngine wires only 8 of 24 sections for hiding",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/domain/HomeLayoutEngine.kt",
+      "confidence": "VERIFIED",
+      "disposition": "REFACTOR"
+    },
+    {
+      "id": "F-B-008",
+      "severity": "P2",
+      "title": "Room v5 schema has 0 declared foreign keys (protected invariant)",
+      "file": "native/app/schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json",
+      "confidence": "VERIFIED",
+      "disposition": "KEEP"
+    },
+    {
+      "id": "F-B-009",
+      "severity": "P3",
+      "title": "SanctuaryRoute.TODAY.label is Today while floating dock shows Home",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt:192",
+      "confidence": "VERIFIED",
+      "disposition": "FIX_NARROWLY"
+    },
+    {
+      "id": "F-B-010",
+      "severity": "P2",
+      "title": "SanctuaryViewModel.kt is 4,847 lines (decomposition hotspot)",
+      "file": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt",
+      "confidence": "VERIFIED",
+      "disposition": "REFACTOR_AFTER_CI"
+    }
+  ]
+}

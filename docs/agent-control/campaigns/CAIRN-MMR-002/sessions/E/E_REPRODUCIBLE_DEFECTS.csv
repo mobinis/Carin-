@@ -1,0 +1,6 @@
+defect_id,severity,source_path,repro_summary,expected_vs_actual,reproducibility,linked_finding
+DEF-E-001,P1,"CairnStateAwareExplorationAndA11yInstrumentationTest.kt:52, CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.kt:62,184, CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt:435,736","Tests click/assert dock tab named 'Today' while AppShellChrome.kt:975,1094 renders 'Home'",Likely instrumentation selector failure on next CI run (NOT executed locally),STATIC_CONFIRMED_UNRUN,F-E-002 / F-B-009
+DEF-E-002,P2,GrowthHubBodyAndMindMap.kt:123-129,Trigger workout interval cue (L1175/L1196),Expected 140ms beep; actual synchronous release() at 0ms truncates tone,STATIC_CONFIRMED,F-B-001
+DEF-E-003,P2,SelfCareHeroWidgetProvider.kt:38,Widget onUpdate fires under process pressure,Expected SupervisorJob()+IO scope matching alarms/; actual raw CoroutineScope(IO),STATIC_CONFIRMED,F-B-002
+DEF-E-004,P2,ui/theme/Type.kt:25-44,Render Medium/SemiBold/Bold text in editorial_serif/display_serif/clean_sans,Expected distinct weights; actual all three map to identical bold TTF,STATIC_CONFIRMED,F-B-003
+DEF-E-005,P2,".github/workflows/repo-checks.yml:43, cairn-qa-emulator.yml:85",git diff fails on shallow/missing ref,Expected explicit warning; actual silent '|| true' creates empty changed-files.txt,STATIC_CONFIRMED,F-D-003

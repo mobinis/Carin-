@@ -15,6 +15,7 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class SelfCareHeroWidgetProvider : AppWidgetProvider() {
@@ -35,7 +36,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
-        CoroutineScope(Dispatchers.IO).launch {
+        widgetScope.launch {
             try {
                 val repo = SanctuaryRepository(appContext)
                 val state = repo.getCurrentAppStateSync()
@@ -93,6 +94,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "SelfCareHeroWidget"
+        private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         const val ACTION_WIDGET_UPDATE = "com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE"
         private val SUPPORTED_ACTIONS = setOf(
             ACTION_WIDGET_UPDATE,

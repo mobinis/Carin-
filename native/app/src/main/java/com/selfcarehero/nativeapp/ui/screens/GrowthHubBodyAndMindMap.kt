@@ -2,6 +2,8 @@ package com.selfcarehero.nativeapp.ui.screens
 
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -121,10 +123,14 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 
 private fun playSafeCueTone() {
+    val durationMs = 140
     runCatching {
         val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55)
-        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 140)
-        tone.release()
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP, durationMs)
+        Handler(Looper.getMainLooper()).postDelayed(
+            { runCatching { tone.release() } },
+            durationMs.toLong() + 100L
+        )
     }
 }
 

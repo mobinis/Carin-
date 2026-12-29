@@ -1,0 +1,8 @@
+# Session B — Critical End-to-End Code Paths
+
+1. **Startup & Crash/StrictMode Path:** `SelfCareHeroApp.onCreate()` → `NativeBuildIdentity` log → `LocalCrashReporter.installGlobalHandler` → DEBUG `StrictMode` (disk/network/slow calls + leaked SQLite/Closable/Activity) → `MainActivity.onCreate()` → `NavHost(startDestination = "today")`.
+2. **State Persistence & Encryption Path:** `SanctuaryViewModel` → `SanctuaryRepository.kt` (`ioDispatcher = Dispatchers.IO`, `Mutex` serialized writes, `LinkedHashMap` LRU encrypted journal cache, `AndroidKeystoreJournalCipher`) → Room v5 (`13` tables, `0` FKs) + `SettingsDataStore`.
+3. **Workout Audio Cue Path (DEFECT `F-B-001`):** `GrowthHubBodyAndMindMap.kt:1175,1196` → `playSafeCueTone()` → `ToneGenerator.startTone(140ms)` → **BUG: synchronous `tone.release()`** cuts off playback.
+4. **Home Screen Widget Update Path (DEFECT `F-B-002`):** `SanctuaryViewModel.kt:1212` broadcasts `ACTION_WIDGET_UPDATE` → `SelfCareHeroWidgetProvider.onReceive()` → `goAsync()` → **unsupervised `CoroutineScope(Dispatchers.IO).launch`** → `repo.getCurrentAppStateSync()` → `RemoteViews` (`Lvl`/`coins`/`XP` when unlocked, redacted when `pinLockEnabled`).
+5. **Direct Boot & Hard Alarm Path:** `BootReceiver` / `AlarmReceiver` (`SupervisorJob() + Dispatchers.IO`, logs `Log.w` before `pendingResult?.finish()`) → `DeviceProtectedAlarmStore` (atomic primary-read safeguard) → `AlarmRingingService` → `AlarmKlaxonPlayer` (dedicated `HandlerThread`).
+6. **Deep Link & Back Path:** `MainActivity.kt` → `resolveSafeDeepLink()` (zero `ai_hub` callers) → 2 `BackHandler`s (overlay/dock priority before route pop).

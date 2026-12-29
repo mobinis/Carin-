@@ -1,0 +1,9 @@
+issue_id,source_clue,current_status,root_cause_status,evidence
+HIST-RUN21,PDF p.279 Run #21 release signing failure,NOT_RETESTED,UNKNOWN,verifyReleaseSigning fails closed in build.gradle.kts:389-414; no remote CI log
+HIST-RUN22,PDF p.279 Run #22 Compose unit failures,NOT_RETESTED,UNKNOWN,JDK 17/Gradle absent locally; symbols exist in ComposeHubsAndFormsRobolectricTest.kt
+HIST-RUN109,PDF p.279 Run #109 951/951 green baseline,NOT_RETESTED,UNKNOWN,"Current inventory is 1,250 unit @Test & 81 androidTest @Test; unexecuted locally"
+HIST-ALARM-NPE,AlarmReceiver.kt:37 NPE clue,NOT_RETESTED,UNKNOWN,AlarmReceiver now uses SupervisorJob + Log.w before finish()
+HIST-AIHUB,ai_hub unset graph crash clue,OBSOLETE_WITH_EVIDENCE,ROOT_CAUSE_CONFIRMED,Zero live callers/routes reference ai_hub (only comment in WholeLifeDomainCatalog.kt:46)
+F-D-002,report_gradle_errors || true,OBSOLETE_WITH_EVIDENCE,ROOT_CAUSE_CONFIRMED,"exit ""$RC"" runs immediately after (L177/243/301); formatter error never masks Gradle failure"
+F-D-003,git diff || true silent empty diff,REPRODUCED_STATIC,ROOT_CAUSE_CONFIRMED,repo-checks.yml:43 & cairn-qa-emulator.yml:85
+F-D-006,Pinned action major tags (checkout@v7 etc.),UNKNOWN,SYMPTOM_ONLY,Requires live GitHub runner verification

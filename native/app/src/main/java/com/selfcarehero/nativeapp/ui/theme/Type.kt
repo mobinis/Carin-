@@ -24,21 +24,21 @@ val CairnMonoFamily = FontFamily(
 
 val CairnSerifFamily = FontFamily(
     Font(R.font.noto_serif_regular, FontWeight.Normal),
-    Font(R.font.noto_serif_bold, FontWeight.Medium),
+    Font(R.font.noto_serif_regular, FontWeight.Medium),
     Font(R.font.noto_serif_bold, FontWeight.SemiBold),
     Font(R.font.noto_serif_bold, FontWeight.Bold)
 )
 
 val CairnDisplaySerifFamily = FontFamily(
     Font(R.font.noto_serif_display_regular, FontWeight.Normal),
-    Font(R.font.noto_serif_display_bold, FontWeight.Medium),
+    Font(R.font.noto_serif_display_regular, FontWeight.Medium),
     Font(R.font.noto_serif_display_bold, FontWeight.SemiBold),
     Font(R.font.noto_serif_display_bold, FontWeight.Bold)
 )
 
 val CairnHumanistSansFamily = FontFamily(
     Font(R.font.noto_sans_regular, FontWeight.Normal),
-    Font(R.font.noto_sans_bold, FontWeight.Medium),
+    Font(R.font.noto_sans_regular, FontWeight.Medium),
     Font(R.font.noto_sans_bold, FontWeight.SemiBold),
     Font(R.font.noto_sans_bold, FontWeight.Bold)
 )

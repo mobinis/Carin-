@@ -1,0 +1,14 @@
+workflow_file,job_id,triggers,runner,timeout_min,required_gate,skippable_or_masked,notes
+.github/workflows/repo-checks.yml,verify-agent-skills,"push(main/master), PR",ubuntu-latest,10,YES,git diff || true (L43),Skills + change_impact_planner + agent_guardrails
+.github/workflows/repo-checks.yml,verify-static-qa,"push(main/master), PR",ubuntu-latest,12,YES,NO,20/20 checks PASSED locally in Session D
+.github/workflows/native.yml,build-native-apk,"push(main/master/v*), PR, dispatch",ubuntu-latest,30,YES,skip_tests=true (dispatch only; sets tests_verified=false),"Checks identity, Room v5, no-WebView, signing"
+.github/workflows/native.yml,verify-android-test-compile,same as native.yml,ubuntu-latest,20,YES,skip_tests=true (dispatch only),Compiles :app:compileDebugAndroidTestKotlin
+.github/workflows/native.yml,publish-release,dispatch + publish_release=true,ubuntu-latest,10,MANUAL,gofile continue-on-error:true (L489),Blocks unless tests_verified==true & test compile ok
+.github/workflows/cairn-qa-emulator.yml,plan-and-guardrails,"push, PR, schedule(04:20 UTC), dispatch",ubuntu-latest,10,YES,git diff || true (L85),Same self-test suite as repo-checks
+.github/workflows/cairn-qa-emulator.yml,build-app-apk,same,ubuntu-latest,20,YES,report_gradle_errors || true (non-masking; exit $RC follows),Stamps APK identity manifest & SHA-256
+.github/workflows/cairn-qa-emulator.yml,build-test-apk,same,ubuntu-latest,20,YES,report_gradle_errors || true (non-masking; exit $RC follows),Stamps androidTest APK identity
+.github/workflows/cairn-qa-emulator.yml,android-static-and-jvm,same,ubuntu-latest,25,YES,report_gradle_errors || true (non-masking; exit $RC follows),Unit tests + JaCoCo + Lint + cairnQaReport
+.github/workflows/cairn-qa-emulator.yml,emulator-visual-exploration,same (after build-app-apk),ubuntu-latest,30,YES,NO,API 31 Monkey + visual QA lab
+.github/workflows/cairn-qa-emulator.yml,instrumentation-smoke,same (after APKs),ubuntu-latest,35,YES,NO,API 31 zero-Gradle ADB suite (--min-tests 80)
+.github/workflows/cairn-qa-emulator.yml,instrumentation-nightly-matrix,schedule/dispatch only,ubuntu-latest,35,SCHEDULE_ONLY,Skipped on PR/push (L509),API 34 (1.6x font) & API 35 (0.85x font)
+.github/workflows/cairn-qa-emulator.yml,publish-qa-lab,always() after all jobs,ubuntu-latest,10,YES,NO,Enforces truthful gate across 6 lanes + nightly

@@ -18,12 +18,12 @@
 | Unit test Kotlin files (measured) | `130` (`1,250` `@Test` annotations) | `EV-A-003` |
 | Instrumentation test files (measured) | `15` (`81` `@Test` annotations / `81` discovered methods) | `EV-A-003` |
 | Total Kotlin files syntax-checked | `393` (`0` heuristic traps) | `EV-A-003` |
-| Root Vite/React preview (`src/`) | Present (`src/App.tsx`, `package.json`, `vite.config.ts`) — **broken**: missing `./components/AppShell`, `./components/Modals`, `./state/useCairnStore` | `EV-A-021` |
+| Root Vite/React preview (`src/`) | Present (`src/App.tsx`, `package.json`, `vite.config.ts`) — **repaired at user request** (`src/components/{AppShell,CairnBrand,Modals}.tsx`, `src/state/useCairnStore.ts`); `tsc --noEmit` + Vite build pass. Still conflicts with `AGENTS.md` §1/§7 ("native-only repository"). | `EV-A-021` |
 | CI workflows | `.github/workflows/repo-checks.yml`, `native.yml`, `cairn-qa-emulator.yml` | `EV-A-020` |
 
-**Doc count drift detected vs live filesystem:**
+**Doc count drift & PDF copy discrepancy detected vs live filesystem:**
 - `docs/agent-control/01_PROJECT_STATE.md:28–29` reports `ui/screens = 61`, `ui/components = 22`. Actual live counts are **`ui/screens = 62`**, **`ui/components = 21`**, **`ui/theme = 4`**.
-- `docs/agent-control/00_READ_FIRST.md:28–30`, `01_PROJECT_STATE.md:19`, `02_SPEC_TRACEABILITY.md:4–6`, and `08_TEST_EVIDENCE.md:21` all stamp the canonical PDF as `SHA-256 verified: d5bb0d33...` (`9,818,343` bytes). **Actual bytes on disk are corrupted** (`16,924,681` bytes, `SHA-256: ac2376f2...`, `3,618,667` `U+FFFD` chars, `257/257` zlib streams failing).
+- `docs/agent-control/00_READ_FIRST.md:28–30`, `01_PROJECT_STATE.md:19`, `02_SPEC_TRACEABILITY.md:4–6`, and `08_TEST_EVIDENCE.md:21` all stamp the canonical PDF at `docs/spec/Cairn_Master_Manager_Specification.pdf` as `SHA-256 verified: d5bb0d33...` (`9,818,343` bytes). **Actual `docs/spec/` copy on disk is still corrupted** (`16,924,681` bytes, `SHA-256: ac2376f2...`, preserved untouched per §2.1). The **newly uploaded clean copy** at `public/assets/aistudio/Cairn_Master_Manager_Specification_9.79MB_d5bb0d33.pdf` **matches `9,818,343` bytes and SHA-256 `d5bb0d33...` exactly** (`EV-A-024`).
 
 ---
 
@@ -44,12 +44,12 @@
 
 | Command | Exit Code | Actual Result |
 |---|---|---|
-| `sha256sum docs/spec/Cairn_Master_Manager_Specification.pdf public/assets/aistudio/*.pdf` | `0` | Spec PDF (both copies identical): `ac2376f254394f04c8ed40f1a6c4737c32b9352e170847a37d875e81dbf1035c` (`16,924,681`B — **MISMATCH** vs `d5bb0d33...`). Campaign v2 PDF: `33dba8b33b7bf5690c25d33cb3a8d3d7338f0cff66902490eaa335fef8731ba5` (`1,099,178`B). |
+| `sha256sum public/assets/aistudio/Cairn_Master_Manager_Specification_9.79MB_d5bb0d33.pdf docs/spec/Cairn_Master_Manager_Specification.pdf` | `0` | Uploaded clean copy: **`d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a` (`9,818,343` B — EXACT MATCH)**. `docs/spec/` copy (preserved untouched): `ac2376f254394f04c8ed40f1a6c4737c32b9352e170847a37d875e81dbf1035c` (`16,924,681` B — corrupted MISMATCH). Campaign v2 PDF: `33dba8b33b7bf5690c25d33cb3a8d3d7338f0cff66902490eaa335fef8731ba5` (`1,099,178` B). |
 | `python3 .github/scripts/verify_agent_skills.py` | `0` | `OK: verified 16 skill files, 4 license files, and 3 workflow docs.` |
 | `python3 scripts/quality/validate-test-inventory.py` | `0` | `130` unit files (`1250` `@Test`), `15` androidTest files (`81` `@Test`, `81` discovered), `errors: []`. |
 | `python3 native/scripts/check_kotlin_syntax.py native/app/src` | `0` | `OK: 0 syntax/duplicate traps across 393 Kotlin file(s).` |
 | `python3 native/scripts/check_static_quality.py` | `0` | `OK: 0 static quality violations across 248 main, 130 unit test, and 15 androidTest file(s).` |
-| Python PDF binary/stream audit | `0` | `412` `/Type /Page`, `101` ASCII `/Title(...)`, `3,618,667` `U+FFFD` bytes, `0/257` zlib streams decompress cleanly. |
+| Python PDF binary/stream & duplicate-ref audit (`d5bb0d33` clean copy) | `0` | `412` ordered `/Type /Page`, `101` `/Title(...)` bookmarks, **`0` `U+FFFD` bytes**, **`206/206` ASCII85+FlateDecode**, **`10/10` FlateDecode**, **`40/40` valid JPEG** (`\xff\xd8...\xff\xd9`). Exact `/Contents` ref deduplication proven: `1–106 == 107–212` (`106/106`), `213–284 == 285–356` (`72/72`), `357–384 == 385–412` (`28/28`). |
 
 **Not executed (blocked):** `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleRelease`, API 31/34/35 instrumentation tests, ATF accessibility checks, Macrobenchmark/Perfetto profiling, remote GitHub Actions CI run inspection.
 
@@ -57,7 +57,7 @@
 
 ## 4. Prior Claimed Phases Snapshot (From `03_TASK_BOARD.md` & `06_AGENT_LEDGER.md`)
 
-- **Phase 0 (`TASK-0001` / `AGL-0001`):** Claimed audit complete + PDF SHA-256 verified → **Session A verdict: `PARTIALLY_IMPLEMENTED`** (PDF checksum claim is FALSE on disk).
+- **Phase 0 (`TASK-0001` / `AGL-0001`):** Claimed audit complete + PDF SHA-256 verified → **Session A verdict: `PARTIALLY_IMPLEMENTED`** (clean PDF `d5bb0d33...` is now verified via uploaded copy `EV-A-024`, **but** `docs/spec/Cairn_Master_Manager_Specification.pdf` on disk is still the corrupted `ac2376f2...` copy awaiting authorized replacement).
 - **Phase 0→1 Gate (`TASK-0002` / `AGL-0002`):** Local Tier 1 claimed `20/20 PASS`; CI blocked → **Session A verdict: `UNKNOWN_BLOCKED`**.
-- **Domain Gate (`TASK-0003` / `DEC-0018`):** User approved 16 `wl_*` canonical + 12 legacy `dom_*` bridge → **Session A verdict: `PARTIALLY_IMPLEMENTED`** (`GrowthHub` enum has exactly **14** entries — needs explicit confirmation against PDF "14 domains").
+- **Domain Gate (`TASK-0003` / `DEC-0018`):** User approved 16 `wl_*` canonical + 12 legacy `dom_*` bridge → **Session A verdict: `PARTIALLY_IMPLEMENTED`** (`GrowthHub` enum has exactly **14** entries; PDF p. 272/344 marks all 14 slots `SOURCE NAME REQUIRED` — needs explicit owner confirmation).
 - **Phases 1–8 (`TASK-0004`–`TASK-0011` / `AGL-0003`–`AGL-0010`):** All claimed `IMPLEMENTED_UNVERIFIED` awaiting GitHub Actions CI → **Session A independent code audit finds NONE are `VERIFIED_COMPLETE`**: 4 are `PARTIALLY_IMPLEMENTED` (Phases 2, 4, 6 + Phase 0/Decision Gate) and 5 are `IMPLEMENTED_NOT_VERIFIED` (Phases 1, 3, 5, 7, 8). See `sessions/A/A_PHASE_CLAIM_RECONCILIATION.csv` for line-by-line evidence.

@@ -1103,6 +1103,7 @@ fun TodayScreen(
         }
 
         // 3b. Optional Single Becoming Practice Today Card (max 1 item, hideable, snoozable, swappable, Low-Energy aware)
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "today-becoming-practice")) {
         item(key = "today-becoming-practice") {
             val becomingCandidate = remember(appState, today) {
                 BecomingEngine.pickTodayPracticeCandidate(appState, today)
@@ -1378,6 +1379,7 @@ fun TodayScreen(
                     }
                 }
             }
+        }
         }
 
         // 3c. Optional calm Post-Urge Follow-Up Card (suppressed on distress phrases & dismissible)
@@ -2576,7 +2578,7 @@ fun TodayScreen(
         }
 
         // 4c. Calm Fieldbook Practice & Guide Cues (never a centerpiece or streak pressure)
-        if (activeHomeTab == TodayHomeTab.PULSE) {
+        if (activeHomeTab == TodayHomeTab.PULSE && HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "fieldbook-today-cues")) {
         item(key = "fieldbook-today-cues") {
             val fieldbookCues = remember(appState.fieldbookGuides, appState.timeBlocks, today) {
                 FieldbookEngine.computeTodayFieldbookCues(appState, today)
@@ -2653,6 +2655,7 @@ fun TodayScreen(
 
         // 5. Life Toolkit Grid + Quick Access Grid (HUBS tab)
         if (activeHomeTab == TodayHomeTab.HUBS) {
+        if (HomeLayoutEngine.isSectionVisible(homeLayoutPrefs, "life-toolkit-grid")) {
         item(key = "life-toolkit-grid") {
             SanctuarySectionCard(
                 title = "Life Toolkit",
@@ -2733,6 +2736,7 @@ fun TodayScreen(
                     }
                 }
             }
+        }
         }
         item(key = "quick-access") {
             SanctuarySectionCard(

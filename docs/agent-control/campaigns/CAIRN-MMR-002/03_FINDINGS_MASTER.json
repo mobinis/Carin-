@@ -1,0 +1,265 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "reconciled_by": "Session F (Integrator & Remediation Manager)",
+  "date": "2026-12-28",
+  "canonical_pdf": {
+    "sha256": "d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a",
+    "bytes": 9818343,
+    "pages": 412,
+    "stage3_repo_replacement_authorized": true,
+    "prior_corrupted_sha256_preserved_in_history": "ac2376f254394f04c8ed40f1a6c4737c32b9352e170847a37d875e81dbf1035c"
+  },
+  "audit_sessions_completed": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G",
+    "F"
+  ],
+  "summary_counts": {
+    "total_canonical_findings": 19,
+    "P0": 1,
+    "P1": 4,
+    "P2": 11,
+    "P3": 3,
+    "stage3_applied_fixes": 4,
+    "verified_complete_phases": 0
+  },
+  "findings": [
+    {
+      "id": "MMR-F-001",
+      "aliases": [
+        "F-A-001",
+        "F-D-001",
+        "F-G-001",
+        "F-C-006"
+      ],
+      "severity": "P0",
+      "title": "No local .git/, JDK 17, Gradle, Android SDK 36, adb, emulator, or /dev/kvm",
+      "status": "BLOCKED_EXTERNAL",
+      "owner": "External CI / User"
+    },
+    {
+      "id": "MMR-F-002",
+      "aliases": [
+        "F-A-002"
+      ],
+      "severity": "P1",
+      "title": "docs/spec/ canonical PDF copy corrupted (ac2376f2...) while clean upload (d5bb0d33...) verified",
+      "status": "STAGE3_REPLACE_AUTHORIZED",
+      "owner": "Stage 3 Integrator"
+    },
+    {
+      "id": "MMR-F-003",
+      "aliases": [
+        "F-A-003",
+        "F-B-004",
+        "F-E-003"
+      ],
+      "severity": "P1",
+      "title": "LearningOsEngine & LearningHierarchyEngine 100% orphaned (0 callers, 0 tests)",
+      "status": "NEEDS_OWNER_DECISION (OQ-A-005)",
+      "owner": "Product Owner"
+    },
+    {
+      "id": "MMR-F-004",
+      "aliases": [
+        "F-A-004",
+        "F-E-001"
+      ],
+      "severity": "P1",
+      "title": "Zero androidTest coverage across all 6 Phase 1-8 engines",
+      "status": "BLOCKED_BY_CI",
+      "owner": "QA Wave"
+    },
+    {
+      "id": "MMR-F-005",
+      "aliases": [
+        "F-E-002",
+        "F-A-013",
+        "F-B-009",
+        "F-C-004"
+      ],
+      "severity": "P1",
+      "title": "Floating dock shows 'Home' while SanctuaryRoute.TODAY.label & 4 test suites (1 unit + 3 androidTest) assert 'Today'",
+      "status": "NEEDS_COORDINATED_CI_TEST_FIX",
+      "owner": "UI/QA Wave"
+    },
+    {
+      "id": "MMR-F-006",
+      "aliases": [
+        "F-B-001",
+        "F-C-002",
+        "F-E-004",
+        "OPT-018"
+      ],
+      "severity": "P2",
+      "title": "playSafeCueTone() releases ToneGenerator synchronously at 0ms in GrowthHubBodyAndMindMap.kt:123-129",
+      "status": "STAGE3_FIX_READY (IMPLEMENTED_UNVERIFIED after patch)",
+      "owner": "Stage 3 Integrator"
+    },
+    {
+      "id": "MMR-F-007",
+      "aliases": [
+        "F-B-002",
+        "F-A-008",
+        "OPT-006"
+      ],
+      "severity": "P2",
+      "title": "SelfCareHeroWidgetProvider.kt:38 uses unsupervised CoroutineScope(Dispatchers.IO)",
+      "status": "STAGE3_FIX_READY (IMPLEMENTED_UNVERIFIED after patch)",
+      "owner": "Stage 3 Integrator"
+    },
+    {
+      "id": "MMR-F-008",
+      "aliases": [
+        "F-D-003",
+        "F-E-005"
+      ],
+      "severity": "P2",
+      "title": "Silent git diff || true fallback in repo-checks.yml:43 and cairn-qa-emulator.yml:85",
+      "status": "STAGE3_FIX_READY",
+      "owner": "Stage 3 Integrator"
+    },
+    {
+      "id": "MMR-F-009",
+      "aliases": [
+        "F-B-003",
+        "F-C-001"
+      ],
+      "severity": "P2",
+      "title": "Type.kt maps Medium/SemiBold/Bold to identical bold TTF across 3 font families",
+      "status": "NEEDS_OWNER_DECISION (font weight choice)",
+      "owner": "UI Wave"
+    },
+    {
+      "id": "MMR-F-010",
+      "aliases": [
+        "F-A-005",
+        "F-B-006",
+        "F-C-003"
+      ],
+      "severity": "P2",
+      "title": "SanctuaryStatePanel has 0 screen callers in ui/screens/",
+      "status": "BLOCKED_BY_CI",
+      "owner": "UI Wave"
+    },
+    {
+      "id": "MMR-F-011",
+      "aliases": [
+        "F-A-006",
+        "F-B-007"
+      ],
+      "severity": "P2",
+      "title": "HomeLayoutEngine wires only 8 of 24 sections for hiding",
+      "status": "BLOCKED_BY_CI",
+      "owner": "Home Wave"
+    },
+    {
+      "id": "MMR-F-012",
+      "aliases": [
+        "F-A-007",
+        "F-B-005"
+      ],
+      "severity": "P2",
+      "title": "ProgressOsEngine retains UUID-only stubs and unused append*Idempotent helpers",
+      "status": "BLOCKED_BY_CI",
+      "owner": "Learn Wave"
+    },
+    {
+      "id": "MMR-F-013",
+      "aliases": [
+        "F-A-008"
+      ],
+      "severity": "P2",
+      "title": "Widget displays Lvl/coins/XP copy (tension with PDF Principle #5) + calls full getCurrentAppStateSync()",
+      "status": "NEEDS_OWNER_DECISION (OQ-A-006) + PERF",
+      "owner": "Product Owner / Perf Wave"
+    },
+    {
+      "id": "MMR-F-014",
+      "aliases": [
+        "F-G-002",
+        "F-G-005",
+        "F-G-006",
+        "F-D-008"
+      ],
+      "severity": "P2",
+      "title": "Missing Macrobenchmark, Baseline Profile, profileable variant, LeakCanary, Compose compiler metrics & CI Lane 7",
+      "status": "BLOCKED_BY_CI",
+      "owner": "Perf Wave"
+    },
+    {
+      "id": "MMR-F-015",
+      "aliases": [
+        "F-G-003"
+      ],
+      "severity": "P2",
+      "title": "8.99 MB uncompressed bundled fonts (5.25 MB) + nodpi JPEGs (3.74 MB)",
+      "status": "BLOCKED_BY_CI",
+      "owner": "Perf Wave"
+    },
+    {
+      "id": "MMR-F-016",
+      "aliases": [
+        "F-A-010"
+      ],
+      "severity": "P2",
+      "title": "Root Vite/React web preview contradicts AGENTS.md (repaired at user request)",
+      "status": "NEEDS_OWNER_DECISION (OQ-A-004)",
+      "owner": "Product Owner"
+    },
+    {
+      "id": "MMR-F-017",
+      "aliases": [
+        "F-A-012"
+      ],
+      "severity": "P2",
+      "title": "GrowthHub enum has 14 entries alongside 16 wl_* and 12 dom_* rosters; PDF pp.272/344 say SOURCE NAME REQUIRED",
+      "status": "NEEDS_OWNER_DECISION (OQ-A-003)",
+      "owner": "Product Owner"
+    },
+    {
+      "id": "MMR-F-018",
+      "aliases": [
+        "F-D-004",
+        "F-D-005",
+        "F-D-006",
+        "F-D-007"
+      ],
+      "severity": "P2",
+      "title": "CI hardening items: skip_tests manual flag, nightly-only API 34/35 matrix, unverified @v6/@v7/@v8 pins, Gofile mirror continue-on-error",
+      "status": "TRACKED_CI_WAVE",
+      "owner": "CI Wave"
+    },
+    {
+      "id": "MMR-F-019",
+      "aliases": [
+        "F-D-002",
+        "F-A-011",
+        "F-B-008",
+        "F-B-010"
+      ],
+      "severity": "P3",
+      "title": "Doc count drift (reconciled in Stage 3), F-D-002 correction (report_gradle_errors does NOT mask exit $RC), Room v5 0-FK protected invariant, 4,847L ViewModel hotspot",
+      "status": "RECONCILED_AND_TRACKED",
+      "owner": "Session F"
+    }
+  ],
+  "disputes_resolved": [
+    {
+      "topic": "report_gradle_errors.py ... || true masking failure (F-A-009 vs F-D-002)",
+      "resolution": "Session D wins with exact source proof: cairn-qa-emulator.yml lines 175, 241, 299 execute exit \"$RC\" immediately after report_gradle_errors.py, so Gradle failures are NOT masked."
+    },
+    {
+      "topic": "Safe single-line rename of SanctuaryRoute.TODAY.label (F-B-009 vs F-E-002)",
+      "resolution": "Session E wins with grep proof: 4 tests (Phase2NavigationAndHomeTest.kt:33 + 3 androidTest suites) still assert 'Today'. Do NOT rename unilaterally; coordinate code + tests + dock contentDesc in one CI-verified PR."
+    },
+    {
+      "topic": "DeviceProtectedAlarmStore.kt:453-459 primary-first read",
+      "resolution": "NOT a defect \u2014 documented Direct Boot safeguard against AndroidX core:1.15.0; preserved untouched per AGENTS.md \u00a75."
+    }
+  ]
+}

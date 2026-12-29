@@ -137,7 +137,7 @@ object HomeLayoutEngine {
             defaultTab = "NOW",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
-            hideWiredInUi = false,
+            hideWiredInUi = true,
             baseRank = 12,
             baseExplanation = "Shows at most one optional practice sized to your energy preference."
         ),
@@ -207,7 +207,7 @@ object HomeLayoutEngine {
             defaultTab = "PULSE",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
-            hideWiredInUi = false,
+            hideWiredInUi = true,
             baseRank = 33,
             baseExplanation = "Surfaces practical fieldbook steps saved locally for today's focus."
         ),
@@ -247,7 +247,7 @@ object HomeLayoutEngine {
             defaultTab = "HUBS",
             zone = HomeSectionZone.ADAPTIVE,
             hideable = true,
-            hideWiredInUi = false,
+            hideWiredInUi = true,
             baseRank = 41,
             baseExplanation = "One-tap access to local reflection, decision, and grounding tools."
         ),

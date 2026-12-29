@@ -1,0 +1,44 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "C",
+  "date": "2026-12-28",
+  "read_only_audit": true,
+  "findings": [
+    {
+      "id": "F-C-001",
+      "severity": "P2",
+      "title": "Type.kt maps Medium/SemiBold/Bold to identical bold TTF in 3 font families (alias of F-B-003)",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-C-002",
+      "severity": "P2",
+      "title": "playSafeCueTone() releases ToneGenerator synchronously at 0ms (alias of F-B-001)",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-C-003",
+      "severity": "P2",
+      "title": "SanctuaryStatePanel has 0 screen callers in ui/screens/ (alias of F-A-005)",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-C-004",
+      "severity": "P3",
+      "title": "Dock shows 'Home' while SanctuaryRoute.TODAY.label & 4 test suites still assert 'Today' (alias of F-B-009)",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-C-005",
+      "severity": "P2",
+      "title": "Zero AGSL/RenderEffect/3D infrastructure; 84 audio/90 haptic refs scattered across screens",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-C-006",
+      "severity": "P1",
+      "title": "Visual screenshots & ATF accessibility verification blocked locally (F-A-001)",
+      "confidence": "VERIFIED"
+    }
+  ]
+}

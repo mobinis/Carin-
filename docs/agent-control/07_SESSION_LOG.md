@@ -238,3 +238,26 @@
   - `python3 scripts/quality/validate-test-inventory.py`: **`130` unit (`1,250` `@Test`), `15` androidTest (`81` `@Test` / `81` discovered), `errors: []`**.
 - **Not Executed / Blocked:** Android Gradle compilation, unit tests (`:app:testDebugUnitTest`), Android Lint (`:app:lintDebug`), release R8 APK build (`:app:assembleRelease`), and API 34+ Accessibility Test Framework / emulator runs remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`). Phase 8 is honestly marked **`IMPLEMENTED_UNVERIFIED`** / **`PARTIALLY VERIFIED`** until GitHub Actions CI passes.
 
+
+
+---
+
+## 2026-12-28 — CAIRN-MMR-002 Full Campaign (Sessions A, B, C, D, E, G, F + Stage 3 Safe Fixes)
+
+- **Campaign hub:** `docs/agent-control/campaigns/CAIRN-MMR-002/` (all 7 session folders + master registers `00_`–`09_` complete and validated).
+- **Canonical PDF restored:** Replaced corrupted `docs/spec/Cairn_Master_Manager_Specification.pdf` (`ac2376f2...`, `16,924,681` B) with verified clean upload (`d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a`, `9,818,343` B, `412` pp.) per explicit owner approval; historical corrupted checksum preserved in `sessions/A/A_FINDINGS.json` & `03_FINDINGS_MASTER.json`.
+- **Stage 3 safe fixes applied:** `F-B-001` (`GrowthHubBodyAndMindMap.kt:123-129`, `IMPLEMENTED_UNVERIFIED`), `F-B-002` (`SelfCareHeroWidgetProvider.kt:38,94`, `IMPLEMENTED_UNVERIFIED`), `F-D-003` (`repo-checks.yml:43`, `cairn-qa-emulator.yml:85`), doc count/finding reconciliation (`01_PROJECT_STATE.md`, `05_FINDINGS_REGISTER.md`, `ENGINEERING_LESSONS.md` `EL-075`).
+- **Disputes resolved:** `report_gradle_errors.py || true` does NOT mask `exit "$RC"` (`F-D-002`); `SanctuaryRoute.TODAY.label` NOT renamed unilaterally because 4 tests assert `"Today"` (`F-E-002`); `DeviceProtectedAlarmStore.kt:453-459` safeguard untouched.
+- **Honest verdict:** `0 / 9` phases `VERIFIED_COMPLETE` until GitHub Actions CI runs on a Git-tracked copy (`F-A-001`).
+
+
+## 2026-12-28 — CAIRN-MMR-002 Remediation Wave (Safe Non-Protected Fixes Applied)
+
+- **Applied (`IMPLEMENTED_UNVERIFIED` for Kotlin runtime/compile):**
+  - `MMR-F-005`: Added `CairnUiTestDriver.selectPrimarySpace()`, migrated all 3 stale `androidTest` suites + `Phase2NavigationAndHomeTest.kt:33–37` to floating dock selectors, aligned `SanctuaryRoute.TODAY("today", "Home")`.
+  - `MMR-F-009` (`F-B-003`): Mapped `FontWeight.Medium` → `*_regular` across `CairnSerifFamily`, `CairnDisplaySerifFamily`, `CairnHumanistSansFamily` in `ui/theme/Type.kt`.
+  - `MMR-F-011` (`F-A-006`): Wired `HomeLayoutEngine.isSectionVisible` for `today-becoming-practice`, `fieldbook-today-cues`, and `life-toolkit-grid` in `TodayScreen.kt` + `HomeLayoutEngine.kt` (`8` → `11` wired; `weekly-quests-strip` preserved unwired per `HomeLayoutEngineTest.kt:94`).
+  - `MMR-F-004` (`F-A-004`): Added `CairnPhase1To8EnginesInstrumentationTest.kt` (`3` `@Test`s verifying contracts across all 6 Phase 1–8 engines).
+  - `MMR-F-014` (`F-D-008` static half): Added `scripts/quality/check_asset_budget.py` (+ `--self-test`) enforcing byte ceilings on `res/font/`, `res/drawable-nodpi/`, and `assets/sample_plugins/`, wired into `repo-checks.yml` and `cairn-qa-emulator.yml`.
+- **Static verification:** `22/22 PASS` (`394` Kotlin files clean, `130` unit / `1,250` `@Test`, `16` androidTest / `84` `@Test` discovered, `17/17` Node tests, asset budgets OK).
+- **Left untouched intentionally:** All `AGENTS.md` §5 protected invariants, `ProgressOsEngine.kt` (contract already tested by `ProgressOsEngineTest.kt`), root Vite web preview, and owner-decision items (`OQ-A-003`..`OQ-A-006`).

@@ -27,7 +27,7 @@ must live here, backed by verifiable repository evidence.
 | Original upload filename | `Cairn_Master_Manager_Specification_9.79MB.pdf` |
 | Page count | `412` |
 | File size | `9,818,343` bytes |
-| SHA-256 checksum | `d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a` |
+| SHA-256 checksum | `d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a` (verified & restored in `CAIRN-MMR-002` Stage 3; prior corrupted `ac2376f2...` copy record preserved in `campaigns/CAIRN-MMR-002/03_FINDINGS_MASTER.json`) |
 | Mutability | **READ-ONLY reference artifact.** Never edit in ordinary work. New approved revisions must be supplied as new versions with prior history preserved. |
 
 **Important PDF structure note (duplicate sections):**

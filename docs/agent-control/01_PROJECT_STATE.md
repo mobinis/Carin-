@@ -25,12 +25,12 @@
 | Category | Verified Count | Source |
 |---|---|---|
 | Main Kotlin files (`native/app/src/main`) | `248` | `python3 native/scripts/check_static_quality.py` (includes 11 pure Phase 1–8 engines/VM extensions/state primitives) |
-| — `ui/screens/` | `61` | Preserved UI screen count (`ui/components` +`3` in Phase 1–8: `SanctuaryStatePrimitives`, `HomeLayoutCustomizeDialog`, `YouPdfSanctuaryViews`) |
-| — `ui/components/` | `22` | `19` baseline + `3` added in Phases 1, 2, and 6 |
+| — `ui/screens/` | `62` | Verified live count (incl. `studio/`, reconciled in CAIRN-MMR-002) |
+| — `ui/components/` | `21` | Verified live count (reconciled in CAIRN-MMR-002) |
 | — Other `main` Kotlin files (`ui`, `domain`, `plugins`, `alarms`, `data`, root, `importexport`, `widget`) | `165` | `157` baseline + `8` domain/ViewModel files added in Phases 2–7 |
 | Unit test Kotlin files (`native/app/src/test`) | `130` (`1,250` `@Test` annotations) | `python3 scripts/quality/validate-test-inventory.py` |
-| Instrumentation test Kotlin files (`native/app/src/androidTest`) | `15` (`81` `@Test` annotations / `81` discovered methods) | `python3 scripts/quality/validate-test-inventory.py` |
-| Total Kotlin files checked for syntax | `393` (`248 + 130 + 15`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
+| Instrumentation test Kotlin files (`native/app/src/androidTest`) | `16` (`84` `@Test` annotations / `84` discovered methods) | `python3 scripts/quality/validate-test-inventory.py` |
+| Total Kotlin files checked for syntax | `394` (`248 + 130 + 16`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
 | Root `src/` (Vite/React import files) | `16` | Direct inspection (separate from `native/` Android app) |
 | Root web config files | `package.json` (24L), `vite.config.ts` (13L), `src/App.tsx` (208L) | Read in prior audit turn |
 | CI workflows | `3` (`.github/workflows/native.yml` 497L, `.github/workflows/cairn-qa-emulator.yml` 801L, `.github/workflows/repo-checks.yml` 101L) | Read in prior audit turn |

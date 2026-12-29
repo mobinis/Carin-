@@ -49,14 +49,14 @@ class CairnStateAwareExplorationAndA11yInstrumentationTest {
 
     @Test
     fun primaryRoutesHaveAccessibleLabelsAndValidPersistedInvariants() {
-        val primaryTabs = listOf("Today", "Plan", "Learn", "Vault", "You")
+        val primaryTabs = listOf("today", "plan", "learn", "vault", "you")
         val a11yDefects = mutableListOf<String>()
 
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilAtLeastOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
 
             for (tab in primaryTabs) {
-                composeRule.onNodeWithContentDescription(tab).performClick()
+                CairnUiTestDriver.selectPrimarySpace(composeRule, tab)
                 composeRule.waitForIdle()
 
                 val clickableNodes = composeRule

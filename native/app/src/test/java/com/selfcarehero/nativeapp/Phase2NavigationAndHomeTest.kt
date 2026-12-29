@@ -30,11 +30,13 @@ class Phase2NavigationAndHomeTest {
     fun bottomBarUsesFivePrimaryEnvironmentsAndPreservesRouteMapping() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
 
-        assertTrue(chrome.contains("""label = "Today""""))
-        assertTrue(chrome.contains("""label = "Plan""""))
-        assertTrue(chrome.contains("""label = "Learn""""))
-        assertTrue(chrome.contains("""label = "Vault""""))
-        assertTrue(chrome.contains("""label = "You""""))
+        assertTrue(chrome.contains("""Triple("Home","""))
+        assertTrue(chrome.contains("""Triple("Plan","""))
+        assertTrue(chrome.contains("""Triple("Learn","""))
+        assertTrue(chrome.contains("""Triple("Vault","""))
+        assertTrue(chrome.contains("""Triple("You","""))
+        assertTrue(chrome.contains("""testTag("floating_dock_toggle")"""))
+        assertTrue(chrome.contains("""testTag("space_dock_${space.navGroup.id}")"""))
         assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
         assertTrue(chrome.contains("CairnEditorialDivider()"))
         assertFalse(chrome.contains("""label = "Time Block""""))

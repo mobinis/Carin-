@@ -1,0 +1,7 @@
+finding_id,workflow_file,line,failure_class,root_cause_status,correction_plan
+F-D-001,ALL,—,environment/missing-toolchain,ROOT_CAUSE_CONFIRMED,Run remote GitHub Actions on Git-tracked copy
+F-D-003,repo-checks.yml; cairn-qa-emulator.yml,43; 85,workflow-logic,ROOT_CAUSE_CONFIRMED,Warn explicitly when git diff fails instead of silent empty fallback
+F-D-004,native.yml,15-19,workflow-input-risk,ROOT_CAUSE_CONFIRMED,Keep skip_tests blocked from publish-release (already enforced) & document clearly
+F-D-005,cairn-qa-emulator.yml,509,coverage-gap,ROOT_CAIRN_POLICY,Add optional PR label trigger or keep nightly documented as API 34/35 gate
+F-D-006,ALL,various,action-tag-risk,SYMPTOM_ONLY,Verify @v6/@v7/@v8 action tags on live GitHub Actions
+F-D-008,native.yml; cairn-qa-emulator.yml,—,missing-lane,ROOT_CAUSE_CONFIRMED,Add benchmark + APK size tracking lane in Wave 2

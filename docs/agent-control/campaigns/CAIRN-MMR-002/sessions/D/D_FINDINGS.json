@@ -1,0 +1,59 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "D",
+  "date": "2026-12-28",
+  "local_static_suite": {
+    "passed": 20,
+    "failed": 0
+  },
+  "findings": [
+    {
+      "id": "F-D-001",
+      "severity": "P0",
+      "title": "No local .git/JDK 17/Gradle/SDK/emulator/GitHub Actions access",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-D-002",
+      "severity": "P3",
+      "title": "Correction: report_gradle_errors || true in cairn-qa-emulator.yml is non-masking (exit $RC follows)",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-D-003",
+      "severity": "P2",
+      "title": "Silent git diff || true fallback in repo-checks.yml:43 and cairn-qa-emulator.yml:85",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-D-004",
+      "severity": "P2",
+      "title": "Manual skip_tests=true bypasses unit/lint/androidTest compile (publish-release remains blocked)",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-D-005",
+      "severity": "P2",
+      "title": "API 34/35 font-scale matrix runs nightly/dispatch only",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-D-006",
+      "severity": "P2",
+      "title": "Action tags (@v6/@v7/@v8) unverified against live GitHub runner",
+      "confidence": "SUSPECTED"
+    },
+    {
+      "id": "F-D-007",
+      "severity": "P3",
+      "title": "Optional Gofile mirror upload uses continue-on-error:true",
+      "confidence": "VERIFIED"
+    },
+    {
+      "id": "F-D-008",
+      "severity": "P2",
+      "title": "Missing Lane 7 performance/APK-size regression gate",
+      "confidence": "VERIFIED"
+    }
+  ]
+}

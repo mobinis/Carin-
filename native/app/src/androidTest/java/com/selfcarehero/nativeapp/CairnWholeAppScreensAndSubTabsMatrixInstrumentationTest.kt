@@ -432,7 +432,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 }
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
-                CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
+                CairnUiTestDriver.selectPrimarySpace(composeRule, "today")
                 CairnUiTestDriver.assertOnHomeToday(composeRule, "More Options -> '$target'")
             }
             // Restore Low-Energy Mode off cleanly (fails loudly if toggle disappeared)
@@ -733,7 +733,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
-                CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
+                CairnUiTestDriver.selectPrimarySpace(composeRule, "today")
                 CairnUiTestDriver.assertOnHomeToday(composeRule, "Quick Actions tile '$label'")
                 composeRule.waitForIdle()
             }

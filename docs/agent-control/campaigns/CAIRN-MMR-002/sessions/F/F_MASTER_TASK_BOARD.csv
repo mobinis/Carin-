@@ -1,0 +1,18 @@
+task_id,finding_id,priority,workstream,summary,owner,dependency,status
+MMR-PDF-001,MMR-F-002,P1,Baseline,Replace corrupted docs/spec PDF with verified d5bb0d33...,Stage 3,User approval (GRANTED),STAGE3_APPLY
+MMR-AUD-001,MMR-F-006,P2,Audio,Delay ToneGenerator.release() by 240ms in GrowthHubBodyAndMindMap.kt,Stage 3,None,STAGE3_APPLY
+MMR-WDG-001,MMR-F-007,P2,Widget,Use SupervisorJob()+Dispatchers.IO in SelfCareHeroWidgetProvider.kt,Stage 3,None,STAGE3_APPLY
+MMR-CI-001,MMR-F-008,P2,CI,Emit ::warning:: on git diff failure in repo-checks.yml & cairn-qa-emulator.yml,Stage 3,None,STAGE3_APPLY
+MMR-DOC-001,MMR-F-019,P3,Docs,Reconcile stale counts/findings in docs/agent-control/ & ENGINEERING_LESSONS.md,Stage 3,None,STAGE3_APPLY
+MMR-CI-002,MMR-F-001,P0,CI,Run GitHub Actions CI on Git-tracked repo & record run IDs,External/User,Git repo push,BLOCKED
+MMR-QA-001,MMR-F-005,P1,QA/UI,"Reconcile 'Today' vs 'Home' across dock, SanctuaryRoute.TODAY.label & 4 tests",QA/UI Wave,MMR-CI-002,BLOCKED
+MMR-QA-002,MMR-F-004,P1,QA,Add androidTest coverage for all 6 Phase 1-8 engines,QA Wave,MMR-CI-002,BLOCKED
+MMR-OWN-001,MMR-F-003,P1,Learn,Decide keep/wire/remove for orphaned LearningOsEngine & LearningHierarchyEngine,Product Owner,OQ-A-005,NEEDS_OWNER_DECISION
+MMR-OWN-002,MMR-F-017,P2,Domains,Confirm 14 GrowthHub vs 16 wl_* vs 12 dom_* roster mapping,Product Owner,OQ-A-003,NEEDS_OWNER_DECISION
+MMR-OWN-003,MMR-F-016,P2,Repo,Decide keep/update AGENTS.md vs remove Vite preview,Product Owner,OQ-A-004,NEEDS_OWNER_DECISION
+MMR-OWN-004,MMR-F-013,P2,Widget,Confirm widget Lvl/coins/XP copy vs PDF Principle #5,Product Owner,OQ-A-006,NEEDS_OWNER_DECISION
+MMR-UI-001,MMR-F-009,P2,UI,Fix Type.kt Medium/SemiBold bold-TTF aliasing across 3 families,UI Wave,Owner font choice,NEEDS_OWNER_DECISION
+MMR-UI-002,MMR-F-010,P2,UI,Adopt SanctuaryStatePanel across all 5 workspaces,UI Wave,MMR-CI-002,BLOCKED
+MMR-PERF-001,MMR-F-014,P2,Perf,"Add profileable benchmark build, profileinstaller, :macrobenchmark, LeakCanary, CI Lane 7",Perf Wave,MMR-CI-002,BLOCKED
+MMR-PERF-002,MMR-F-015,P2,Perf,Convert 4 nodpi JPEGs (3.74MB) to WebP & evaluate font subsetting (5.25MB),Perf Wave,MMR-PERF-001,BLOCKED
+MMR-ARCH-001,MMR-F-019,P2,Arch,"Incrementally decompose 4,847L SanctuaryViewModel.kt",Arch Wave,MMR-CI-002 + metrics,BLOCKED

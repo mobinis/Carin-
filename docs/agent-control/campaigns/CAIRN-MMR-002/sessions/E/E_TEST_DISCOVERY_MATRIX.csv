@@ -1,0 +1,17 @@
+suite_id,path,test_annotation_count,coverage_focus,local_execution_status
+AT-01,AndroidKeystoreAndRoomInstrumentationTest.kt,3,Keystore + Room v5 encryption & round-trip,NOT_RUN (F-A-001)
+AT-02,CairnAggressiveEmulatorChaosInstrumentationTest.kt,6,"Aggressive chaos, rotation, rapid input, recovery",NOT_RUN (F-A-001)
+AT-03,CairnAiGatewayPermissionAndTransportInstrumentationTest.kt,6,"AI Gateway permissions, loopback transport, SSRF guards",NOT_RUN (F-A-001)
+AT-04,CairnEndToEndJourneysInstrumentationTest.kt,5,End-to-end user journeys,NOT_RUN (F-A-001)
+AT-05,CairnPersistenceMigrationAndRecoveryInstrumentationTest.kt,7,"Room migration, corrupt vault recovery, Direct Boot",NOT_RUN (F-A-001)
+AT-06,CairnPinAlarmsAndWorkersInstrumentationTest.kt,4,"PIN lock, AlarmManager, WorkManager persistence",NOT_RUN (F-A-001)
+AT-07,CairnPinAndHomeInstrumentationTest.kt,2,PIN unlock & Home redaction,NOT_RUN (F-A-001)
+AT-08,CairnShareAndResourceImportInstrumentationTest.kt,3,Share intents & resource import validation,NOT_RUN (F-A-001)
+AT-09,CairnStateAwareExplorationAndA11yInstrumentationTest.kt,1,State-aware crawl (NOTE: asserts 'Today' L52!),NOT_RUN / WATCH_TODAY_LABEL
+AT-10,CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.kt,11,"Receivers, widget spoofed actions, a11y (NOTE: asserts 'Today' L62,184!)",NOT_RUN / WATCH_TODAY_LABEL
+AT-11,CairnWholeAppDataAndPersistenceVariationsInstrumentationTest.kt,14,Data variations & TodayNavigationEngine,NOT_RUN (F-A-001)
+AT-12,CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt,19,"All screens/sub-tabs matrix (NOTE: clicks 'Today' L435,736!)",NOT_RUN / WATCH_TODAY_LABEL
+AT-UTIL-1,testutil/CairnUiTestDriver.kt,0,Shared Compose UI driver helper,N/A (helper)
+AT-UTIL-2,testutil/InstrumentationTestHelpers.kt,0,Shared fixture/state helper,N/A (helper)
+AT-UTIL-3,testutil/LocalLoopbackHttpServer.kt,0,Local loopback HTTP fixture for AI transport tests,N/A (helper)
+UT-ALL,native/app/src/test/**/*.kt (130 files),1250,JVM + Robolectric unit tests (0 @Ignore/@Disabled),NOT_RUN (F-A-001)

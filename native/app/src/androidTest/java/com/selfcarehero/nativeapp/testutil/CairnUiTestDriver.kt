@@ -59,6 +59,24 @@ object CairnUiTestDriver {
         rule.waitForIdle()
     }
 
+    /**
+     * Navigates between Cairn's five primary spaces via the compact floating expandable dock.
+     * Matches CairnEndToEndJourneysInstrumentationTest.openSpaceFromDock() and avoids
+     * stale static-tab contentDescription selectors retired in Phase 1.
+     */
+    fun selectPrimarySpace(rule: ComposeTestRule, navGroupId: String, timeoutMs: Long = 6_000L) {
+        val dockToggle = androidx.compose.ui.test.hasTestTag("floating_dock_toggle")
+        val expandedDock = androidx.compose.ui.test.hasTestTag("expanded_space_dock")
+        val targetTile = androidx.compose.ui.test.hasTestTag("space_dock_$navGroupId")
+        rule.waitUntilAtLeastOneExists(dockToggle, timeoutMillis = timeoutMs)
+        rule.onNode(dockToggle).performClick()
+        rule.waitUntilAtLeastOneExists(expandedDock, timeoutMillis = timeoutMs)
+        rule.waitUntilAtLeastOneExists(targetTile, timeoutMillis = timeoutMs)
+        rule.onNode(targetTile).performClick()
+        rule.waitUntilDoesNotExist(expandedDock, timeoutMillis = timeoutMs)
+        rule.waitForIdle()
+    }
+
     fun hasRole(role: Role): SemanticsMatcher {
         return SemanticsMatcher("Role == $role") { node ->
             node.config.getOrNull(SemanticsProperties.Role) == role

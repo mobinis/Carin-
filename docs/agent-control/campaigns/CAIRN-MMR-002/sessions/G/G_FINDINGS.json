@@ -1,0 +1,57 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "G",
+  "date": "2026-12-28",
+  "read_only_audit": true,
+  "asset_totals_bytes": {
+    "res_font_14_files": 5249940,
+    "res_drawable_nodpi_4_jpegs": 3738597,
+    "res_drawable_xml": 2736,
+    "assets_sample_plugins": 21970,
+    "proguard_rules": 3549
+  },
+  "findings": [
+    {
+      "id": "F-G-001",
+      "severity": "P0",
+      "title": "No local hardware, emulator, JDK 17, or runtime profiler available",
+      "confidence": "VERIFIED",
+      "disposition": "BLOCKED"
+    },
+    {
+      "id": "F-G-002",
+      "severity": "P1",
+      "title": "Zero Macrobenchmark, Baseline Profile, Startup Profile, profileable build type, or LeakCanary setup",
+      "confidence": "VERIFIED",
+      "disposition": "APPLY_AFTER_PREREQUISITE"
+    },
+    {
+      "id": "F-G-003",
+      "severity": "P2",
+      "title": "8.99 MB uncompressed bundled fonts (5.25 MB) + nodpi JPEGs (3.74 MB) with no APK-size CI gate",
+      "confidence": "VERIFIED",
+      "disposition": "APPLY_AFTER_PREREQUISITE"
+    },
+    {
+      "id": "F-G-004",
+      "severity": "P2",
+      "title": "getCurrentAppStateSync() called 25 times across 6 main files incl. AppWidgetProvider",
+      "confidence": "VERIFIED",
+      "disposition": "MEASURE_MORE"
+    },
+    {
+      "id": "F-G-005",
+      "severity": "P2",
+      "title": "No Compose compiler stability/skipping metrics configured for 4,847L ViewModel + 62 screens",
+      "confidence": "VERIFIED",
+      "disposition": "APPLY_AFTER_PREREQUISITE"
+    },
+    {
+      "id": "F-G-006",
+      "severity": "P2",
+      "title": "No Room EXPLAIN QUERY PLAN benchmarks for 13-table v5 schema (0 FKs, 0 indexes on state_vault/companion_stores)",
+      "confidence": "VERIFIED",
+      "disposition": "MEASURE_MORE"
+    }
+  ]
+}

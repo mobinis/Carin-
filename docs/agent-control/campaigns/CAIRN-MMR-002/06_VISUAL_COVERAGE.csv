@@ -1,0 +1,17 @@
+screen_id,space,route_or_tab,pdf_pages,source_area,density_mode,shader_tier,state_panel_adopted,screenshots_verified,status
+SCR-SHELL,Global,Floating Dock + Create + Search + Notifications,225-226 / 297-298,ui/components/AppShellChrome.kt,Global,STATIC_OR_REDUCED,NO,NO (F-A-001),DOCK_LABEL_MISMATCH
+SCR-HOME,Home,TODAY ('today'),232-234 / 304-306,ui/screens/TodayScreen.kt,Comfortable/Compact/Spacious,REDUCED (ambient header only),NO,NO,8/24_SECTIONS_HIDE_WIRED
+SCR-PLAN-CAL,Plan,PLAN -> Calendar,235-237 / 307-309,ui/screens/PlanSectionViews.kt,Precision,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-PLAN-TL,Plan,TIME_BLOCK -> Timeline,238-241 / 310-313,ui/screens/TimeBlocking*.kt,Precision,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-PLAN-TASK,Plan,PLAN -> Tasks / Projects / Roadmap / Insights,242-246 / 314-318,ui/screens/Plan*.kt,Precision,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-LEARN,Learn,LEARN (7 studio areas),247-255 / 319-327,ui/screens/Learn*.kt,Editorial,REDUCED (header only),NO,NO,ORPHAN_ENGINES_F-A-003
+SCR-VAULT,Vault,VAULT (7 areas + Knowledge Map),256-262 / 328-334,ui/screens/Vault*.kt,Archival / Spatial,REDUCED (map aura only),NO,NO,UNVERIFIED_VISUAL
+SCR-YOU,You,YOU (Understand/Care/Connect/Develop/Evidence),263-272 / 335-344,"ui/screens/You*.kt, GrowthHubBodyAndMindMap.kt",Sanctuary,REDUCED (breathing/header),NO,NO,AUDIO_BUG_F-B-001
+SCR-REFLECT,You/Vault,REFLECT ('reflect'),264-265 / 336-337,ui/screens/ReflectScreen.kt,Calm reading,STATIC_ONLY,NO,NO,PRIVACY_VERIFIED_STATIC
+SCR-URGE,You,URGE ('urge'),266 / 338,ui/screens/Urge*.kt,Calm intervention,REDUCED (breathing stone),NO,NO,INFINITE_TRANSITION_AUDIT
+SCR-GROWTH,You/Learn,"GROWTH ('growth', 14 GrowthHub tabs)",272 / 344,ui/screens/GrowthScreen.kt,Mixed,STATIC_ONLY,NO,NO,14_DOMAIN_NUANCE_OQ-A-003
+SCR-INSIGHTS,Plan/You,INSIGHTS ('insights'),246 / 318,ui/screens/Insights*.kt,Analytical,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-REMINDERS,System,REMINDERS ('reminders'),226 / 298,ui/screens/Reminders*.kt,Functional,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-SETTINGS,System,SETTINGS ('settings'),229-231 / 301-303,ui/screens/Settings*.kt,Functional,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-PLUGINS,System,PLUGINS / PLUGIN_EDITOR / PLUGIN_DETAIL,Legacy extension,ui/screens/studio/*,Studio,STATIC_ONLY,NO,NO,UNVERIFIED_VISUAL
+SCR-WIDGET,System,SelfCareHeroWidgetProvider (XML),N/A,widget/SelfCareHeroWidgetProvider.kt,Compact,STATIC_ONLY,N/A,NO,COPY_OQ-A-006_SCOPE_F-B-002

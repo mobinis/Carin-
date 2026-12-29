@@ -12,14 +12,32 @@
   "canonical_pdf_check": {
     "expected_bytes": 9818343,
     "expected_sha256": "d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a",
-    "actual_bytes": 16924681,
-    "actual_sha256": "ac2376f254394f04c8ed40f1a6c4737c32b9352e170847a37d875e81dbf1035c",
-    "page_count_reported_by_gs": 412,
-    "utf8_replacement_char_count": 3618667,
-    "zlib_streams_ok": 0,
-    "zlib_streams_failed": 257,
-    "ascii_titles_intact": 101,
-    "matches_expected": false
+    "uploaded_clean_copy": {
+      "path": "public/assets/aistudio/Cairn_Master_Manager_Specification_9.79MB_d5bb0d33.pdf",
+      "actual_bytes": 9818343,
+      "actual_sha256": "d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a",
+      "matches_expected": true,
+      "ordered_page_count": 412,
+      "unique_content_objects_duplicated_twice": 206,
+      "utf8_replacement_char_count": 0,
+      "ascii85_flate_streams_ok": "206/206",
+      "flate_streams_ok": "10/10",
+      "jpeg_streams_valid": "40/40",
+      "ascii_titles_intact": 101,
+      "evidence_id": "EV-A-024"
+    },
+    "repo_docs_spec_copy": {
+      "path": "docs/spec/Cairn_Master_Manager_Specification.pdf",
+      "actual_bytes": 16924681,
+      "actual_sha256": "ac2376f254394f04c8ed40f1a6c4737c32b9352e170847a37d875e81dbf1035c",
+      "matches_expected": false,
+      "preserved_untouched_per_section_2_1": true,
+      "utf8_replacement_char_count": 3618667,
+      "zlib_streams_failed": 257,
+      "evidence_id": "EV-A-002"
+    },
+    "matches_expected": true,
+    "repo_copy_requires_authorized_replacement": true
   },
   "findings": [
     {
@@ -36,10 +54,10 @@
     },
     {
       "id": "F-A-002",
-      "evidence_id": "EV-A-002",
-      "severity": "P0",
-      "category": "verified defect",
-      "title": "Canonical 412-page specification PDF is binary-corrupted and fails SHA-256 verification",
+      "evidence_id": "EV-A-002 / EV-A-024",
+      "severity": "P1",
+      "category": "version discrepancy",
+      "title": "docs/spec/ canonical PDF copy remains corrupted (ac2376f2...) while clean upload (d5bb0d33...) is now verified",
       "source_paths": [
         "docs/spec/Cairn_Master_Manager_Specification.pdf",
         "public/assets/aistudio/Cairn_Master_Manager_Specification_9.79MB_d5bb0d33.pdf",
@@ -47,10 +65,10 @@
         "docs/agent-control/01_PROJECT_STATE.md",
         "docs/agent-control/08_TEST_EVIDENCE.md"
       ],
-      "root_cause": "Binary PDF streams appear to have undergone UTF-8 text re-encoding, injecting 3,618,667 U+FFFD replacement characters and expanding the file from 9,818,343 to 16,924,681 bytes. Prior docs erroneously stamped 'SHA-256 verified'.",
-      "impact": "257/257 zlib streams fail decompression; Ghostscript extracts 0 bytes of text. Full visual/text inspection of all 412 pages is blocked until uncorrupted bytes are supplied.",
+      "root_cause": "The repository copy at docs/spec/Cairn_Master_Manager_Specification.pdf was corrupted (16,924,681 B, ac2376f2..., 3,618,667 U+FFFD chars). A clean matching copy (9,818,343 B, d5bb0d33...) has now been uploaded to public/assets/aistudio/ and verified across all 412 pages (206/206 A85+Flate, 10/10 Flate, 40/40 JPEG, 0 U+FFFD).",
+      "impact": "Read-audit is now UNBLOCKED via EV-A-024, but docs/spec/Cairn_Master_Manager_Specification.pdf still mismatches prior SHA-256 claims until authorized replacement occurs per CAIRN-MMR-002 §2.1.",
       "confidence": "VERIFIED",
-      "repair_candidate": "User supplies uncorrupted binary copy matching SHA-256 d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a; do not silently overwrite until verified."
+      "repair_candidate": "Upon explicit owner approval, replace docs/spec/Cairn_Master_Manager_Specification.pdf with the verified d5bb0d33... copy and re-verify checksum."
     },
     {
       "id": "F-A-003",
@@ -165,13 +183,13 @@
       "id": "F-A-010",
       "evidence_id": "EV-A-021",
       "severity": "P2",
-      "category": "verified defect",
-      "title": "Root Vite/React web preview contradicts AGENTS.md and is missing imported modules",
-      "source_paths": ["src/App.tsx", "package.json", "vite.config.ts", "AGENTS.md"],
-      "root_cause": "AGENTS.md claims root web preview was removed in Phase 2, yet src/ exists on disk; src/App.tsx imports ./components/AppShell, ./components/Modals, and ./state/useCairnStore which do not exist.",
-      "impact": "Ambiguous repo target and broken web preview entrypoint.",
+      "category": "policy conflict",
+      "title": "Root Vite/React web preview contradicts AGENTS.md (imports subsequently repaired at user request)",
+      "source_paths": ["src/App.tsx", "src/components/AppShell.tsx", "src/components/CairnBrand.tsx", "src/components/Modals.tsx", "src/state/useCairnStore.ts", "package.json", "vite.config.ts", "AGENTS.md"],
+      "root_cause": "AGENTS.md §1/§7 claim the root web preview was removed in Phase 2, yet src/ exists on disk. Missing preview modules reported by Vite were subsequently restored at explicit user request and now pass tsc --noEmit and Vite build on port 3000.",
+      "impact": "Ambiguous dual-target repository policy (native Android primary vs live web preview in AI Studio host).",
       "confidence": "VERIFIED",
-      "repair_candidate": "Owner decides whether to remove root src/ per AGENTS.md or restore missing web preview modules for AI Studio hosting."
+      "repair_candidate": "Owner decides whether to keep root web preview for AI Studio hosting (and update AGENTS.md) or remove it per AGENTS.md §1/§7."
     },
     {
       "id": "F-A-011",
@@ -199,7 +217,7 @@
         "native/app/src/main/java/com/selfcarehero/nativeapp/domain/WholeLifeDomainCatalog.kt",
         "native/app/src/main/java/com/selfcarehero/nativeapp/domain/Models.kt"
       ],
-      "root_cause": "PDF repeatedly mandates preserving '14 existing Growth Lab domains'. DEC-0018 approved 16 wl_* as canonical + 12 dom_* legacy bridge, while enum class GrowthHub in SanctuaryViewModel.kt literally has 14 entries.",
+      "root_cause": "PDF repeatedly mandates preserving '14 existing Growth Lab domains', and clean PDF pp. 272/344 explicitly mark all 14 slots 'SOURCE NAME REQUIRED'. DEC-0018 approved 16 wl_* as canonical + 12 dom_* legacy bridge, while enum class GrowthHub in SanctuaryViewModel.kt literally has 14 entries.",
       "impact": "Ambiguity on whether PDF's '14' refers to GrowthHub entries vs WholeLifeDomainCatalog.",
       "confidence": "VERIFIED",
       "repair_candidate": "Confirm explicitly with user in Session F while preserving all 16 wl_*, 12 dom_*, and 14 GrowthHub entries."

@@ -1,0 +1,4 @@
+check,before_status,after_status,notes
+verify-static-qa (20 checks),UNKNOWN_UNRUN,PASS_LOCAL_20_OF_20,Executed directly in Session D (rc=0)
+git diff silent fallback,SILENT_EMPTY_FALLBACK,FIX_PROPOSED_MMR_CI_001,Will emit explicit warning
+Android Gradle / Emulator CI,BLOCKED_NO_TOOLCHAIN,BLOCKED_NO_TOOLCHAIN,Requires GitHub Actions runner
