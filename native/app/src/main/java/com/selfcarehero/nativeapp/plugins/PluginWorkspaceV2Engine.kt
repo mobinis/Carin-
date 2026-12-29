@@ -62,6 +62,9 @@ object PluginWorkspacePermissionBroker {
         val clean = capabilityId.trim().lowercase()
         if (clean.isBlank()) return true
         if (PluginWorkspaceCapability.fromId(clean) != null) return false
+        // EXT-T3: recognized canonical ids (e.g. cairn.storage) are not hard-denied;
+        // authorization still requires an actual grant (see isAuthorized).
+        if (ExtensionCapabilityRegistry.isCanonicalAllowed(clean)) return false
         return hardDeniedCapabilityPrefixes.any { prefix ->
             clean == prefix || clean.startsWith(prefix) || clean.contains(prefix)
         } || PluginWorkspaceCapability.fromId(clean) == null
@@ -88,8 +91,11 @@ object PluginWorkspacePermissionBroker {
         requiredCapability: String
     ): Boolean {
         if (isHardDenied(requiredCapability)) return false
-        if (pkg != null && requiredCapability !in pkg.requestedCapabilities) return false
-        return requiredCapability in grantedCapabilities
+        if (pkg != null && requiredCapability !in pkg.requestedCapabilities &&
+            ExtensionCapabilityRegistry.canonicalIdForLegacy(requiredCapability) !in
+                pkg.requestedCapabilities.map { ExtensionCapabilityRegistry.canonicalIdForLegacy(it) }
+        ) return false
+        return ExtensionCapabilityRegistry.grantsCover(grantedCapabilities, requiredCapability)
     }
 
     fun isAuthorized(
@@ -99,7 +105,7 @@ object PluginWorkspacePermissionBroker {
         if (isHardDenied(requiredCapability)) {
             return false to "Permission '$requiredCapability' is blocked by Cairn safety policy."
         }
-        return if (requiredCapability in grantedCapabilities) {
+        return if (ExtensionCapabilityRegistry.grantsCover(grantedCapabilities, requiredCapability)) {
             true to "Authorized"
         } else {
             false to "Plugin does not have '$requiredCapability' permission granted."

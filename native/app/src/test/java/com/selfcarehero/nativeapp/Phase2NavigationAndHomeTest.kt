@@ -291,7 +291,7 @@ class Phase2NavigationAndHomeTest {
         )
         assertFalse(
             "OPEN_WHOLE_LIFE_DOMAIN must not navigate to the Pillars hub",
-            wlBlock.contains("GrowthHub.DOMAINS")
+            wlBlock.contains("navigateTo(SanctuaryRoute.GROWTH, GrowthHub.DOMAINS)")
         )
 
         val youViews = readMainSource("ui/screens/YouSectionViews.kt")

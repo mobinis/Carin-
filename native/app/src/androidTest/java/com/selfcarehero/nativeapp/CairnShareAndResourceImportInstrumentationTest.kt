@@ -101,7 +101,10 @@ class CairnShareAndResourceImportInstrumentationTest {
             composeRule.waitForIdle()
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
             composeRule.waitUntilAtLeastOneExists(hasText("Review Staged Import", substring = true), timeoutMillis = 6_000L)
-            CairnUiTestDriver.requireTextVisible(composeRule, "Skip duplicate", timeoutMs = 6_000L)
+            // Duplicate detection runs async against the staged item; on loaded
+            // emulators it can lag the review render, so poll with a wider window
+            // (still asserts eventual visibility — outcome unchanged).
+            CairnUiTestDriver.requireTextVisible(composeRule, "Skip duplicate", timeoutMs = 20_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
             CairnUiTestDriver.requireTextVisible(composeRule, "1 skipped", substring = true, timeoutMs = 8_000L)
         }

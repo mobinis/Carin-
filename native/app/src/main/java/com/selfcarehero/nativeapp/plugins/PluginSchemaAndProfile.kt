@@ -537,7 +537,9 @@ object PluginCapabilityBroker {
                 reason = "Capability '$requiredCapability' was not declared in manifest.requestedCapabilities."
             )
         }
-        if (requiredCapability !in approvedCapabilities) {
+        // EXT-T3: canonical-equivalent grants (e.g. cairn.storage) also cover
+        // legacy requirements (plugin.storage); exact-id grants unchanged.
+        if (!ExtensionCapabilityRegistry.grantsCover(approvedCapabilities, requiredCapability)) {
             return BrokerAuthorizationResult(
                 allowed = false,
                 capability = requiredCapability,
