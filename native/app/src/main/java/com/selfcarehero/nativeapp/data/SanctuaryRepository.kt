@@ -751,7 +751,8 @@ class SanctuaryRepository(
     suspend fun commitValidatedImport(
         validation: BackupValidationResult,
         saveHealthySnapshot: (suspend (AppState) -> Result<Long>)? = null,
-        preserveUnreadableVault: (suspend (StateVaultEntity) -> Result<VaultSafeguardStatus.RawVaultPreserved>)? = null
+        preserveUnreadableVault: (suspend (StateVaultEntity) -> Result<VaultSafeguardStatus.RawVaultPreserved>)? = null,
+        restoreExtensions: ((com.selfcarehero.nativeapp.domain.ExportedExtensionBundle) -> Result<Unit>)? = null
     ): Result<AppState> {
         val parsed = validation.parsedState
         if (!validation.valid || parsed == null) {
@@ -762,7 +763,7 @@ class SanctuaryRepository(
                 IllegalArgumentException("Backup integrity checksum mismatch. Import rejected to protect your vault.")
             )
         }
-        return if (saveHealthySnapshot != null || preserveUnreadableVault != null) {
+        val importResult = if (saveHealthySnapshot != null || preserveUnreadableVault != null) {
             replaceVaultWithSafeguard(
                 nextState = parsed,
                 importSource = validation.sourceFormat,
@@ -804,6 +805,16 @@ class SanctuaryRepository(
                 Result.success(secured)
             }
         }
+        // EXT-T10: restore extension files only after vault import succeeds.
+        // Never auto-activates: caller is responsible for staging/revalidation.
+        val ext = validation.extensionBundle
+        if (importResult.isSuccess && ext != null && ext.included && restoreExtensions != null) {
+            val extResult = restoreExtensions(ext)
+            if (extResult.isFailure) {
+                return Result.failure(extResult.exceptionOrNull() ?: IllegalStateException("Extension restore failed."))
+            }
+        }
+        return importResult
     }
 
     suspend fun buildNativeExportJson(): String {

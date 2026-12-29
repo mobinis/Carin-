@@ -181,12 +181,13 @@ object EncryptedBackupCodec {
         state: AppState,
         passphrase: String,
         iterations: Int = PBKDF2_ITERATIONS,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        extensions: ExportedExtensionBundle? = null
     ): ByteArray {
         require(passphrase.length >= 6) { "Archive backup passphrase must be at least 6 characters" }
         require(iterations in 1_000..2_000_000) { "Invalid PBKDF2 iteration count" }
 
-        val payload = BackupEngine.createExportPayload(state, variantId = "native_scb", nowMs = nowMs)
+        val payload = BackupEngine.createExportPayload(state, variantId = "native_scb", nowMs = nowMs, extensions = extensions)
         val payloadJson = SanctuaryJson.encodeToString(payload).toByteArray(StandardCharsets.UTF_8)
         require(payloadJson.size <= MAX_BACKUP_BYTES) { "Export exceeds maximum backup limit (${MAX_BACKUP_BYTES / (1024 * 1024)} MiB)." }
 

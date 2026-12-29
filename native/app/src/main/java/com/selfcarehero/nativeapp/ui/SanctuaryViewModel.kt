@@ -2106,10 +2106,95 @@ class SanctuaryViewModel(
         )
     }
 
+    private fun restoreExtensionBundleToStaging(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): Result<Unit> = runCatching {
+        val files = com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle)
+        if (files.isEmpty()) return@runCatching
+        val base = application.filesDir
+        val allowedRoots = listOf("cairn_plugins_v1/", "cairn_plugins_v2/", "cairn_extensions_v3/")
+        files.forEach { (rel, bytes) ->
+            val clean = rel.replace('\\', '/').trim().trimStart('/')
+            if (clean.isBlank() || clean.contains("..")) return@forEach
+            if (allowedRoots.none { clean.startsWith(it) }) return@forEach
+            val target = java.io.File(base, clean)
+            val basePath = base.canonicalPath + java.io.File.separator
+            val targetPath = target.canonicalPath
+            if (!targetPath.startsWith(basePath)) return@forEach
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+        }
+        // EXT-T10: never auto-activate restored extensions.
+        disableRestoredExtensionRegistries()
+    }
+
+    private fun disableRestoredExtensionRegistries() {
+        // V2 registry
+        runCatching {
+            val regFile = java.io.File(application.filesDir, "cairn_plugins_v2/registry.json")
+            if (regFile.exists()) {
+                val raw = regFile.readText()
+                val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
+                    com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), raw
+                )
+                val disabled = reg.copy(plugins = reg.plugins.map { it.copy(enabled = false) })
+                regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
+                    com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), disabled
+                ))
+            }
+        }
+        // V3 registry
+        runCatching {
+            val regFile = java.io.File(application.filesDir, "cairn_extensions_v3/registry.json")
+            if (regFile.exists()) {
+                val raw = regFile.readText()
+                val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
+                    com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), raw
+                )
+                val disabled = reg.copy(extensions = reg.extensions.map { it.copy(enabled = false) })
+                regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
+                    com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), disabled
+                ))
+            }
+        }
+        // V1 registry
+        runCatching {
+            val regFile = java.io.File(application.filesDir, "cairn_plugins_v1/registry.json")
+            if (regFile.exists()) {
+                val raw = regFile.readText()
+                val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
+                    com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), raw
+                )
+                val disabled = reg.copy(plugins = reg.plugins.map { it.copy(lifecycleState = com.selfcarehero.nativeapp.plugins.PluginLifecycleState.INSTALLED.id) })
+                regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
+                    com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), disabled
+                ))
+            }
+        }
+    }
+
+    private fun collectExtensionFilesForBackup(): Map<String, ByteArray> {
+        val roots = listOf("cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3")
+        val out = linkedMapOf<String, ByteArray>()
+        val base = application.filesDir
+        roots.forEach { rootName ->
+            val root = java.io.File(base, rootName)
+            if (!root.exists() || !root.isDirectory) return@forEach
+            root.walkTopDown().filter { it.isFile }.forEach { file ->
+                val rel = runCatching { file.relativeTo(base).invariantSeparatorsPath }.getOrNull() ?: return@forEach
+                // Never export transient caches; keep packages/state/registries.
+                if (rel.endsWith(".tmp") || rel.contains("/cache/")) return@forEach
+                runCatching { out[rel] = file.readBytes() }
+            }
+        }
+        return out
+    }
+
     private suspend fun buildUnifiedExportJson(base: AppState? = null): String {
         val current = base ?: repository.getCurrentAppStateSync()
         val unified = buildUnifiedExportState(current)
-        val payload = BackupEngine.createExportPayload(unified, variantId = "native")
+        val extensionBundle = com.selfcarehero.nativeapp.domain.BackupEngine.collectExtensionBundle(
+            collectExtensionFilesForBackup()
+        )
+        val payload = BackupEngine.createExportPayload(unified, variantId = "native", extensions = extensionBundle)
         return SanctuaryJson.encodeToString(com.selfcarehero.nativeapp.domain.ExportPayload.serializer(), payload)
     }
 
@@ -3908,7 +3993,10 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val unified = buildUnifiedExportState(repository.getCurrentAppStateSync())
-                val archiveBytes = EncryptedBackupCodec.encryptBackupArchive(unified, passphrase)
+                val extensionBundle = com.selfcarehero.nativeapp.domain.BackupEngine.collectExtensionBundle(
+                    collectExtensionFilesForBackup()
+                )
+                val archiveBytes = EncryptedBackupCodec.encryptBackupArchive(unified, passphrase, extensions = extensionBundle)
                 safManager.writeBytesToUri(uri, archiveBytes).getOrThrow()
             }.onSuccess { bytes ->
                 showToast("🔐 Encrypted backup saved ($bytes bytes). Keep the file somewhere safe.")
@@ -3998,10 +4086,18 @@ class SanctuaryViewModel(
                     }
                     _stateLoadError.value = null
                     applyRestoredCompanionStores(result.restoredState)
+                    val ext = preview.extensionBundle
+                    val extMsg = if (ext != null && ext.included) {
+                        val extRestore = restoreExtensionBundleToStaging(ext)
+                        refreshPluginWorkspacesV2Internal()
+                        if (extRestore.isSuccess) " Extensions restored (disabled until you re-activate)." else " Extensions restore warning: ${extRestore.exceptionOrNull()?.message ?: "unknown"}"
+                    } else {
+                        ext?.warning?.let { " $it" } ?: ""
+                    }
                     scheduler.scheduleAllFromRoom()
                     refreshAlarmHealth()
                     _pendingImportPreview.value = null
-                    showToast("✅ Restored cleanly. ${formatSafeguardSuffix(result.safeguard)}")
+                    showToast("✅ Restored cleanly. ${formatSafeguardSuffix(result.safeguard)}$extMsg")
                     sendWidgetUpdateBroadcast()
                 }.onFailure { err ->
                     showToast("Import blocked: ${err.message ?: "could not safeguard existing vault"}")

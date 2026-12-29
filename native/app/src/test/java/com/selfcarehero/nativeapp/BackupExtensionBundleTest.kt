@@ -1,0 +1,60 @@
+package com.selfcarehero.nativeapp
+
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BackupEngine
+import com.selfcarehero.nativeapp.domain.ExportedExtensionBundle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * EXT-T10: extension packages/state are included in backup export and
+ * restored only as staged/disabled data (never auto-activated). Oversize
+ * bundles are excluded with a loud warning.
+ */
+class BackupExtensionBundleTest {
+
+    @Test
+    fun roundTripIncludesExtensionFilesAndOversizeIsRejectedLoudly() {
+        val files = mapOf(
+            "cairn_plugins_v2/registry.json" to "{\"plugins\":[]}".toByteArray(),
+            "cairn_extensions_v3/installed/com.example/pkg.json" to "{\"formatVersion\":3}".toByteArray()
+        )
+        val bundle = BackupEngine.collectExtensionBundle(files)
+        assertTrue(bundle.included)
+        assertNull(bundle.warning)
+        assertEquals(2, bundle.files.size)
+
+        val decoded = BackupEngine.decodeExtensionBundle(bundle)
+        assertEquals(files.keys, decoded.keys)
+        assertEquals("{\"plugins\":[]}", decoded.getValue("cairn_plugins_v2/registry.json").toString(Charsets.UTF_8))
+
+        val oversized = BackupEngine.collectExtensionBundle(
+            files = mapOf("cairn_plugins_v2/big.bin" to ByteArray(128)),
+            maxBytes = 16
+        )
+        assertFalse(oversized.included)
+        assertTrue(oversized.files.isEmpty())
+        assertTrue(oversized.warning?.contains("not included") == true)
+    }
+
+    @Test
+    fun exportPayloadCarriesExtensionBundleAndDecodeRejectsTraversal() {
+        val state = AppState()
+        val bundle = ExportedExtensionBundle(
+            files = mapOf(
+                "../evil.txt" to java.util.Base64.getEncoder().encodeToString("x".toByteArray()),
+                "cairn_extensions_v3/registry.json" to java.util.Base64.getEncoder().encodeToString("{}".toByteArray())
+            ),
+            included = true
+        )
+        val payload = BackupEngine.createExportPayload(state, nowMs = 1_000L, extensions = bundle)
+        assertEquals(bundle, payload.extensions)
+
+        val decoded = BackupEngine.decodeExtensionBundle(payload.extensions)
+        assertFalse(decoded.keys.any { it.contains("..") })
+        assertTrue(decoded.containsKey("cairn_extensions_v3/registry.json"))
+    }
+}

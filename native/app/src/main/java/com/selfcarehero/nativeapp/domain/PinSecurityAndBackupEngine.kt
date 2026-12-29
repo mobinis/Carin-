@@ -47,6 +47,14 @@ data class ExportInventorySummary(
 )
 
 @Serializable
+data class ExportedExtensionBundle(
+    /** Relative path -> base64-encoded bytes. Only v1/v2/v3/cxext workspace dirs. */
+    val files: Map<String, String> = emptyMap(),
+    val included: Boolean = false,
+    val warning: String? = null
+)
+
+@Serializable
 data class ExportPayload(
     val version: Int = 2,
     val schemaVersion: Int = BackupEngine.STORAGE_VERSION,
@@ -55,7 +63,9 @@ data class ExportPayload(
     val exportDate: String = "",
     val checksum: String = "",
     val inventory: ExportInventorySummary = ExportInventorySummary(),
-    val state: AppState
+    val state: AppState,
+    // EXT-T10 (additive): extension packages/state. Older builds ignore this key.
+    val extensions: ExportedExtensionBundle? = null
 )
 
 data class InventoryDiffItem(
@@ -74,7 +84,8 @@ data class BackupValidationResult(
     val payload: ExportPayload? = null,
     val parsedState: AppState? = null,
     val incomingInventory: ExportInventorySummary? = null,
-    val inventoryDiff: List<InventoryDiffItem> = emptyList()
+    val inventoryDiff: List<InventoryDiffItem> = emptyList(),
+    val extensionBundle: ExportedExtensionBundle? = null
 )
 
 data class PinLockoutState(
@@ -287,10 +298,41 @@ object BackupEngine {
         )
     }
 
+    const val MAX_EXTENSION_EXPORT_BYTES = 20L * 1024L * 1024L
+
+    fun collectExtensionBundle(
+        files: Map<String, ByteArray>,
+        maxBytes: Long = MAX_EXTENSION_EXPORT_BYTES
+    ): ExportedExtensionBundle {
+        if (files.isEmpty()) return ExportedExtensionBundle(included = false)
+        val total = files.values.sumOf { it.size.toLong() }
+        if (total > maxBytes) {
+            return ExportedExtensionBundle(
+                files = emptyMap(),
+                included = false,
+                warning = "Extension data (${total / 1024} KB) exceeds backup limit (${maxBytes / 1024} KB) and was not included. Export extensions separately before restore."
+            )
+        }
+        val encoded = files.entries
+            .sortedBy { it.key }
+            .associate { (path, bytes) -> path to java.util.Base64.getEncoder().encodeToString(bytes) }
+        return ExportedExtensionBundle(files = encoded, included = true)
+    }
+
+    fun decodeExtensionBundle(bundle: ExportedExtensionBundle?): Map<String, ByteArray> {
+        if (bundle == null || !bundle.included || bundle.files.isEmpty()) return emptyMap()
+        return bundle.files.mapNotNull { (path, b64) ->
+            val clean = path.replace('\\', '/').trim().trimStart('/')
+            if (clean.isBlank() || clean.contains("..")) return@mapNotNull null
+            runCatching { clean to java.util.Base64.getDecoder().decode(b64) }.getOrNull()
+        }.toMap()
+    }
+
     fun createExportPayload(
         state: AppState,
         variantId: String = "native",
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        extensions: ExportedExtensionBundle? = null
     ): ExportPayload {
         val portableState = sanitizePortableState(state)
         val inventory = getAppStateInventory(portableState)
@@ -304,7 +346,8 @@ object BackupEngine {
             exportDate = Instant.ofEpochMilli(nowMs).toString(),
             checksum = checksum,
             inventory = inventory,
-            state = portableState
+            state = portableState,
+            extensions = extensions
         )
     }
 
@@ -486,7 +529,8 @@ object BackupEngine {
             payload = wrappedPayload?.copy(state = migrated),
             parsedState = migrated,
             incomingInventory = incomingInv,
-            inventoryDiff = diff
+            inventoryDiff = diff,
+            extensionBundle = wrappedPayload?.extensions
         )
     }
 
