@@ -276,4 +276,34 @@ class Phase2NavigationAndHomeTest {
             chrome.contains("""contentDescription = "Quick Add"""")
         )
     }
+
+    @Test
+    fun wholeLifeDeepLinksTargetStudioHubNotPillarsHub() {
+        // EXT-INT-01: the Whole-Life UI (WholeLifeDomainsSection) is composed inside
+        // TransformationStudioHubSection under GrowthHub.STUDIO; routing WL entry
+        // points to GrowthHub.DOMAINS landed users on the Pillars hub instead.
+        val mainActivity = readMainSource("MainActivity.kt")
+        val wlBlock = mainActivity.substringAfter("GlobalSearchActionKind.OPEN_WHOLE_LIFE_DOMAIN")
+            .substringBefore("GlobalSearchActionKind.OPEN_MONEY_TAB")
+        assertTrue(
+            "OPEN_WHOLE_LIFE_DOMAIN must navigate to GrowthHub.STUDIO",
+            wlBlock.contains("navigateTo(SanctuaryRoute.GROWTH, GrowthHub.STUDIO)")
+        )
+        assertFalse(
+            "OPEN_WHOLE_LIFE_DOMAIN must not navigate to the Pillars hub",
+            wlBlock.contains("GrowthHub.DOMAINS")
+        )
+
+        val youViews = readMainSource("ui/screens/YouSectionViews.kt")
+        val wlRowBlock = youViews.substringAfter("you_dev_destinations")
+            .substringBefore("Personal Development Overview")
+        assertTrue(
+            "You > Develop Whole-Life row must navigate to GrowthHub.STUDIO",
+            wlRowBlock.contains("onNavigateGrowth(GrowthHub.STUDIO)")
+        )
+        assertTrue(
+            "You domain bridge Whole-Life action must navigate to GrowthHub.STUDIO",
+            youViews.contains("onOpenWholeLifeDomains = { onNavigateGrowth(GrowthHub.STUDIO) }")
+        )
+    }
 }

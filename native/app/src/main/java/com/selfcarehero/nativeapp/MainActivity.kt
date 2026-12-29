@@ -1211,7 +1211,9 @@ internal fun SanctuaryAppRoot(
                             )
                             GlobalSearchActionKind.OPEN_WHOLE_LIFE_DOMAIN -> {
                                 targetId?.let { viewModel.selectWholeLifeDomain(it) }
-                                navigateTo(SanctuaryRoute.GROWTH, GrowthHub.DOMAINS)
+                                // Whole-Life UI lives inside Transformation Studio (GrowthHub.STUDIO),
+                                // not the Pillars hub (GrowthHub.DOMAINS).
+                                navigateTo(SanctuaryRoute.GROWTH, GrowthHub.STUDIO)
                             }
                             GlobalSearchActionKind.OPEN_MONEY_TAB -> viewModel.openMoneyPillar(
                                 tab = targetId ?: "overview"

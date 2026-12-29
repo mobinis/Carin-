@@ -272,6 +272,15 @@ object PluginWorkspaceV2Validator {
     fun validate(pkg: PluginWorkspaceV2Package): PluginWorkspaceValidationReport {
         val issues = mutableListOf<PlainLanguageValidationIssue>()
 
+        if (pkg.formatVersion != 2) {
+            issues += PlainLanguageValidationIssue(
+                severity = "error",
+                location = "Format",
+                headline = "Unsupported plugin format version ${pkg.formatVersion}.",
+                fixHint = "This version of Cairn supports workspace plugin format 2. Re-export the plugin from Plugin Studio."
+            )
+        }
+
         val serialized = runCatching {
             PluginWorkspaceV2Json.strict.encodeToString(pkg.copy(packageSha256 = ""))
         }.getOrElse {
@@ -1869,6 +1878,17 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         val stamped = pkg.copy(packageSha256 = validation.packageSha256)
         val reg = loadRegistry()
         val existing = reg.plugins.firstOrNull { it.pluginId == stamped.pluginId }
+        // EXT-T2: updates must be monotonic in versionCode. Re-importing an older
+        // package over a newer install is a downgrade attack/corruption vector;
+        // the explicit rollback flow (rollbackToPrevious) remains the only way back.
+        if (existing != null && stamped.versionCode < existing.versionCode) {
+            return Result.failure(
+                IllegalArgumentException(
+                    "VERSION_DOWNGRADE_BLOCKED: installed versionCode ${existing.versionCode} is newer than incoming ${stamped.versionCode}. " +
+                        "Use Rollback in Plugin Manager to restore the previous version instead of re-importing an older package."
+                )
+            )
+        }
         val existingPkg = if (existing != null) loadPackage(stamped.pluginId) else null
 
         if (existing != null && existingPkg != null) {

@@ -476,7 +476,7 @@ fun LazyListScope.youDevelopmentSection(
                 badge = "Domains",
                 icon = CairnIcons.Compass,
                 categoryKey = "systems",
-                onClick = { onNavigateGrowth(GrowthHub.DOMAINS) }
+                onClick = { onNavigateGrowth(GrowthHub.STUDIO) }
             )
             YouSectionRow(
                 title = "Personal Development Overview",
@@ -546,7 +546,7 @@ fun LazyListScope.youDevelopmentSection(
         YouDomainBridgeCard(
             entries = snapshot.domainBridge,
             onUpdateLegacyDomainConfidence = onUpdateLegacyDomainConfidence,
-            onOpenWholeLifeDomains = { onNavigateGrowth(GrowthHub.DOMAINS) }
+            onOpenWholeLifeDomains = { onNavigateGrowth(GrowthHub.STUDIO) }
         )
     }
 }
