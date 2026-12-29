@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
+import com.selfcarehero.nativeapp.plugins.ExtensionPlacementRegistry
 import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
@@ -78,6 +79,7 @@ import com.selfcarehero.nativeapp.ui.updatePluginV2Capabilities
 
 private enum class PluginHubTab(val id: String, val label: String) {
     INSTALLED("installed", "Installed"),
+    BUILTIN("builtin", "Built-in"),
     TEMPLATES("templates", "Templates"),
     TRIGGERS("triggers", "Triggers"),
     PERMISSIONS("permissions", "Permissions")
@@ -93,6 +95,7 @@ fun PluginHubV3Screen(
 ) {
     val style = LocalSanctuaryStyle.current
     val registry by viewModel.pluginV2Registry.collectAsState()
+    val v1Registry by viewModel.pluginRegistry.collectAsState()
     val pendingImport by viewModel.pendingPluginV2Import.collectAsState()
     val exportJsonPreview by viewModel.pluginV2ExportJsonPreview.collectAsState()
     val orphanedData by viewModel.pluginV2OrphanedData.collectAsState()
@@ -109,6 +112,9 @@ fun PluginHubV3Screen(
     val offlineTemplates = remember {
         StudioBlueprintEngine.templates().filterNot { it.id == "ai_console" }
     }
+    val builtinCatalog = remember { StudioBlueprintEngine.templates() }
+    var detailPluginId by rememberSaveable { mutableStateOf<String?>(null) }
+    val detailPlugin = remember(detailPluginId, registry) { registry.firstOrNull { it.pluginId == detailPluginId } }
 
     Column(
         modifier = modifier
@@ -152,9 +158,10 @@ fun PluginHubV3Screen(
                         Text("Open Visual Builder")
                     }
                 }
-                val pluginTabs = remember(registry.size, cxextCount) {
+                val pluginTabs = remember(registry.size, cxextCount, builtinCatalog.size) {
                     listOf(
                         CairnDomainTabItem(PluginHubTab.INSTALLED.id, "Installed", "systems", CairnIcons.Layers, registry.size),
+                        CairnDomainTabItem(PluginHubTab.BUILTIN.id, "Built-in", "you", CairnIcons.Book, builtinCatalog.size),
                         CairnDomainTabItem(PluginHubTab.TEMPLATES.id, "Templates", "joy", CairnIcons.Sparkles, offlineTemplates.size),
                         CairnDomainTabItem(PluginHubTab.TRIGGERS.id, "Triggers", "learning", CairnIcons.Zap, cxextCount),
                         CairnDomainTabItem(PluginHubTab.PERMISSIONS.id, "Permissions", "rest", CairnIcons.ShieldCheck)
@@ -218,6 +225,22 @@ fun PluginHubV3Screen(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (v1Registry.isNotEmpty()) {
+                        item { Text("Installed V1 Extensions", style = MaterialTheme.typography.titleSmall, color = style.text) }
+                        items(v1Registry, key = { "v1_${it.pluginId}_${it.installationId}" }) { v1 ->
+                            CairnCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(v1.displayName, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("v${v1.version} · ${v1.lifecycleState} · V1", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    Text("Slots: ${v1.targetSlots.joinToString(", ").ifBlank { "(none)" }}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CairnSecondaryButton(onClick = { onOpenRunner(v1.pluginId) }) { Text("Open") }
+                                    }
+                                }
+                            }
+                        }
+                        item { Text("Installed V2 Workspaces", style = MaterialTheme.typography.titleSmall, color = style.text) }
+                    }
                     if (registry.isEmpty()) {
                         item {
                             CairnCard {
@@ -248,16 +271,23 @@ fun PluginHubV3Screen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { detailPluginId = plugin.pluginId }
+                                                .padding(end = 8.dp)
+                                        ) {
                                             Text(plugin.name, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
                                                 "v${plugin.version} · ${plugin.grantedCapabilities.size} perm · ${plugin.activePlacements.size} placement(s)",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = style.text3
                                             )
+                                            Text("Tap for details", style = MaterialTheme.typography.labelSmall, color = style.ember)
                                         }
                                         CairnSwitch(
                                             checked = plugin.enabled,
+                                            contentDescriptionLabel = "Enable ${plugin.name}",
                                             onCheckedChange = { enabled ->
                                                 viewModel.togglePluginV2Enabled(plugin.pluginId, enabled)
                                             }
@@ -271,6 +301,7 @@ fun PluginHubV3Screen(
                                             viewModel.openPluginWorkspaceV2(plugin.pluginId)
                                             onOpenRunner(plugin.pluginId)
                                         }) { Text("Run") }
+                                        CairnSecondaryButton(onClick = { detailPluginId = plugin.pluginId }) { Text("Details") }
                                         CairnSecondaryButton(onClick = {
                                             viewModel.loadInstalledPluginV2IntoBuilder(plugin.pluginId)
                                             onOpenStudio()
@@ -309,6 +340,56 @@ fun PluginHubV3Screen(
                                     CairnSecondaryButton(onClick = {
                                         viewModel.deletePluginV2OrphanedData(orphan.pluginId)
                                     }) { Text("Delete Data") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            PluginHubTab.BUILTIN -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        CairnSunkenBox(borderColor = style.line) {
+                            Text(
+                                "Built-in extensions ship with Cairn. They use the same capability and lifecycle surfaces as any other extension.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        }
+                    }
+                    items(builtinCatalog, key = { "builtin_${it.id}" }) { tpl ->
+                        val alreadyInstalled = registry.any { it.pluginId == tpl.project.suggestedPluginId }
+                        CairnCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = style.text)
+                                    CairnTagBadge(if (alreadyInstalled) "Installed" else "Built-in", isEmber = !alreadyInstalled)
+                                }
+                                Text(tpl.tagline, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CairnPrimaryButton(
+                                        enabled = !alreadyInstalled,
+                                        onClick = {
+                                            val pkg = StudioBlueprintEngine.toPluginWorkspaceV2Package(tpl.project)
+                                            viewModel.updatePluginV2BuilderDraft { pkg }
+                                            viewModel.stagePluginV2DraftForReview(pkg)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(if (alreadyInstalled) "Installed" else "Install") }
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val pkg = StudioBlueprintEngine.toPluginWorkspaceV2Package(tpl.project)
+                                            viewModel.openProjectInStudio(tpl.project)
+                                            viewModel.updatePluginV2BuilderDraft { pkg }
+                                            onOpenStudio()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Customize") }
                                 }
                             }
                         }
@@ -396,6 +477,22 @@ fun PluginHubV3Screen(
                                 color = style.text
                             )
                         }
+                    }
+                    if (v1Registry.isNotEmpty()) {
+                        item { Text("Installed V1 Extensions", style = MaterialTheme.typography.titleSmall, color = style.text) }
+                        items(v1Registry, key = { "v1_${it.pluginId}_${it.installationId}" }) { v1 ->
+                            CairnCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(v1.displayName, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("v${v1.version} · ${v1.lifecycleState} · V1", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    Text("Slots: ${v1.targetSlots.joinToString(", ").ifBlank { "(none)" }}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CairnSecondaryButton(onClick = { onOpenRunner(v1.pluginId) }) { Text("Open") }
+                                    }
+                                }
+                            }
+                        }
+                        item { Text("Installed V2 Workspaces", style = MaterialTheme.typography.titleSmall, color = style.text) }
                     }
                     if (registry.isEmpty()) {
                         item {
@@ -487,6 +584,66 @@ fun PluginHubV3Screen(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) { Text("Close") }
                     }
+                }
+            }
+        }
+    }
+
+    // Per-extension detail (EXT-T7: capabilities w/ revoke, budgets, diagnostics, export, retention-aware remove)
+    detailPlugin?.let { plugin ->
+        Dialog(onDismissRequest = { detailPluginId = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.line)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .heightIn(max = 560.dp)
+                        .imePadding()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(plugin.name, style = MaterialTheme.typography.titleMedium, color = style.text)
+                        CairnTagBadge(if (plugin.enabled) "Enabled" else "Disabled", isEmber = plugin.enabled)
+                    }
+                    Text("v${plugin.version} · plugin ${plugin.pluginId}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text3)
+                    HorizontalDivider(color = style.line)
+                    Text("Capabilities (revoke by toggling off)", style = MaterialTheme.typography.titleSmall, color = style.text)
+                    if (plugin.grantedCapabilities.isEmpty()) {
+                        Text("No capabilities granted.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    }
+                    plugin.grantedCapabilities.forEach { capId ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(capId, modifier = Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily), color = style.text)
+                            CairnSwitch(checked = true, contentDescriptionLabel = "Revoke $capId", onCheckedChange = { checked ->
+                                if (!checked) {
+                                    viewModel.updatePluginV2Capabilities(plugin.pluginId, plugin.grantedCapabilities - capId)
+                                }
+                            })
+                        }
+                    }
+                    HorizontalDivider(color = style.line)
+                    Text("Placements & budgets", style = MaterialTheme.typography.titleSmall, color = style.text)
+                    val placementsText = if (plugin.activePlacements.isEmpty()) "No active placements." else plugin.activePlacements.joinToString(", ") { id ->
+                        val b = ExtensionPlacementRegistry.budgetFor(id)
+                        "$id (max ${b.maxActivePlugins} active · ${b.maxNodesPerPlugin} nodes)"
+                    }
+                    Text(placementsText, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    HorizontalDivider(color = style.line)
+                    Text("Diagnostics", style = MaterialTheme.typography.titleSmall, color = style.text)
+                    Text(
+                        "State: ${if (plugin.enabled) "enabled" else "disabled"} · rollback: ${if (plugin.hasRollbackSnapshot) "available (${plugin.previousVersion ?: "prev"})" else "none"} · package: ${plugin.packageSha256.take(12)}…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnSecondaryButton(onClick = { viewModel.exportPluginV2Json(plugin.pluginId) }, modifier = Modifier.weight(1f)) { Text("Export") }
+                        CairnSecondaryButton(onClick = { uninstallTarget = plugin; detailPluginId = null }, modifier = Modifier.weight(1f)) { Text("Remove") }
+                    }
+                    CairnSecondaryButton(onClick = { detailPluginId = null }, modifier = Modifier.fillMaxWidth()) { Text("Close") }
                 }
             }
         }
