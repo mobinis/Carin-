@@ -207,12 +207,20 @@ class Phase2NavigationAndHomeTest {
     @Test
     fun reflectAndInsightsResolveToDistinctBottomGroupsAndPluginDeepLinksSanitizeSafely() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
-        val learnTabBlock = chrome.substringAfter("""label = "Learn"""")
-            .substringBefore("modifier = Modifier.weight(1f)")
-        assertTrue("Learn bottom tab must navigate to SanctuaryRoute.LEARN", learnTabBlock.contains("onSelectRoute(SanctuaryRoute.LEARN)"))
-        val youTabBlock = chrome.substringAfter("""label = "You"""")
-            .substringBefore("modifier = Modifier.weight(1f)")
-        assertTrue("You bottom tab must navigate to SanctuaryRoute.YOU", youTabBlock.contains("onSelectRoute(SanctuaryRoute.YOU)"))
+        // The bottom bar is now a data-driven expandable dock: each space tile carries
+        // its SanctuaryRoute in ExpandableSpaceTileMeta and taps invoke onSelectRoute(space.route).
+        assertTrue(
+            "Learn dock tile must map to SanctuaryRoute.LEARN",
+            chrome.contains("""ExpandableSpaceTileMeta(SanctuaryRoute.LEARN, "Learn"""")
+        )
+        assertTrue(
+            "You dock tile must map to SanctuaryRoute.YOU",
+            chrome.contains("""ExpandableSpaceTileMeta(SanctuaryRoute.YOU, "You"""")
+        )
+        assertTrue(
+            "Dock tile taps must navigate via onSelectRoute(space.route)",
+            chrome.contains("onSelectRoute(space.route)")
+        )
         assertTrue("Insights must remain reachable from More menu", chrome.contains("""title = "Insights & Analytics"""") && chrome.contains("onOpenInsights()"))
 
         val mainActivity = readMainSource("MainActivity.kt")

@@ -170,7 +170,10 @@ object AiGatewayEngine {
         ACTION_CLASSIFY_CAPTURE
     )
 
-    val SAFE_MODEL_ID_REGEX = Regex("^[A-Za-z0-9._:/\\-]{1,128}$")
+    // Segment-based allowlist: alphanumeric groups joined by single separators.
+    // Rejects path traversal ("../admin", "a//b"), leading/trailing separators and
+    // URL-breaking characters while allowing ids like "deepseek/deepseek-chat".
+    val SAFE_MODEL_ID_REGEX = Regex("^(?=.{1,128}$)[A-Za-z0-9]+(?:[._:/-][A-Za-z0-9]+)*$")
     private val CREDENTIAL_CONTROL_REGEX = Regex("[\\u0000-\\u001F\\u007F]")
     private val SOURCE_URL_REGEX = Regex("^https://\\S+$")
     private val CAPTURE_KINDS = setOf("unsorted", "task", "note", "goal", "learning", "resource", "idea")

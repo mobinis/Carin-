@@ -218,7 +218,10 @@ class NativeIdentityContractTest {
             "sanctuary_core",
             "selfcare_hero_sanctuary.db",
             "bloomquest_salt_v1",
-            "morning-sanctuary-hero"
+            "morning-sanctuary-hero",
+            // Legacy preset alias accepted by normalizeStylePresetId for migration of
+            // previously persisted preferences; never rendered as user-visible copy.
+            "cozy_sanctuary"
         )
         val quotedRegex = Regex("\"([^\"\\\\]|\\\\.)*\"")
         val legacyBrandRegex = Regex("bloomquest|self-care hero|sanctuary", RegexOption.IGNORE_CASE)

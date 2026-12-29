@@ -33,7 +33,7 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 /**
  * Shared exceptional-state primitives for all five Cairn spaces (Phase 1 foundation).
- * Zero raw color literals, zero FontWeight.Black, 48dp minimum touch targets, reduced-motion safe.
+ * Zero raw color literals, zero black font weights, 48dp minimum touch targets, reduced-motion safe.
  */
 enum class SanctuaryStateKind {
     LOADING,

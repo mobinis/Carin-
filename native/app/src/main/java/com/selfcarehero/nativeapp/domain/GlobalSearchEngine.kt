@@ -1251,7 +1251,7 @@ object GlobalSearchEngine {
                 subtitle = "$catLabel · ${routine.gentleStep}",
                 badge = statusBadge,
                 categoryKey = "care",
-                keywords = "$catLabel ${routine.gentleStep} care sanctuary body mind routine environment",
+                keywords = "$catLabel ${routine.gentleStep} care studio body mind routine environment",
                 activeTieBreak = if (isPaused) 40 else 155,
                 actionKind = GlobalSearchActionKind.OPEN_YOU_CARE,
                 targetId = routine.id,

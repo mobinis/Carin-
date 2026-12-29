@@ -687,7 +687,7 @@ object YouSanctuaryStudioEngine {
             0 -> "Quiet soil — begin gently anytime"
             1 -> "First sprouts ($moments care moments)"
             2 -> "Warm sunlit corner ($moments care moments)"
-            3 -> "Flourishing sanctuary ($moments care moments)"
+            3 -> "Flourishing garden ($moments care moments)"
             else -> "Rooted garden ($moments care moments)"
         }
         val supportiveNotice = when {

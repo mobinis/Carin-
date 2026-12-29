@@ -129,7 +129,7 @@ object HomeLayoutEngine {
             hideable = true,
             hideWiredInUi = true,
             baseRank = 11,
-            baseExplanation = "Quick cross-space links to resume learning or visit your You sanctuary."
+            baseExplanation = "Quick cross-space links to resume learning or visit your You space."
         ),
         HomeSectionDefinition(
             id = "today-becoming-practice",

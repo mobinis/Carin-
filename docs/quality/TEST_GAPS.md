@@ -131,3 +131,11 @@ Remaining verification gaps (require CI or external environment):
   - `./gradlew :app:testDebugUnitTest --no-daemon`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` (R8 + signing secrets).
   - API `35`, `34`, `26` instrumentation suites + Accessibility Test Framework (ATF requires API 34+ device/emulator; Robolectric ATF is inconclusive).
   - Hardware BiometricPrompt, Direct Boot physical reboot, OEM Doze battery killers, and low/mid-range Android frame profiling.
+
+---
+
+## 6. Post-`817150c` CI Runtime Failure Round (`2026-12-29`)
+
+- CI run `52443974411` (commit `817150c`) compiled all unit tests but failed **11** at runtime across `CrossSpaceIntegrationEngineTest` (2), `V4CapabilitiesEngineTest` (3), `SecurityHardeningRound2Test` (1), `Phase9HardeningAndAuditTest` (2), `Phase2NavigationAndHomeTest` (1), `NativeIdentityContractTest` (1), `WholeAppPolishContractTest` (1), and `CairnAggressiveWholeAppFuzzAndStressTest` (2). Root-cause fixes landed locally (see `EL-077` / BUG_REGISTER `CI-817150C-*` rows).
+- **Honest status:** fixes are `PARTIALLY VERIFIED` only — local Python source-scan simulations, JSON fixture parse checks, and the model-regex accept/reject table pass, but this environment has no JDK 17 / Android SDK, so `:app:testDebugUnitTest`, `:app:lintDebug`, and emulator instrumentation for the fix commit remain **CI-pending** and must not be reported as passed.
+- **Remaining risk:** source-text contract tests (brand scan, polish scan, Phase9 source assertions) remain brittle to copy/comment edits; any future quoted string containing banned literals in comments will re-trip them by design.

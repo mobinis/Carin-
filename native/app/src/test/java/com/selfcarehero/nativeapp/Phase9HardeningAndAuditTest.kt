@@ -79,8 +79,11 @@ class Phase9HardeningAndAuditTest {
         val qaFile = File(resolveNativeAppDir(), "src/test/java/com/selfcarehero/nativeapp/qa/CairnWorkflowAndIntegrationQaSuiteTest.kt")
         assertTrue(qaFile.exists())
         val text = qaFile.readText()
-        assertTrue(text.contains("out.assistantMessage.text.isNotBlank()"))
-        assertFalse(text.contains("out.assistantMessage.isNotBlank()"))
+        // The copilot answer API now returns a plain String (OfflineCopilotEngine.answerOfflinePrompt);
+        // the QA suite must use it directly and must not resurrect the removed assistantMessage calls.
+        assertTrue(text.contains("OfflineCopilotEngine.answerOfflinePrompt"))
+        assertTrue(text.contains("answer.isNotBlank()"))
+        assertFalse(text.contains("assistantMessage"))
         // LearnedItem is now a used fixture import for the explicit honest-seed QA tests;
         // keep guarding against the previously broken/unused JsonArray import.
         assertTrue(text.contains("import com.selfcarehero.nativeapp.domain.LearnedItem"))

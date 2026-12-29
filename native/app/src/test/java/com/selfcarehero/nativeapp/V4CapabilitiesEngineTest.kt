@@ -137,8 +137,11 @@ class V4CapabilitiesEngineTest {
         val selected = AiGatewayEngine.buildScopedPayload(state, granted, "TutorExplanation", "Explain", setOf(itemId))
         assertTrue(unselected.includedIds.isEmpty())
         assertEquals(listOf(itemId), selected.includedIds)
-        assertTrue(AiGatewayEngine.canSendPayload(granted, selected).allowed)
-        val revoked = AiGatewayEngine.withScopePermission(granted, "learning_notes", false)
+        // canSendPayload also gates on gateway enabled + credential (see canSend), so
+        // enable both here to isolate the scope-grant assertion itself.
+        val sendable = granted.copy(enabled = true, credential = "key")
+        assertTrue(AiGatewayEngine.canSendPayload(sendable, selected).allowed)
+        val revoked = AiGatewayEngine.withScopePermission(sendable, "learning_notes", false)
         assertFalse(AiGatewayEngine.canSendPayload(revoked, selected).allowed)
     }
 
@@ -177,7 +180,10 @@ class V4CapabilitiesEngineTest {
         assertFalse(payload.dataToBeSentPreview.contains("Private person"))
         assertFalse(payload.dataToBeSentPreview.contains("Private account"))
         assertFalse(payload.dataToBeSentPreview.contains("Private voice transcript"))
-        assertFalse("security_secrets" in config.grantedScopes.filter { it in AiGatewayEngine.ALWAYS_BLOCKED_SCOPES })
+        // The raw fixture config grants every scope id, including the always-blocked one;
+        // the invariant is that sanitizeConfig (applied before every send/persist) strips it.
+        assertFalse("security_secrets" in AiGatewayEngine.sanitizeConfig(config).grantedScopes)
+        assertTrue(AiGatewayEngine.sanitizeConfig(config).grantedScopes.none { it in AiGatewayEngine.ALWAYS_BLOCKED_SCOPES })
     }
 
     @Test
@@ -215,7 +221,7 @@ class V4CapabilitiesEngineTest {
     fun aiGatewayGeminiTransportUsesHeaderSecretAndParsesLoopbackReply() {
         LocalLoopbackHttpServer {
             ScriptedHttpResponse(
-                body = """{"candidates":[{"content":{"parts":[{"text":"{\\"title\\":\\"Small lesson\\",\\"summary\\":\\"Try one step.\\",\\"prompt\\":\\"What is one step?\\",\\"answer\\":\\"Start small.\\",\\"confidence\\":0.6}"}]}}]}"""
+                body = """{"candidates":[{"content":{"parts":[{"text":"{\"title\":\"Small lesson\",\"summary\":\"Try one step.\",\"prompt\":\"What is one step?\",\"answer\":\"Start small.\",\"confidence\":0.6}"}]}}]}"""
             )
         }.use { server ->
             val request = com.selfcarehero.nativeapp.domain.AiGatewayTransportRequest(

@@ -68,10 +68,10 @@ object AiGatewayTransport {
     internal fun validateHeaderMap(headers: Map<String, String>) {
         headers.forEach { (key, value) ->
             if (key.isBlank() || HEADER_CONTROL_CHAR_REGEX.containsMatchIn(key)) {
-                throw IOException("Invalid request header name.")
+                throw SecurityException("Invalid request header name.")
             }
             if (value.length > 8_192 || HEADER_CONTROL_CHAR_REGEX.containsMatchIn(value)) {
-                throw IOException("Invalid request header value.")
+                throw SecurityException("Invalid request header value.")
             }
         }
     }
@@ -173,7 +173,7 @@ object AiGatewayTransport {
         request: AiGatewayTransportRequest,
         cancelFlag: AtomicBoolean
     ): AiGatewayTransportResult {
-        val startMs = System.currentTimeMillis()
+        val startNs = System.nanoTime()
         val fail: (AiGatewayErrorCategory, String) -> AiGatewayTransportResult = { category, message ->
             AiGatewayTransportResult.Failure(category, SensitiveDataSanitizer.redactSensitiveText(message).take(240))
         }
@@ -252,7 +252,7 @@ object AiGatewayTransport {
                     } else {
                         AiGatewayTransportResult.Success(
                             replyText = replyText,
-                            latencyMs = System.currentTimeMillis() - startMs,
+                            latencyMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(0L),
                             protocolUsed = if (isGemini) "google_gemini_rest" else "openai_compatible",
                             modelUsed = request.modelId
                         )

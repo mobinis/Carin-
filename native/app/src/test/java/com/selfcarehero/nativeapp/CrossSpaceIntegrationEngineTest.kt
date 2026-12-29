@@ -16,6 +16,7 @@ import com.selfcarehero.nativeapp.domain.EntityRelationEngine
 import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
 import com.selfcarehero.nativeapp.domain.GlobalSearchDateFilter
 import com.selfcarehero.nativeapp.domain.GlobalSearchEngine
+import com.selfcarehero.nativeapp.domain.GlobalSearchFilterCategory
 import com.selfcarehero.nativeapp.domain.GlobalSearchStatusFilter
 import com.selfcarehero.nativeapp.domain.GlobalSearchWorkspaceFilter
 import com.selfcarehero.nativeapp.domain.GrowthEvidenceType
@@ -147,7 +148,7 @@ class CrossSpaceIntegrationEngineTest {
         )
         val practiceLog = WholeLifeDomainEngine.incrementPracticalAction(
             progress = WholeLifeProgressState(),
-            domainId = "wl_learning_thinking",
+            domainId = "wl_knowledge_stem",
             nowMs = 1_766_900_000_000L,
             note = "Active Recall Drill"
         )
@@ -321,7 +322,13 @@ class CrossSpaceIntegrationEngineTest {
             isUnlocked = false
         )
         assertTrue(lockedSearch.journalLocked)
-        assertTrue(lockedSearch.results.isEmpty())
+        // Public catalog lessons may legitimately match the word "secret"; the privacy
+        // invariant is that no journal result (or its private title/snippet) leaks.
+        assertTrue(lockedSearch.results.none { it.category == GlobalSearchFilterCategory.JOURNAL })
+        assertTrue(lockedSearch.results.none { it.targetId == "jr_priv" })
+        assertTrue(lockedSearch.results.none {
+            it.title.contains("Secret worry") || it.subtitle.contains("Secret worry")
+        })
 
         val lockedRef = CrossSpaceIntegrationEngine.resolveReference(
             state = state,

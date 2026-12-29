@@ -152,7 +152,7 @@ fun LazyListScope.youOverviewSection(
     // Personal spaces: Understand, Care, Connect, Develop, Growth Evidence + Profile & Body
     item(key = "you_overview_personal_heading") {
         YouAreaHeading(
-            title = "You Sanctuary & Studio",
+            title = "You & Studio",
             subtitle = "Understand, care, connect, develop & review multidimensional growth evidence"
         )
     }
@@ -168,7 +168,7 @@ fun LazyListScope.youOverviewSection(
                 onClick = { onSelectSection(YouSection.UNDERSTAND) }
             )
             YouSectionRow(
-                title = "Care Sanctuary & Gentle Routines",
+                title = "Care & Gentle Routines",
                 subtitle = "${snapshot.care.completedTodayCount}/${snapshot.care.routines.size} tended today · ${snapshot.care.gardenStageLabel}",
                 badge = "Care",
                 icon = CairnIcons.Sprout,

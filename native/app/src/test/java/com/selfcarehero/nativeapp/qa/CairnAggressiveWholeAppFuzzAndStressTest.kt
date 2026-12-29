@@ -175,8 +175,22 @@ class CairnAggressiveWholeAppFuzzAndStressTest {
             assertFalse(provider.defaultModelId.isBlank())
             assertTrue(AiGatewayEngine.validateConfig(AiGatewayEngine.defaultConfig().copy(providerId = provider.id, modelId = provider.defaultModelId, credential = "key")) == null)
         }
-        hostileStrings.forEach { raw ->
-            if (raw.isNotBlank()) assertFalse(AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(raw))
+        // The model-id allowlist is a charset/shape gate, not a semantic-danger gate:
+        // plain words like "null" are syntactically valid ids. What must be rejected
+        // are traversal, separator-smuggling and URL-breaking shapes.
+        val hostileModelIds = listOf(
+            "../admin", "a/../../b", "//evil.example", ".hidden", "model/", "/model",
+            "model//x", "model name", "model?x=1", "model#frag", "model\\x",
+            "a".repeat(200), "file:///etc/passwd", "-leading-dash", "trailing."
+        )
+        hostileModelIds.forEach { raw ->
+            assertFalse("Model id must be rejected: $raw", AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(raw))
+        }
+        // And every provider's declared ids must satisfy the gate.
+        AiGatewayEngine.PROVIDERS.forEach { provider ->
+            provider.models.forEach { model ->
+                assertTrue("Catalog model id rejected: ${model.id}", AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(model.id))
+            }
         }
         assertTrue(AiGatewayEngine.TASKS.all { it.id.isNotBlank() && it.allowedScopes.none { scope -> scope in AiGatewayEngine.ALWAYS_BLOCKED_SCOPES } })
     }
@@ -328,7 +342,10 @@ class CairnAggressiveWholeAppFuzzAndStressTest {
                     val rng = Random(900L + threadIdx)
                     repeat(250) { i ->
                         val sample = hostileStrings[(i + rng.nextInt(hostileStrings.size)) % hostileStrings.size]
-                        if (sample.isNotBlank()) assertFalse(AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(sample))
+                        // Model-id shape rejection is covered deterministically by
+                        // aiGatewayModelAndTaskContractsRejectHostileValues; here we only
+                        // require the regex to be total (never throw) on arbitrary input.
+                        AiGatewayEngine.SAFE_MODEL_ID_REGEX.matches(sample)
                         SensitiveDataSanitizer.isSafeGatewayBaseUrl(sample)
                         SafeJsonSupport.exceedsJsonNestingDepth(sample)
                         AiGatewayEngine.parseDraftJson("TutorExplanation", sample, listOf("User Input"))
