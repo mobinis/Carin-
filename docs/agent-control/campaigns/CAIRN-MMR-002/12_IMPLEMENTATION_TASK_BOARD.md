@@ -257,3 +257,36 @@ Specs: `sessions/H/H_UNIVERSAL_EXTENSION_PLATFORM_SPEC.md` (H), `sessions/I/I_PD
 - EXT-T10 (backup) is deliberately sequenced before format retirements despite wave number.
 - No legacy runtime deletion task exists until EXT-T6 + EXT-T10 + EXT-T12 are verified; a retirement task will be authored then with its own migration evidence.
 - Suggested order differs from amendment §5 sketch in one respect: backup inclusion (EXT-T10) is pulled forward because dual-run multiplies the un-backed-up surface.
+
+---
+
+## Status Update (2026-12-29/30) — amendment task board reconciliation
+
+This section records the verified implementation status of the task board after the EXT-T1…T6 implementation waves, per the task board's own wording. "VERIFIED" requires a green CI verdict for the commit that introduced the task's code (or a manual `workflow_dispatch` re-run of the same tree).
+
+| Task | Status | Evidence |
+|---|---|---|
+| EXT-T1 | **Implemented / VERIFIED** | Commit `760ece8`; CI: Repository Checks run `52456602591` success, Native Android APK run `52456602546` success, Cairn Visual QA Lab & Emulator CI run `52456602529` success. |
+| EXT-INT-01 | **Implemented / VERIFIED** | Commit `f63f875`; misroute correction covered by the `9dc2233` manual dispatch re-run (run `52474510500`, all lanes success). |
+| EXT-T2 | **Implemented / VERIFIED** | Commit `f63f875` (formatVersion/downgrade gate) + EL-080 corrections; covered by the `9dc2233` manual dispatch re-run (run `52474510500`, all lanes success). |
+| EXT-T3 | **Implemented / VERIFIED** | Commit `a2a791e` (registry + deny-first fix) + corrections in the `9dc2233` tree; covered by the `9dc2233` manual dispatch re-run (run `52474510500`, all lanes success). |
+| EXT-T4 | **Implemented / VERIFIED** | Commit `7a25351` (+ `kotlinx.serialization.encodeToString` import fix in the `9dc2233` tree); covered by the `9dc2233` manual dispatch re-run (run `52474510500`, all lanes success). |
+| EXT-T5 | **Implemented / VERIFIED** | Commit `9dc2233`; push-run Native/Repository success (runs `52467841239`, `52467841260`); push-run Visual QA failed transiently (systemui shade state in 3 chaos profile-sweep steps), but the manual `workflow_dispatch` re-run of the same tree (run `52474510500`, all lanes success). |
+| EXT-T6 | **Partial** | Commit `f59d5f6`; all three workflows success (Repository run `52478939563`, Native run `52478939448`, Visual QA run `52478939345`). Covers: V1/S2/V2→v3 converters (warning-based lossy handling), all 4 bundled samples convert + validate via `ExtensionPlatformV3ImportersTest`. Missing per task wording: Robolectric smoke-render of converted samples; v3-path orphan-relink ("where schemas align"); unalignable collections exported as JSON alongside; v3 fixture shipping; convert→stage→approve→activate flow. |
+| EXT-T7 | **Not started** | — |
+| EXT-T8 | **Not started** | — |
+| EXT-T9 | **Not started** | — |
+| EXT-T10 | **Not started** | — |
+| EXT-T11 | **Partial** | 5 of 9 advertised Cxext ops are silently no-ops (`CxextPlatformEngine.kt` `VALID_OPS` vs implemented ops); V2 auto-quarantine missing; per-extension diagnostics (errors/budgets/lifecycle) in Hub for all kinds missing. |
+| EXT-T12 | **Not started** | — |
+| EXT-T13 | **Not started** | — |
+| PDM-T1 | **Not started** | — |
+| PDM-T2 | **Not started** | — |
+| PDM-T3 | **Not started** | — |
+| PDM-T4 | **Not started** | — |
+
+### Doc-drift notes (from the 2026-12-29/30 reconciliation)
+
+- The task board's "Exists" line-number anchors are stale (e.g., EXT-T1 profile defaults now at `PluginSchemaAndProfile.kt:135+`, range check at `:1423/:1434`, not `:90–138`/`:1366`).
+- `ExtensionPlatformV3Importers` self-references the EXT-T7 unified placement registry ("Slot 'x' has no v3 placement yet (unified registry in EXT-T7)") even though EXT-T7 has not been authored; this is the documented interim lossy behavior.
+- CI evidence for `9dc2233` relies on the manual `workflow_dispatch` re-run (`52474510500`) because the push-run Visual QA job failed transiently (see EL-081).
