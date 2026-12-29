@@ -93,16 +93,24 @@ class ExtensionPlacementRegistryTest {
             ).getOrThrow()
 
             val before = store.loadRegistrySafe().plugins.first { it.pluginId == pkg.pluginId }
-            assertTrue(before.grantedCapabilities.contains("cairn.storage"))
+            val storageId = before.grantedCapabilities.firstOrNull {
+                com.selfcarehero.nativeapp.plugins.ExtensionCapabilityRegistry.canonicalIdForLegacy(it) == "cairn.storage"
+            }
+            assertTrue("template should grant storage", storageId != null)
 
             store.updateGrantedCapabilities(
                 pluginId = pkg.pluginId,
-                nextCapabilities = before.grantedCapabilities.filterNot { it == "cairn.storage" },
+                nextCapabilities = before.grantedCapabilities.filterNot { it == storageId },
                 nowMs = 20L
             ).getOrThrow()
 
             val after = store.loadRegistrySafe().plugins.first { it.pluginId == pkg.pluginId }
-            assertFalse("revoke must take effect immediately in persisted registry", after.grantedCapabilities.contains("cairn.storage"))
+            assertFalse(
+                "revoke must take effect immediately in persisted registry",
+                after.grantedCapabilities.any {
+                    com.selfcarehero.nativeapp.plugins.ExtensionCapabilityRegistry.canonicalIdForLegacy(it) == "cairn.storage"
+                }
+            )
             assertTrue(after.updatedAtEpochMs >= 20L)
         } finally {
             dir.deleteRecursively()

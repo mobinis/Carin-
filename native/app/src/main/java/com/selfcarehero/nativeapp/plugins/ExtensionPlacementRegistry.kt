@@ -96,13 +96,11 @@ object ExtensionPlacementRegistry {
     /** Budget for a slot id or alias, preserving V1 `PluginSlotBudgets` numbers verbatim. */
     fun budgetFor(idOrAlias: String): SlotBudgetSpec {
         val clean = idOrAlias.trim()
-        val canonical = canonicalSurfaceId(clean)
-        return if (canonical != null) {
-            val spec = bySurfaceId.getValue(canonical)
-            SlotBudgetSpec(canonical, spec.title, spec.maxActivePlugins, spec.maxNodesPerPlugin, spec.requiresTier)
-        } else {
-            PluginSlotBudgets.forSlot(clean)
-        }
+        val canonical = canonicalSurfaceId(clean) ?: return PluginSlotBudgets.forSlot(clean)
+        // Preserve the exact V1 budget object for V1 slots (title/values parity).
+        PluginSlotBudgets.budgets[canonical]?.let { return it }
+        val spec = bySurfaceId.getValue(canonical)
+        return SlotBudgetSpec(canonical, spec.title, spec.maxActivePlugins, spec.maxNodesPerPlugin, spec.requiresTier)
     }
 
     /** Aggregate budget for one canonical surface across all of its aliases. */
