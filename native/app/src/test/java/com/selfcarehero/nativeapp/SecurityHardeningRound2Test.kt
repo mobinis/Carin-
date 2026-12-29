@@ -98,9 +98,10 @@ class SecurityHardeningRound2Test {
 
         try {
             AiGatewayTransport.readStreamBounded(ByteArrayInputStream(ByteArray(32) { 65 }), maxBytes = 16)
-            fail("Expected IllegalStateException for oversized response stream")
-        } catch (_: IllegalStateException) {
-            // Expected
+            fail("Expected IOException for oversized response stream")
+        } catch (_: java.io.IOException) {
+            // Expected: bounded reader signals overflow as IOException, which
+            // dispatch() maps to a redacted Failure (never a partial body).
         }
     }
 

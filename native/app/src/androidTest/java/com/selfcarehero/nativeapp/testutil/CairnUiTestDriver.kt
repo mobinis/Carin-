@@ -233,6 +233,9 @@ object CairnUiTestDriver {
         timeoutMs: Long = 10_000L
     ) {
         requireTextVisible(rule, contract.titleAnchor, substring = false, timeoutMs = timeoutMs)
+        // The five primary spaces live in the collapsed floating dock; other-space
+        // Tab controls only enter the semantics tree once the dock is expanded.
+        expandPrimaryDockIfCollapsed(rule)
         contract.requiredControls.forEach { control ->
             val descMatcher = hasContentDescription(control.label, substring = true)
             val textMatcher = hasText(control.label, substring = true)
@@ -249,6 +252,24 @@ object CairnUiTestDriver {
                 "Contract '${contract.id}' missing required ${control.role} '${control.label}'. ${if (!exists) diagnoseMatcherFailure(rule, combined, control.label) else ""}",
                 exists
             )
+        }
+    }
+
+    /**
+     * Expands the compact floating dock when its toggle is present and the expanded
+     * space grid is not yet shown. No-op on screens without the dock chrome.
+     */
+    fun expandPrimaryDockIfCollapsed(rule: ComposeTestRule, timeoutMs: Long = 4_000L) {
+        val toggle = androidx.compose.ui.test.hasTestTag("floating_dock_toggle")
+        val expanded = androidx.compose.ui.test.hasTestTag("expanded_space_dock")
+        val toggleExists = runCatching { rule.onAllNodes(toggle).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+        if (!toggleExists) return
+        val expandedExists = runCatching { rule.onAllNodes(expanded).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+        if (expandedExists) return
+        runCatching {
+            rule.onNode(toggle).performClick()
+            rule.waitUntilAtLeastOneExists(expanded, timeoutMillis = timeoutMs)
+            rule.waitForIdle()
         }
     }
 

@@ -424,7 +424,7 @@ internal fun LazyListScope.planOverviewSection(
                     Text("Tasks & Routines")
                 }
                 CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.ROADMAP) }) {
-                    Text("Roadmap")
+                    Text("Open Roadmap")
                 }
                 CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.SYSTEMS) }) {
                     Text("Life Systems")

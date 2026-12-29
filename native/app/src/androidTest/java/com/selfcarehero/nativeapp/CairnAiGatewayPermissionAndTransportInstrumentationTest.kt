@@ -64,7 +64,7 @@ class CairnAiGatewayPermissionAndTransportInstrumentationTest {
     fun loopbackGeminiTransportSendsApiKeyOnlyAsHeader() {
         LocalLoopbackHttpServer {
             ScriptedHttpResponse(
-                body = """{"candidates":[{"content":{"parts":[{"text":"{\\"title\\":\\"Small step\\",\\"summary\\":\\"Practice once.\\",\\"prompt\\":\\"What is the next step?\\",\\"answer\\":\\"Practice once.\\",\\"confidence\\":0.6}"}]}}]}"""
+                body = """{"candidates":[{"content":{"parts":[{"text":"{\"title\":\"Small step\",\"summary\":\"Practice once.\",\"prompt\":\"What is the next step?\",\"answer\":\"Practice once.\",\"confidence\":0.6}"}]}}]}"""
             )
         }.use { server ->
             val result = AiGatewayTransport.dispatch(

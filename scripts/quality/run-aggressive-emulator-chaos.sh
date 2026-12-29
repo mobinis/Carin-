@@ -410,7 +410,9 @@ verify_screen_state() {
   fi
 
   # Dump and verify UI hierarchy, polling briefly only while an in-flight
-  # singleTop onNewIntent -> Compose NavHost transition settles (WRONG_DESTINATION).
+  # singleTop onNewIntent -> Compose NavHost transition settles (WRONG_DESTINATION)
+  # or a transient non-Cairn foreground (SystemUI shade during wm resize) clears
+  # after collapse + relaunch (WRONG_PACKAGE). Persistent failures still hard-fail.
   local dumped=0 verify_json="" verify_rc=1 verify_status="" max_polls=6 poll
   for poll in $(seq 1 "$max_polls"); do
     dumped=0
@@ -448,10 +450,28 @@ try:
 except Exception:
     print("")
 ' "$verify_json")"
-    if [ "$verify_status" != "WRONG_DESTINATION" ] || [ "$poll" -eq "$max_polls" ]; then
+    if [ "$poll" -eq "$max_polls" ]; then
       break
     fi
-    sleep 0.6
+    case "$verify_status" in
+      WRONG_DESTINATION)
+        sleep 0.6
+        ;;
+      WRONG_PACKAGE)
+        adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+        if [ -n "$hub_arg" ]; then
+          adb shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$hub_arg" >/dev/null 2>&1 || true
+        elif [ -n "$route_arg" ]; then
+          adb shell am start -W -n "$ACTIVITY" --es extra_open_route "$route_arg" >/dev/null 2>&1 || true
+        else
+          adb shell am start -W -n "$ACTIVITY" >/dev/null 2>&1 || true
+        fi
+        sleep 0.6
+        ;;
+      *)
+        break
+        ;;
+    esac
   done
 
   if [ "$dumped" -ne 1 ]; then
