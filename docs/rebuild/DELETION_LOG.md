@@ -47,3 +47,17 @@ git ls-files | grep -E '^(src/|docs/site/|package\.json|bun\.lock|index\.html|me
 ```
 
 Additional checks are recorded in [`VERIFICATION_LEDGER.md`](VERIFICATION_LEDGER.md).
+
+---
+
+## Addendum — 2026-12-29: Reintroduced Root Preview Removed Again (`AGL-0012` / `DEC-0026`)
+
+Upstream commits `81f9bf8` / `4a80e3a` reintroduced the root React/Vite preview and `public/images/`. Per explicit user instruction on 2026-12-29 ("delete the preview"), removed them again to restore the native-only repository policy.
+
+| Removed path(s) | Purpose before removal | Reason | Migration target | Verification |
+|---|---|---|---|---|
+| `src/` (16 files: `App.tsx`, `main.tsx`, `index.css`, `vite-env.d.ts`, `components/*`, `data/catalogs.ts`, `screens/*`, `state/useCairnStore.ts`, `theme/presets.ts`, `types/cairn.ts`) | Reintroduced React + Vite preview | Explicit owner instruction 2026-12-29 + `AGENTS.md` §1/§7 native-only policy | None needed; native Android app under `native/` is the sole production target | `git rm -r src`; post-removal `ls` confirms absent |
+| `index.html`, `metadata.json`, `package.json`, `tsconfig.json`, `vite.config.ts` | Preview-only web entry/metadata/tooling configs | Same as above | None; root stays Python/Node-QA-script + Gradle | `git rm`; grep across workflows/scripts found no references |
+| `public/images/` (4 JPGs: `cairn_connections_hearth.jpg`, `cairn_desk_journal.jpg`, `cairn_morning_sanctuary.jpg`, `cairn_self_love_garden.jpg`) | Duplicate preview image assets | Duplicates of native `native/app/src/main/res/drawable-nodpi/` copies (identical sizes verified) | Native drawables retained untouched | `git rm -r public/images`; native files confirmed present |
+
+**Kept:** `public/assets/aistudio/` canonical & campaign PDFs (not preview-only; referenced by repo docs). `docs/spec/` canonical PDF untouched.

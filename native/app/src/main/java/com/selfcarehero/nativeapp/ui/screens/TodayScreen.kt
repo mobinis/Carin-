@@ -421,7 +421,7 @@ fun TodayScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            color = style.sunken,
+                            color = style.surfaceSunken,
                             border = BorderStroke(1.dp, style.line),
                             shape = RoundedCornerShape(style.controlCorner),
                             modifier = Modifier
@@ -988,7 +988,7 @@ fun TodayScreen(
         item(key = "home-explainability-strip") {
             val hiddenHere = resolvedHomeSections.count { it.isHidden }
             CairnCard(
-                color = style.sunken,
+                color = style.surfaceSunken,
                 borderColor = style.line,
                 contentPadding = PaddingValues(12.dp)
             ) {

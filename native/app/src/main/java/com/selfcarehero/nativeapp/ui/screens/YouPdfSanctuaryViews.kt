@@ -980,7 +980,7 @@ fun YouDomainBridgeCard(
         visible.forEach { item ->
             Surface(
                 shape = RoundedCornerShape(style.controlCorner),
-                color = style.sunken,
+                color = style.surfaceSunken,
                 border = BorderStroke(1.dp, style.line),
                 tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()

@@ -116,7 +116,7 @@ fun HomeLayoutCustomizeDialog(
                         )
                     }
                     Surface(
-                        color = style.sunken,
+                        color = style.surfaceSunken,
                         border = BorderStroke(1.dp, style.line),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
@@ -263,7 +263,7 @@ fun HomeLayoutCustomizeDialog(
                         val def = item.definition
                         val isProtected = def.zone == HomeSectionZone.PROTECTED
                         CairnCard(
-                            color = if (item.isHidden) style.sunken else style.surface,
+                            color = if (item.isHidden) style.surfaceSunken else style.surface,
                             borderColor = if (item.isPinned) style.ember.copy(alpha = 0.45f) else style.line,
                             contentPadding = PaddingValues(12.dp)
                         ) {

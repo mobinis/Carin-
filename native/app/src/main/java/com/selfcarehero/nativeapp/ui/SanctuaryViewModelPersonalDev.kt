@@ -346,7 +346,7 @@ fun SanctuaryViewModel.logPersonalDevAppliedChallenge(
             nowMs = now
         )
         if (!cascade.accepted) {
-            s
+            null
         } else {
             EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
                 state = s,

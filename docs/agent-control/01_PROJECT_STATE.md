@@ -1,7 +1,7 @@
 # 01_PROJECT_STATE — Verified Live Snapshot
 
-**Last audited:** 2026-12-28 (Post-Phase 8 snapshot)  
-**Audit scope:** Phase 0–8 implemented under `native/` & `docs/`; Room schema v5, Keystore/Direct Boot/manifest invariants untouched; GitHub Actions CI pending push.
+**Last audited:** 2026-12-29 (`AGL-0012` pull + compile fixes + preview deletion, base `4a80e3a`)  
+**Audit scope:** Phase 0–8 code `IMPLEMENTED_UNVERIFIED` under `native/` & `docs/`; Room schema v5, Keystore/Direct Boot/manifest invariants untouched; 5 CI compile root causes fixed locally (`FND-0020`), obsolete root web preview removed (`FND-0022`, `DEC-0026`); awaiting post-push GitHub Actions CI result. Re-verify `git rev-parse HEAD` + CI API every session (`FND-0021`).
 
 ---
 
@@ -9,9 +9,9 @@
 
 | Attribute | Verified Value | Evidence |
 |---|---|---|
-| Expected GitHub repo (per docs/PDF) | `mobinis/Self-care-and-life-changing-v3` | `AGENTS.md`, PDF p. 25/63/279 |
-| Local `.git/` directory | **NOT PRESENT** (`fatal: not a git repository`) | Shell verification (do not run `git init`) |
-| Active branch / HEAD commit SHA | **NOT VERIFIED** locally (no `.git/`) | Cannot inspect branch, log, or uncommitted diff |
+| GitHub repo (clone of record) | `https://github.com/mobinis/Carin-.git` (historical alias `mobinis/Self-care-and-life-changing-v3` in `AGENTS.md`, PDF p. 25/63/279) | `git remote -v` (2026-12-28) |
+| Local `.git/` directory | **PRESENT** | `git status` clean at session start |
+| Active branch / HEAD commit SHA | `main` / base `4a80e3aa6ee3bcaf3c73a50a072e1cd7fc7c7955` (pulled `b469357` → `81f9bf8` → `4a80e3a`); `AGL-0012` commit pushed after this base | `git branch --show-current`, `git rev-parse HEAD`, `git log -2` |
 | App identity (Android) | `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"` | `native/app/build.gradle.kts`, `AGENTS.md` |
 | Android project root | `native/` (not legacy `SelfCareHeroNative`) | `native/settings.gradle.kts` (24L), `native/build.gradle.kts` (8L) |
 | Build toolchain versions (from files) | AGP `8.7.3`, Kotlin `2.0.21`, KSP `2.0.21-1.0.28`, JDK `17`, `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, Compose BOM `2024.12.01`, Material 3 `1.3.1`, Navigation Compose `2.8.4`, Room `2.6.1`, Robolectric `4.14.1` | `AGENTS.md`, `native/gradle/libs.versions.toml` (67L), `native/app/build.gradle.kts` (416L) |
@@ -31,13 +31,13 @@
 | Unit test Kotlin files (`native/app/src/test`) | `130` (`1,250` `@Test` annotations) | `python3 scripts/quality/validate-test-inventory.py` |
 | Instrumentation test Kotlin files (`native/app/src/androidTest`) | `16` (`84` `@Test` annotations / `84` discovered methods) | `python3 scripts/quality/validate-test-inventory.py` |
 | Total Kotlin files checked for syntax | `394` (`248 + 130 + 16`) | `python3 native/scripts/check_kotlin_syntax.py native/app/src` |
-| Root `src/` (Vite/React import files) | `16` | Direct inspection (separate from `native/` Android app) |
-| Root web config files | `package.json` (24L), `vite.config.ts` (13L), `src/App.tsx` (208L) | Read in prior audit turn |
+| Root `src/` (Vite/React preview) | **REMOVED** (`2026-12-29`, `AGL-0012`, explicit owner instruction) | `git rm -r src public/images index.html metadata.json package.json tsconfig.json vite.config.ts`; verified `ls` |
+| Root web config files | **REMOVED** (`package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `metadata.json`) | Same deletion commit (`AGL-0012`) |
 | CI workflows | `3` (`.github/workflows/native.yml` 497L, `.github/workflows/cairn-qa-emulator.yml` 801L, `.github/workflows/repo-checks.yml` 101L) | Read in prior audit turn |
 | Room DB schema | Version `5`, hash `09205b0892ad3aba1e7b7ea51d981e92`, `13` tables, `0` declared FKs | `native/app/schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json` |
 | NavHost `composable(...)` routes | `15` (`TODAY`, `PLAN`, `LEARN`, `VAULT`, `YOU`, `REFLECT`, `URGE`, `TIME_BLOCK`, `GROWTH`, `INSIGHTS`, `REMINDERS`, `SETTINGS`, `PLUGINS`, `PLUGIN_DETAIL`, `PLUGIN_EDITOR`) | `native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt` (1,806L) |
 
-**Doc drift warning:** `docs/quality/TEST_GAPS.md` reports conflicting test counts (`129/1,261`, `131/1,274`, `132/1,278`, `1,204` unit; `93` vs `81` androidTest) and claims React/Vite `src/` was deleted while 16 files exist at root `src/`. Always trust live tool output over historical prose.
+**Doc drift warning:** `docs/quality/TEST_GAPS.md` reports conflicting test counts (`129/1,261`, `131/1,274`, `132/1,278`, `1,204` unit; `93` vs `81` androidTest). Root Vite/React `src/` and web configs are now **removed** (`AGL-0012`), matching `AGENTS.md` native-only policy. Always trust live tool output over historical prose.
 
 ---
 
@@ -48,7 +48,7 @@
 | `python3` | **YES** | Used for static quality, syntax, test inventory, skill verification, JSON validation |
 | `node` | **YES** | Used for `node --test` on `scripts/quality/*.test.js` |
 | `bash` | **YES** | Used for `bash -n` syntax checks |
-| `git` repository (`.git/`) | **NO** | `fatal: not a git repository` |
+| `git` repository (`.git/`) | **YES** | Clone present; pulled to `4a80e3a` (2026-12-29) |
 | `java` / `javac` (JDK 17) | **NO** | Blocks all Gradle compilation/lint/unit tests |
 | `gradle` / Android build runtime | **NO** | Blocks `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug` |
 | `adb` / `sdkmanager` / Android SDK 36 | **NO** | Blocks APK verification and device install |
@@ -72,6 +72,7 @@
 - **Widget & Notifications:** `SelfCareHeroWidgetProvider.kt` (107L) has action allowlist and `pinLockEnabled` redaction, but surfaces `Streak` and `coins` when unlocked (tension with PDF principle #5). `AlarmReceiver.kt:257-259` catches `Throwable` and calls `runCatching { pendingResult?.finish() }` without diagnostic logging. `DeviceProtectedAlarmStore.kt:453-459` **intentionally** reads the primary file before `AtomicFile.openRead()` to prevent AndroidX `core:1.15.0` from deleting corrupt primary evidence or overwriting a valid primary with a stale `.bak` (reclassified as NOT a defect).
 - **Mind Map & Legacy `Things` Surfaces:** `MindMapEngine.kt` (1,214L) has 12 top-level declarations. `WorkoutTimerConfig` is at `domain/Models.kt:819`. Legacy `Things` surfaces in `GrowthHub` are confirmed as `GrowthHub.THINGS_LEARNED` (`"Things I Learned · Active Recall"`, shared canonically between Learn & Vault via `AppState.learnedItems`) and `"Things I Want To Do"` (`GrowthScreen.kt:4656`, wishlist with optional convert-to-goal).
 - **Tier 1 QA Lab Status:** `bash scripts/quality/run-qa.sh --tier 1` (`TST-0101`) **PASSED `20/20`** (`exit=0`), including strict AI-agent guardrails (`blocking=0/review_required=0/warnings=0`) and `17/17` Node tests (`TST-0005`). Android/CI/emulator lanes remain `BLOCKED` locally (`JDK=False · SDK=False · ADB=False · KVM=False`).
+- **CI at `4a80e3a` (VERIFIED 2026-12-29 via API):** Repository Checks run `52432120820` **PASS**; Native Android APK run `52432120786` **FAIL**; Visual QA run `52432120881` **FAIL** — same 5 compile root causes (`FND-0020`: `style.sunken`, `GlobalSearchOverlay` filter params, non-exhaustive `when`, `CascadeResult` mismatch, `completedAttempts`). `AGL-0012` fixed all 5 in 7 Kotlin files and removed the obsolete root web preview (`FND-0022`); local static checks + Tier 1 QA `20/20 PASS`; post-push CI result pending. Phases 1–8 stay `IMPLEMENTED_UNVERIFIED`; no phase may be marked `VERIFIED` until `TASK-0002` CI is green.
 
 ---
 

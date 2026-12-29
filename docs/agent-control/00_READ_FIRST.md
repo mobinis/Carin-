@@ -58,19 +58,19 @@ When two authoritative sources conflict, record the conflict in `04_DECISION_LOG
 
 | Field | Status |
 |---|---|
-| Repository identity (claimed in `AGENTS.md` / PDF) | `mobinis/Self-care-and-life-changing-v3` (imported into AI Studio workspace) |
-| Git metadata (`.git/`) | **ABSENT** (`fatal: not a git repository`). Active branch and current HEAD commit SHA are **NOT VERIFIED** locally. Do **NOT** run `git init`, `reset`, or `clean`. |
+| Repository identity | `https://github.com/mobinis/Carin-.git` (clone of record; historical alias `mobinis/Self-care-and-life-changing-v3` in `AGENTS.md`/PDF) |
+| Git metadata (`.git/`) | **PRESENT** (verified 2026-12-29 by `AGL-0012`). Branch `main`, pulled `b469357` → `4a80e3a` (`81f9bf8`, `4a80e3a`); compile fixes + preview deletion committed/pushed by `AGL-0012`. Do **NOT** run `git init`, `reset`, or `clean` without authorization. |
 | Primary production codebase | Native Android app under `native/` (`applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`) |
-| Root web preview (`src/`, `package.json`, `vite.config.ts`) | **PRESENT** (16 files under `src/`) from AI Studio import — do **not** confuse with the native Android app; `AGENTS.md` and `TEST_GAPS.md:5` state the old React/Vite preview was deleted in Phase 2. See finding `FND-0010`. |
-| Latest completed checkpoint | **Phase 0 — Read-only repository & preservation audit + multi-agent control setup** (documentation complete; code strictly unmodified) |
-| Current implementation phase | **Phase 0 complete (audit delivered) → Blocked on toolchain/CI compile verification & open decisions before Phase 1** |
-| App code modified in Phase 0? | **NO.** Zero changes to app source, Room schema, tests, assets, or CI workflows. |
+| Root web preview (`src/`) | **REMOVED** 2026-12-29 under explicit user instruction (`AGL-0012`, `DEC-0026`, `FND-0022`): `src/`, `index.html`, `metadata.json`, `package.json`, `tsconfig.json`, `vite.config.ts`, and duplicate `public/images/` deleted. `public/assets/` PDFs kept. |
+| Latest completed checkpoint | **Phases 1–8 code `IMPLEMENTED_UNVERIFIED`; CI compile fixes applied + web preview removed (`AGL-0012`, 2026-12-29)** — local static checks + Tier 1 QA `20/20 PASS`; awaiting post-push GitHub Actions CI result |
+| Current implementation phase | **`TASK-0002` CI-compile gate in progress** — 5 compile root causes fixed locally; CI re-run is the required proof before claiming any phase verified |
+| App code modified in Phase 0? | **NO.** Phase 0 / `AGL-0011` were docs-only; `AGL-0012` changed 7 Kotlin files + deleted obsolete root web preview per user instruction. |
 
 ---
 
 ## 5. Current Top Blockers
 
-1. **No local Git, JDK, Android SDK, Gradle, `adb`, emulator, or `/dev/kvm`** — all Android compile, unit test, lint, instrumentation, and emulator checks are `BLOCKED` / `NOT_RUN` in this workspace.
+1. **CI compile historically FAIL at `4a80e3a` (fixed locally, awaiting post-push CI) + no local JDK/Android SDK/Gradle/`adb`/emulator/KVM** — GitHub Actions Native APK (`52432120786`) and Visual QA (`52432120881`) failed at `4a80e3a` with 5 compile root causes (`FND-0020`); `AGL-0012` fixed all 5 minimally (see `07`/`08`). Local Android checks remain `BLOCKED`; CI must confirm after push (`TASK-0002`). Repository Checks (`52432120820`) PASS.
 2. **Uncompiled Prompt 9 / Prompt 10 edits in live source** — ~25 follow-up entries in `docs/quality/BUG_REGISTER.md:185–225` are `PARTIALLY VERIFIED` with CI compile still pending; `VM-Prompt9-01` header contradicts its body (`VERIFIED` at L163 vs `PARTIALLY VERIFIED` at L179).
 3. **Three-way domain roster discrepancy (12 vs 14 vs 16)** — PDF mandates preserving `"14 existing Growth Lab domains"`, `WholeLifeDomainCatalog.kt` defines **16 `wl_*` domains**, and `domain/Models.kt` defines **12 `dom_*` IDs + 12 `*DomainConfidence` fields** (currently never written anywhere; always render `0`).
 4. **Orphaned Prompt 10 engines** — `ProgressOsEngine.kt` (contains no-op stubs and `streakDays = longestStreak` bug), `LearningOsEngine.kt`, and `LearningHierarchyEngine.kt` have zero callers in `main` (`N-P10ORPHAN-01`).

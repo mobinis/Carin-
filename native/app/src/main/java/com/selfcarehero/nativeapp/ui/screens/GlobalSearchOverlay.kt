@@ -162,9 +162,9 @@ fun GlobalSearchOverlay(
             selectedFilter = selectedFilter,
             journalRecords = journalRecords,
             isUnlocked = isUnlocked,
-            workspaceFilter = selectedWorkspace,
-            statusFilter = selectedStatus,
-            dateFilter = selectedDateFilter,
+            selectedWorkspace = selectedWorkspace,
+            selectedStatus = selectedStatus,
+            selectedDateFilter = selectedDateFilter,
             includeArchived = selectedStatus == GlobalSearchStatusFilter.ARCHIVED,
             maxResults = 80
         )

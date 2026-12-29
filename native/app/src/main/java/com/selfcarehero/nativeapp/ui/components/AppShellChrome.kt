@@ -977,6 +977,7 @@ fun SanctuaryBottomBar(
         BottomNavGroupId.LEARN -> Triple("Learn", CairnIcons.BookOpen, "learning")
         BottomNavGroupId.VAULT -> Triple("Vault", CairnIcons.FolderOpen, "joy")
         BottomNavGroupId.YOU -> Triple("You", CairnIcons.User, "health")
+        null -> Triple("Home", CairnIcons.CalendarCheck, "deep-work")
     }
     val activePal = style.categoryPalette(activeCategory)
     val dockCorner = (26f * style.borderRadiusFactor).coerceIn(20f, 32f).dp

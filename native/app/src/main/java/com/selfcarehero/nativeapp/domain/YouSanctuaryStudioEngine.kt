@@ -796,7 +796,7 @@ object YouSanctuaryStudioEngine {
         }
         val scenarioProgress = state.learningEcosystem?.scenarioProgressById.orEmpty()
         val completedComm = commScenarios.count { spec ->
-            (scenarioProgress[spec.id]?.completedAttempts ?: 0) > 0
+            scenarioProgress[spec.id]?.completed == true
         }
         val practicedRaw = readJsonBlob<List<String>>(state.userSettings, KEY_CONNECT_PRACTICED).orEmpty()
         return YouConnectSummary(
