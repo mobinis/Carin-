@@ -678,22 +678,7 @@ internal fun SanctuaryAppRoot(
             }
         }
 
-        // The Quick Add FAB is hidden on routes that render their own bottom action
-        // rows (Time Blocking, plugin editor/detail) and on the Growth route,
-        // which always renders an active growth-hub detail body where the FAB
-        // would overlap content. Hub selection itself is not a hiding condition:
-        // selectedGrowthHub defaults to GrowthHub.DOMAINS, so keying on it
-        // would hide the FAB on every route.
-        val showFloatingQuickAdd = currentRoute !in setOf(
-            SanctuaryRoute.TIME_BLOCK,
-            SanctuaryRoute.PLUGIN_EDITOR,
-            SanctuaryRoute.PLUGIN_DETAIL,
-            SanctuaryRoute.GROWTH
-        ) &&
-            !fieldbookOpen &&
-            !englishStudioOpen &&
-            !learningEcosystemOpen &&
-            !moneyPillarOpen
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
@@ -739,13 +724,7 @@ internal fun SanctuaryAppRoot(
                     onOpenSpeedDial = { viewModel.setActionSheetOpen(true) }
                 )
             },
-            floatingActionButton = {
-                if (showFloatingQuickAdd) {
-                    SanctuaryQuickAddFab(
-                        onClick = { viewModel.setActionSheetOpen(true) }
-                    )
-                }
-            }
+            floatingActionButton = {}
         ) { innerPadding ->
             Box(
                 modifier = Modifier
@@ -758,10 +737,7 @@ internal fun SanctuaryAppRoot(
                     )
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
-                    .imePadding()
-                    // Reserve FAB footprint (56dp + 16dp Scaffold margin) so scrollable
-                    // rows never sit underneath the Quick Add button where taps collide.
-                    .padding(bottom = if (showFloatingQuickAdd) 72.dp else 0.dp),
+                    .imePadding(),
                 contentAlignment = Alignment.TopCenter
             ) {
                 NavHost(
@@ -1103,22 +1079,6 @@ internal fun SanctuaryAppRoot(
                     }
                 }
 
-                SanctuaryExpandableSpaceDock(
-                    visible = showSpaceDock,
-                    currentRoute = currentRoute,
-                    selectedGrowthHub = selectedGrowthHub,
-                    onSelectRoute = { route ->
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (now - lastNavClickAtMs >= 220L || route != currentRoute) {
-                            lastNavClickAtMs = now
-                            navigateTo(route)
-                        }
-                    },
-                    onOpenQuickCreate = { viewModel.setActionSheetOpen(true) },
-                    onOpenGlobalSearch = { viewModel.openGlobalSearch() },
-                    onDismiss = { showSpaceDock = false }
-                )
-
                 val effectiveToastMessage = activeRippleToast?.message ?: toastMessage
                 FloatingToastBanner(
                     message = effectiveToastMessage,
@@ -1137,6 +1097,23 @@ internal fun SanctuaryAppRoot(
                 )
             }
         }
+
+        SanctuaryExpandableSpaceDock(
+            visible = showSpaceDock,
+            currentRoute = currentRoute,
+            selectedGrowthHub = selectedGrowthHub,
+            onSelectRoute = { route ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastNavClickAtMs >= 220L || route != currentRoute) {
+                    lastNavClickAtMs = now
+                    navigateTo(route)
+                }
+            },
+            onOpenQuickCreate = { viewModel.setActionSheetOpen(true) },
+            onOpenGlobalSearch = { viewModel.openGlobalSearch() },
+            onDismiss = { showSpaceDock = false }
+        )
+        } // outer nav overlay box
 
         if (showGlobalSearch) {
             ResolveScreenSanctuaryStyle(

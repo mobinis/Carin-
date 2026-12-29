@@ -956,6 +956,14 @@ private fun HeaderSquareButton(
     }
 }
 
+private data class DockSpace(
+    val route: SanctuaryRoute,
+    val label: String,
+    val icon: ImageVector,
+    val navGroup: BottomNavGroupId,
+    val categoryKey: String
+)
+
 @Composable
 fun SanctuaryBottomBar(
     currentRoute: SanctuaryRoute,
@@ -971,94 +979,135 @@ fun SanctuaryBottomBar(
         val hubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub?.id else null
         TodayNavigationEngine.resolveBottomNavGroup(currentRoute.route, hubId)
     }
-    val (activeLabel, activeIcon, activeCategory) = when (activeNavGroup) {
-        BottomNavGroupId.TODAY -> Triple("Home", CairnIcons.CalendarCheck, "deep-work")
-        BottomNavGroupId.PLAN -> Triple("Plan", CairnIcons.Clock, "systems")
-        BottomNavGroupId.LEARN -> Triple("Learn", CairnIcons.BookOpen, "learning")
-        BottomNavGroupId.VAULT -> Triple("Vault", CairnIcons.FolderOpen, "joy")
-        BottomNavGroupId.YOU -> Triple("You", CairnIcons.User, "health")
-        null -> Triple("Home", CairnIcons.CalendarCheck, "deep-work")
+    val spaces = remember {
+        listOf(
+            DockSpace(SanctuaryRoute.TODAY, "Home", CairnIcons.CalendarCheck, BottomNavGroupId.TODAY, "deep-work"),
+            DockSpace(SanctuaryRoute.PLAN, "Plan", CairnIcons.Clock, BottomNavGroupId.PLAN, "systems"),
+            DockSpace(SanctuaryRoute.LEARN, "Learn", CairnIcons.BookOpen, BottomNavGroupId.LEARN, "learning"),
+            DockSpace(SanctuaryRoute.VAULT, "Vault", CairnIcons.FolderOpen, BottomNavGroupId.VAULT, "joy"),
+            DockSpace(SanctuaryRoute.YOU, "You", CairnIcons.User, BottomNavGroupId.YOU, "health")
+        )
     }
-    val activePal = style.categoryPalette(activeCategory)
-    val dockCorner = (26f * style.borderRadiusFactor).coerceIn(20f, 32f).dp
-    val dockElevation = if (style.isDark) 3.dp else 8.dp
+    val activeLabel = spaces.firstOrNull { it.navGroup == activeNavGroup }?.label ?: "Home"
+    val dockCorner = (28f * style.borderRadiusFactor).coerceIn(22f, 34f).dp
+    val dockElevation = if (style.isDark) 4.dp else 10.dp
     val dockStateLabel = if (isDockExpanded) "Collapse spaces menu" else "Expand spaces menu"
 
-    // Compact floating expandable five-space dock (PDF p. 119):
-    // Collapsed state is compact and reveals the five-space grid upward when opened.
+    // Compact floating 5-space dock (PDF p.119): direct navigation buttons + expand handle + Quick Add.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            modifier = Modifier
-                .widthIn(min = 168.dp, max = 320.dp)
-                .heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(dockCorner))
-                .testTag("floating_dock_toggle")
-                .clickable(role = Role.Button) {
-                    haptic.performIfEnabled(style.hapticsEnabled)
-                    onToggleDockExpanded?.invoke()
-                }
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    contentDescription = "$activeLabel. $dockStateLabel"
-                    stateDescription = if (isDockExpanded) "Expanded" else "Collapsed"
-                },
+            modifier = Modifier.widthIn(max = 560.dp),
             shape = RoundedCornerShape(dockCorner),
-            color = if (isDockExpanded) style.emberSoft else style.surfaceRaised.copy(alpha = if (style.isDark) 0.96f else 0.98f),
-            border = BorderStroke(
-                width = if (isDockExpanded) 1.5.dp else 1.dp,
-                color = if (isDockExpanded) style.ember else style.lineStrong.copy(alpha = 0.78f)
-            ),
+            color = style.surfaceRaised.copy(alpha = if (style.isDark) 0.97f else 0.99f),
+            border = BorderStroke(1.dp, style.lineStrong.copy(alpha = 0.78f)),
             tonalElevation = 0.dp,
             shadowElevation = dockElevation
         ) {
             Row(
-                modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                modifier = Modifier
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(
+                spaces.forEach { space ->
+                    val selected = activeNavGroup == space.navGroup
+                    val pal = style.categoryPalette(space.categoryKey)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Tab) {
+                                haptic.performIfEnabled(style.hapticsEnabled)
+                                onSelectRoute(space.route)
+                                if (isDockExpanded) onToggleDockExpanded?.invoke()
+                            }
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Tab
+                                this.selected = selected
+                                contentDescription = space.label
+                                if (selected) stateDescription = "Current space"
+                            },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) pal.soft else androidx.compose.ui.graphics.Color.Transparent,
+                        border = if (selected) BorderStroke(1.dp, pal.main.copy(alpha = 0.35f)) else null
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(space.icon, contentDescription = null, tint = if (selected) pal.main else style.text2, modifier = Modifier.size(20.dp))
+                            Text(
+                                text = space.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) pal.ink else style.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Expand/collapse handle (keeps floating_dock_toggle test tag / semantics).
+                Surface(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (isDockExpanded) style.surface else activePal.soft),
-                    contentAlignment = Alignment.Center
+                        .sizeIn(minWidth = 40.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .testTag("floating_dock_toggle")
+                        .clickable(role = Role.Button) {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onToggleDockExpanded?.invoke()
+                        }
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = "$activeLabel. $dockStateLabel"
+                            stateDescription = if (isDockExpanded) "Expanded" else "Collapsed"
+                        },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isDockExpanded) style.emberSoft else style.surfaceSunken,
+                    border = BorderStroke(1.dp, if (isDockExpanded) style.ember else style.line)
                 ) {
-                    Icon(
-                        imageVector = activeIcon,
-                        contentDescription = null,
-                        tint = if (isDockExpanded) style.emberText else activePal.main,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 48.dp)) {
+                        Icon(
+                            imageVector = if (isDockExpanded) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
+                            contentDescription = null,
+                            tint = if (isDockExpanded) style.emberText else style.text2,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Text(
-                        text = activeLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDockExpanded) style.emberText else style.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (isDockExpanded) "Tap to close" else "Spaces",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = style.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+
+                // Quick Add (kept for instrumentation/tests; same action as universal create).
+                Surface(
+                    modifier = Modifier
+                        .sizeIn(minWidth = 52.dp, minHeight = 52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) {
+                            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                            onOpenSpeedDial()
+                        }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Quick Add"
+                        },
+                    shape = RoundedCornerShape(16.dp),
+                    color = style.ember,
+                    border = BorderStroke(1.dp, style.ember),
+                    tonalElevation = 0.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 52.dp)) {
+                        Icon(CairnIcons.Plus, contentDescription = null, tint = style.onEmber, modifier = Modifier.size(22.dp))
+                    }
                 }
-                Icon(
-                    imageVector = if (isDockExpanded) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
-                    contentDescription = null,
-                    tint = if (isDockExpanded) style.emberText else style.text2,
-                    modifier = Modifier.size(18.dp)
-                )
             }
         }
     }
@@ -1115,7 +1164,8 @@ fun SanctuaryExpandableSpaceDock(
                     indication = null,
                     onClick = onDismiss
                 )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 84.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             AnimatedVisibility(

@@ -2109,7 +2109,7 @@ class SanctuaryViewModel(
     private fun restoreExtensionBundleToStaging(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): Result<Unit> = runCatching {
         val files = com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle)
         if (files.isEmpty()) return@runCatching
-        val base = application.filesDir
+        val base = getApplication<Application>().filesDir
         val allowedRoots = listOf("cairn_plugins_v1/", "cairn_plugins_v2/", "cairn_extensions_v3/")
         files.forEach { (rel, bytes) ->
             val clean = rel.replace('\\', '/').trim().trimStart('/')
@@ -2129,7 +2129,7 @@ class SanctuaryViewModel(
     private fun disableRestoredExtensionRegistries() {
         // V2 registry
         runCatching {
-            val regFile = java.io.File(application.filesDir, "cairn_plugins_v2/registry.json")
+            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_plugins_v2/registry.json")
             if (regFile.exists()) {
                 val raw = regFile.readText()
                 val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
@@ -2143,7 +2143,7 @@ class SanctuaryViewModel(
         }
         // V3 registry
         runCatching {
-            val regFile = java.io.File(application.filesDir, "cairn_extensions_v3/registry.json")
+            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_extensions_v3/registry.json")
             if (regFile.exists()) {
                 val raw = regFile.readText()
                 val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
@@ -2157,7 +2157,7 @@ class SanctuaryViewModel(
         }
         // V1 registry
         runCatching {
-            val regFile = java.io.File(application.filesDir, "cairn_plugins_v1/registry.json")
+            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_plugins_v1/registry.json")
             if (regFile.exists()) {
                 val raw = regFile.readText()
                 val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
@@ -2174,7 +2174,7 @@ class SanctuaryViewModel(
     private fun collectExtensionFilesForBackup(): Map<String, ByteArray> {
         val roots = listOf("cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3")
         val out = linkedMapOf<String, ByteArray>()
-        val base = application.filesDir
+        val base = getApplication<Application>().filesDir
         roots.forEach { rootName ->
             val root = java.io.File(base, rootName)
             if (!root.exists() || !root.isDirectory) return@forEach
