@@ -161,7 +161,7 @@ fun PluginHubV3Screen(
                 val pluginTabs = remember(registry.size, cxextCount, builtinCatalog.size) {
                     listOf(
                         CairnDomainTabItem(PluginHubTab.INSTALLED.id, "Installed", "systems", CairnIcons.Layers, registry.size),
-                        CairnDomainTabItem(PluginHubTab.BUILTIN.id, "Built-in", "you", CairnIcons.Book, builtinCatalog.size),
+                        CairnDomainTabItem(PluginHubTab.BUILTIN.id, "Built-in", "you", CairnIcons.BookOpen, builtinCatalog.size),
                         CairnDomainTabItem(PluginHubTab.TEMPLATES.id, "Templates", "joy", CairnIcons.Sparkles, offlineTemplates.size),
                         CairnDomainTabItem(PluginHubTab.TRIGGERS.id, "Triggers", "learning", CairnIcons.Zap, cxextCount),
                         CairnDomainTabItem(PluginHubTab.PERMISSIONS.id, "Permissions", "rest", CairnIcons.ShieldCheck)
@@ -231,7 +231,7 @@ fun PluginHubV3Screen(
                             CairnCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(v1.displayName, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("v${v1.version} · ${v1.lifecycleState} · V1", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    Text("v${v1.activeVersion} · ${v1.lifecycleState} · V1", style = MaterialTheme.typography.labelSmall, color = style.text3)
                                     Text("Slots: ${v1.targetSlots.joinToString(", ").ifBlank { "(none)" }}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CairnSecondaryButton(onClick = { onOpenRunner(v1.pluginId) }) { Text("Open") }
@@ -363,7 +363,8 @@ fun PluginHubV3Screen(
                         }
                     }
                     items(builtinCatalog, key = { "builtin_${it.id}" }) { tpl ->
-                        val alreadyInstalled = registry.any { it.pluginId == tpl.project.suggestedPluginId }
+                        val suggestedId = tpl.project.id.lowercase(java.util.Locale.US).replace(Regex("[^a-z0-9_]+"), "_").trim('_').ifBlank { "studio_plugin" }
+                        val alreadyInstalled = registry.any { it.pluginId == suggestedId }
                         CairnCard {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -484,7 +485,7 @@ fun PluginHubV3Screen(
                             CairnCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(v1.displayName, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("v${v1.version} · ${v1.lifecycleState} · V1", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    Text("v${v1.activeVersion} · ${v1.lifecycleState} · V1", style = MaterialTheme.typography.labelSmall, color = style.text3)
                                     Text("Slots: ${v1.targetSlots.joinToString(", ").ifBlank { "(none)" }}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CairnSecondaryButton(onClick = { onOpenRunner(v1.pluginId) }) { Text("Open") }
