@@ -2208,7 +2208,7 @@ class PluginPlatformContractTest {
         val run1 = PluginExportContextGenerator.generate(options = opts)
         val run2 = PluginExportContextGenerator.generate(options = opts)
 
-        assertEquals("cairn-ai-context_v3.5.0_2026-12-07.md", run1.fileName)
+        assertEquals("cairn-ai-context_v${com.selfcarehero.nativeapp.BuildConfig.VERSION_NAME}_2026-12-07.md", run1.fileName)
         assertEquals(run1.markdownContent.toByteArray(Charsets.UTF_8).size, run1.byteSize)
         assertEquals("Same build + options + date must produce identical markdown", run1.markdownContent, run2.markdownContent)
 

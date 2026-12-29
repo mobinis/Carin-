@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.plugins
 
+import com.selfcarehero.nativeapp.BuildConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -86,12 +87,56 @@ data class PluginQuotas(
     val maxTier2PayloadStringChars: Int = 12_000
 )
 
+private val PLUGIN_API_COMPARATOR_REGEX = Regex("""^(>=|<=|>|<|==|=|!=)(\d+)\.(\d+)\.(\d+)$""")
+
+private fun comparePluginApiSemver(
+    left: Triple<Int, Int, Int>,
+    right: Triple<Int, Int, Int>
+): Int = when {
+    left.first != right.first -> left.first.compareTo(right.first)
+    left.second != right.second -> left.second.compareTo(right.second)
+    else -> left.third.compareTo(right.third)
+}
+
+/**
+ * Range check for integer plugin API versions mapped to `x.0.0` semvers.
+ * Malformed tokens deny (fail closed); blank range means exact equality.
+ */
+internal fun pluginApiSatisfiesRange(
+    requestedApiVersion: Int,
+    range: String,
+    hostApiVersion: Int
+): Boolean {
+    val candidate = Triple(requestedApiVersion.coerceAtLeast(0), 0, 0)
+    val tokens = range.trim().split(Regex("[,\\s]+")).filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return requestedApiVersion == hostApiVersion
+    return tokens.all { token ->
+        val match = PLUGIN_API_COMPARATOR_REGEX.matchEntire(token) ?: return false
+        val op = match.groupValues[1]
+        val target = Triple(
+            match.groupValues[2].toIntOrNull() ?: return false,
+            match.groupValues[3].toIntOrNull() ?: return false,
+            match.groupValues[4].toIntOrNull() ?: return false
+        )
+        val cmp = comparePluginApiSemver(candidate, target)
+        when (op) {
+            ">=" -> cmp >= 0
+            "<=" -> cmp <= 0
+            ">" -> cmp > 0
+            "<" -> cmp < 0
+            "==", "=" -> cmp == 0
+            "!=" -> cmp != 0
+            else -> false
+        }
+    }
+}
+
 @Serializable
 data class HostCompatibilityProfile(
     val productId: String = "io.github.mobinis.cairn",
     val namespace: String = "com.selfcarehero.nativeapp",
-    val hostVersionName: String = "3.5.0",
-    val hostVersionCode: Int = 36,
+    val hostVersionName: String = BuildConfig.VERSION_NAME,
+    val hostVersionCode: Int = BuildConfig.VERSION_CODE,
     val sourceRevision: String = "UNKNOWN",
     val pluginApiVersion: Int = 1,
     val pluginApiSemverRange: String = ">=1.0.0 <2.0.0",
@@ -136,6 +181,15 @@ data class HostCompatibilityProfile(
     val profileContractVersion: Int = 1,
     val verificationState: String = "PHASE_7_TIER4_APPEARANCE_MEDIA_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
 ) {
+    /**
+     * Evaluates [requestedApiVersion] against the declared semver range
+     * (space/comma-separated comparators such as `>=1.0.0 <2.0.0`). Integer API
+     * versions map to `x.0.0`. A blank range falls back to exact equality with
+     * [pluginApiVersion]; any malformed comparator fails closed (deny).
+     */
+    fun satisfiesPluginApiRange(requestedApiVersion: Int): Boolean =
+        pluginApiSatisfiesRange(requestedApiVersion, pluginApiSemverRange, pluginApiVersion)
+
     fun quotasForTier(tier: Int): PluginQuotas = if (tier >= 2) {
         quotas.copy(
             maxPackageBytes = quotas.maxTier2PackageBytes,
@@ -1363,8 +1417,8 @@ object PluginPackageValidator {
         if (manifest.schemaVersion !in hostProfile.supportedPackageSchemaVersions) {
             issues += PluginValidationIssue("error", "UNSUPPORTED_SCHEMA", "Package schemaVersion=${manifest.schemaVersion} unsupported by host.")
         }
-        if (manifest.pluginApiVersion != hostProfile.pluginApiVersion) {
-            issues += PluginValidationIssue("error", "UNSUPPORTED_API_VERSION", "pluginApiVersion=${manifest.pluginApiVersion} != host API v${hostProfile.pluginApiVersion}.")
+        if (!hostProfile.satisfiesPluginApiRange(manifest.pluginApiVersion)) {
+            issues += PluginValidationIssue("error", "UNSUPPORTED_API_VERSION", "pluginApiVersion=${manifest.pluginApiVersion} outside host range '${hostProfile.pluginApiSemverRange}' (host API v${hostProfile.pluginApiVersion}).")
         }
         if (!PluginCryptoAndPath.isValidPluginId(manifest.pluginId)) {
             issues += PluginValidationIssue("error", "INVALID_PLUGIN_ID", "pluginId '${manifest.pluginId}' must be lowercase dot-separated identifier.")

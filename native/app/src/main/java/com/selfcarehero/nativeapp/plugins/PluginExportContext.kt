@@ -218,7 +218,7 @@ object PluginValidationErrorCatalog {
         ValidationErrorCatalogEntry("INVALID_PLUGIN_ID", "error", "pluginId fails ^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$ or contains invalid Unicode.", "Use lowercase dot-separated ID like org.cairn.my-addon."),
         ValidationErrorCatalogEntry("INVALID_VERSION", "error", "Version is not x.y.z semver or versionCode < 1.", "Use semantic version e.g. 1.0.0 and versionCode >= 1."),
         ValidationErrorCatalogEntry("INVALID_DISPLAY_NAME", "error", "displayName is blank or longer than 80 characters.", "Set concise displayName (1..80 chars)."),
-        ValidationErrorCatalogEntry("HOST_INCOMPATIBLE", "error", "Host versionCode 36 is outside declared min/max compatibility range.", "Adjust minimumHostVersion / minHostVersionCode & maxHostVersionCode to include 36 / 3.5.0."),
+        ValidationErrorCatalogEntry("HOST_INCOMPATIBLE", "error", "Host version is outside declared min/max compatibility range.", "Adjust minimumHostVersion / minHostVersionCode & maxHostVersionCode to include the current host version (see Host Compatibility section)."),
         ValidationErrorCatalogEntry("DENIED_SUBSYSTEM_REQUEST", "error", "networkAllowed, alarmsAllowed, notificationsAllowed, or backgroundWorkAllowed is true.", "Set all 4 flags to false."),
         ValidationErrorCatalogEntry("NETWORK_PROHIBITED", "error", "S2 manifest attempts to enable network access.", "Set offlineOnly = true and permissions/network disabled."),
         ValidationErrorCatalogEntry("STORAGE_NAMESPACE_MISMATCH", "error", "storage.namespace does not equal pluginId.", "Set storage.namespace (or S2 storage namespace) identically to pluginId."),
