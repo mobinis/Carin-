@@ -1587,3 +1587,11 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Affected Components & Risks:** `PluginWorkspaceV2Models.kt`, `PluginWorkspaceV2Engine.kt`, `SanctuaryViewModelPlatformV2.kt`, `PluginHubV3Screen.kt`; recovery remains manual and package re-validation is required.
 - **Reusable Prevention Rule:** Runtime failure containment must be durable in the store and checked at every execution boundary; a toast or disabled visual control is not a quarantine mechanism. Keep repeated failure counters reset only on a successful run or explicit validated recovery.
 - **Related Incidents:** EXT-T5 V3 quarantine parity; `CxextPlatformEngine` repeated-error quarantine.
+
+### EL-083: V3 Orphan Relink Guard Treated Empty Collection Buckets as Populated Target State (2026-12-29)
+- **Campaign / IDs:** `CAIRN-MMR-002` — EXT-T6 follow-up on `346af0c`.
+- **Observed -> expected:** `ExtensionPlatformV3StoreTest.relinkCopiesOnlyAlignedCollectionsAndExportsOrphanJson` failed with `IllegalStateException: Target extension already has state...` at the first relink even though the freshly installed target had no records or variables.
+- **Root cause:** Activation seeds runtime state with every package collection mapped to an empty record list (`mapOf("known" to emptyList())`). The relink guard checked `recordsByCollection.isNotEmpty()`, so schema keys with zero records were misclassified as populated user data requiring explicit replacement.
+- **Actual correction:** The guard now computes `hasPopulatedTargetState = recordsByCollection.values.any { it.isNotEmpty() } || variables.isNotEmpty()`. Existing test asserts the first relink succeeds, source orphan preserves unaligned collections, and a truly populated target requires `replaceExisting = true`.
+- **Verification status:** Syntax/static/Tier-1 checks run locally; Gradle unit-test verdict pending GitHub Actions CI (no local JDK/Android SDK).
+- **Reusable prevention rule:** Detect user data by non-empty contents, not by presence of schema-initialized empty map entries/buckets.
