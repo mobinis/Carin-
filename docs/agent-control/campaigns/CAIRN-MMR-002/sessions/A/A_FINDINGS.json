@@ -1,0 +1,223 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "A",
+  "role": "SPECIFICATION_AND_COMPLETION_VERIFICATION",
+  "read_only_on_app_source": true,
+  "date": "2026-12-28",
+  "git_state": {
+    "is_git_repo": false,
+    "branch": "UNKNOWN",
+    "commit_sha": "UNKNOWN"
+  },
+  "canonical_pdf_check": {
+    "expected_bytes": 9818343,
+    "expected_sha256": "d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a",
+    "actual_bytes": 16924681,
+    "actual_sha256": "ac2376f254394f04c8ed40f1a6c4737c32b9352e170847a37d875e81dbf1035c",
+    "page_count_reported_by_gs": 412,
+    "utf8_replacement_char_count": 3618667,
+    "zlib_streams_ok": 0,
+    "zlib_streams_failed": 257,
+    "ascii_titles_intact": 101,
+    "matches_expected": false
+  },
+  "findings": [
+    {
+      "id": "F-A-001",
+      "evidence_id": "EV-A-001",
+      "severity": "P0",
+      "category": "verified limitation",
+      "title": "No local .git/, JDK 17, Gradle, Android SDK 36, adb, emulator, or /dev/kvm",
+      "source_paths": [".", "native/"],
+      "root_cause": "Container lacks Git metadata and Android build/runtime toolchain.",
+      "impact": "Zero Android compile, unit test (1,250 @Test), lint, R8 release, instrumentation (81 @Test), or remote CI checks can execute locally. All Phases 0-8 remain unverified at runtime.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Run GitHub Actions CI (repo-checks.yml, native.yml, cairn-qa-emulator.yml) on a Git-tracked copy and attach exact run IDs and logs."
+    },
+    {
+      "id": "F-A-002",
+      "evidence_id": "EV-A-002",
+      "severity": "P0",
+      "category": "verified defect",
+      "title": "Canonical 412-page specification PDF is binary-corrupted and fails SHA-256 verification",
+      "source_paths": [
+        "docs/spec/Cairn_Master_Manager_Specification.pdf",
+        "public/assets/aistudio/Cairn_Master_Manager_Specification_9.79MB_d5bb0d33.pdf",
+        "docs/agent-control/00_READ_FIRST.md",
+        "docs/agent-control/01_PROJECT_STATE.md",
+        "docs/agent-control/08_TEST_EVIDENCE.md"
+      ],
+      "root_cause": "Binary PDF streams appear to have undergone UTF-8 text re-encoding, injecting 3,618,667 U+FFFD replacement characters and expanding the file from 9,818,343 to 16,924,681 bytes. Prior docs erroneously stamped 'SHA-256 verified'.",
+      "impact": "257/257 zlib streams fail decompression; Ghostscript extracts 0 bytes of text. Full visual/text inspection of all 412 pages is blocked until uncorrupted bytes are supplied.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "User supplies uncorrupted binary copy matching SHA-256 d5bb0d339ab7a03dd2c6e6e70cb64f7b58952a1ebcd0bd1ee4c360e14a0ec34a; do not silently overwrite until verified."
+    },
+    {
+      "id": "F-A-003",
+      "evidence_id": "EV-A-012",
+      "severity": "P1",
+      "category": "verified defect",
+      "title": "Prompt 10 engines LearningOsEngine and LearningHierarchyEngine remain 100% orphaned",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/LearningOsEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/LearningHierarchyEngine.kt"
+      ],
+      "root_cause": "Neither file has any caller in main, any unit test, or any androidTest reference despite Phase 4 and Phase 8 claiming completion.",
+      "impact": "Dead code drift and unresolved ownership between active Learn/Vault models and orphaned Prompt 10 designs.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Session F decides whether to integrate into canonical Learn/Vault repository or remove after call-site proof."
+    },
+    {
+      "id": "F-A-004",
+      "evidence_id": "EV-A-015",
+      "severity": "P1",
+      "category": "verified gap",
+      "title": "Zero androidTest instrumentation coverage across all 6 Phase 1-8 engines",
+      "source_paths": [
+        "native/app/src/androidTest/",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/HomeLayoutEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/PlanExecutionSummaryEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/ProgressOsEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/KnowledgeGraphIntegrityEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/YouSanctuaryStudioEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/CrossSpaceIntegrationEngine.kt"
+      ],
+      "root_cause": "Unit tests were added for the new engines, but zero instrumentation tests reference them.",
+      "impact": "No end-to-end Android runtime verification of dock/Home customization, multi-day Timeline handoff, Vault graph restoration, Care/Workout timer process death, or cross-space journeys.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Session E designs bounded androidTest coverage; implementation wave adds deterministic tests after CI baseline is green."
+    },
+    {
+      "id": "F-A-005",
+      "evidence_id": "EV-A-014",
+      "severity": "P2",
+      "category": "verified defect",
+      "title": "SanctuaryStatePanel / SanctuaryStateKind has zero screen adoption in ui/screens/",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/SanctuaryStatePrimitives.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/"
+      ],
+      "root_cause": "Phase 1 created the shared exceptional-state primitive and tested it in isolation (AccessibilityAndScaleComplianceTest), but no workspace screen adopted it.",
+      "impact": "Shared loading/empty/offline/stale/error/permission/draft/recovery state contract is not consistently rendered across the 5 spaces.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Session C maps exact state adoption per screen; Phase UI wave migrates all 5 spaces to SanctuaryStatePanel."
+    },
+    {
+      "id": "F-A-006",
+      "evidence_id": "EV-A-016",
+      "severity": "P2",
+      "category": "verified limitation",
+      "title": "HomeLayoutEngine wires only 8 of 24 Home sections for hiding",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/HomeLayoutEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TodayScreen.kt"
+      ],
+      "root_cause": "hideWiredInUi=true count is 8; hideWiredInUi=false count is 16.",
+      "impact": "Two-thirds of Home sections cannot be hidden/personalized directly in TodayScreen.kt.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Wire remaining non-protected adaptive sections or explicitly document which are permanently protected per PDF pp.232-234."
+    },
+    {
+      "id": "F-A-007",
+      "evidence_id": "EV-A-013",
+      "severity": "P2",
+      "category": "verified defect",
+      "title": "ProgressOsEngine retains UUID-only stubs recordActivity/recordCompletion and unused idempotent helpers",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/ProgressOsEngine.kt"
+      ],
+      "root_cause": "recordActivity (L128) and recordCompletion (L145) return IDs only without persisting state; appendActivityIdempotent and appendCompletionIdempotent have 0 callers outside ProgressOsEngine.kt.",
+      "impact": "Misleading API surface; LearnHubScreen only reads computeFourLensSummary (L98) and getProgressSummary (L261).",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Session B reviews canonical persistence ownership; remove dead stubs or wire idempotent append into repository."
+    },
+    {
+      "id": "F-A-008",
+      "evidence_id": "EV-A-017",
+      "severity": "P2",
+      "category": "verified defect",
+      "title": "SelfCareHeroWidgetProvider keeps Lvl/coins/XP copy and uses unmanaged CoroutineScope + full state load",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/widget/SelfCareHeroWidgetProvider.kt"
+      ],
+      "root_cause": "L38 spawns CoroutineScope(Dispatchers.IO).launch without supervision; L41 loads full getCurrentAppStateSync(); L71/76/80 render Lvl, coins emoji, and XP/rankTitle when unlocked.",
+      "impact": "Partial tension with PDF Principle #5 (non-punitive framing) plus lifecycle/memory/perf leads for Sessions B and G.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Hand off copy alignment to Session F/C, lifecycle scope to Session B, and lightweight widget query to Session G."
+    },
+    {
+      "id": "F-A-009",
+      "evidence_id": "EV-A-020",
+      "severity": "P2",
+      "category": "verified risk",
+      "title": "CI workflows expose skip_tests bypass, error-reporter '|| true', optional continue-on-error, and nightly-only API matrix",
+      "source_paths": [
+        ".github/workflows/native.yml",
+        ".github/workflows/cairn-qa-emulator.yml",
+        ".github/workflows/repo-checks.yml"
+      ],
+      "root_cause": "native.yml allows workflow_dispatch skip_tests=true and sets continue-on-error:true on upload_to_gofile (L489). cairn-qa-emulator.yml appends '|| true' to report_gradle_errors calls (L175, L241, L299) and gates API 34/26 matrix to nightly/dispatch/flag (L509).",
+      "impact": "Risk of misinterpreting a skipped/partial run as release-verified unless branch protection and strict release gates enforce execution.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Hand off to Session D for full root-cause CI/gate audit."
+    },
+    {
+      "id": "F-A-010",
+      "evidence_id": "EV-A-021",
+      "severity": "P2",
+      "category": "verified defect",
+      "title": "Root Vite/React web preview contradicts AGENTS.md and is missing imported modules",
+      "source_paths": ["src/App.tsx", "package.json", "vite.config.ts", "AGENTS.md"],
+      "root_cause": "AGENTS.md claims root web preview was removed in Phase 2, yet src/ exists on disk; src/App.tsx imports ./components/AppShell, ./components/Modals, and ./state/useCairnStore which do not exist.",
+      "impact": "Ambiguous repo target and broken web preview entrypoint.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Owner decides whether to remove root src/ per AGENTS.md or restore missing web preview modules for AI Studio hosting."
+    },
+    {
+      "id": "F-A-011",
+      "evidence_id": "EV-A-018",
+      "severity": "P3",
+      "category": "verified defect",
+      "title": "Documentation count and findings drift in docs/agent-control/",
+      "source_paths": [
+        "docs/agent-control/01_PROJECT_STATE.md",
+        "docs/agent-control/05_FINDINGS_REGISTER.md"
+      ],
+      "root_cause": "01_PROJECT_STATE.md:28-29 reports ui/screens=61, ui/components=22 (live: 62, 21). FND-0006 still describes AlarmReceiver empty catch (now logs Log.w at L262). FND-0014 still claims *DomainConfidence never written (now written in YouSanctuaryStudioEngine.kt:411-422).",
+      "impact": "Stale shared records can mislead subsequent sessions (Sessions B-F).",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Session F reconciles canonical registers during integration."
+    },
+    {
+      "id": "F-A-012",
+      "evidence_id": "EV-A-023",
+      "severity": "P2",
+      "category": "unresolved investigation",
+      "title": "GrowthHub enum has EXACTLY 14 entries — nuance alongside 16 wl_* and 12 dom_* rosters",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/WholeLifeDomainCatalog.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/Models.kt"
+      ],
+      "root_cause": "PDF repeatedly mandates preserving '14 existing Growth Lab domains'. DEC-0018 approved 16 wl_* as canonical + 12 dom_* legacy bridge, while enum class GrowthHub in SanctuaryViewModel.kt literally has 14 entries.",
+      "impact": "Ambiguity on whether PDF's '14' refers to GrowthHub entries vs WholeLifeDomainCatalog.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Confirm explicitly with user in Session F while preserving all 16 wl_*, 12 dom_*, and 14 GrowthHub entries."
+    },
+    {
+      "id": "F-A-013",
+      "evidence_id": "EV-A-019",
+      "severity": "P3",
+      "category": "verified defect",
+      "title": "SanctuaryRoute.TODAY.label still 'Today' while floating dock displays 'Home'",
+      "source_paths": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/AppShellChrome.kt"
+      ],
+      "root_cause": "Dock labels were migrated to 'Home' (L975, L1094) without updating SanctuaryRoute.TODAY.label.",
+      "impact": "Minor label inconsistency if any screen/breadcrumb/search badge reads SanctuaryRoute.TODAY.label.",
+      "confidence": "VERIFIED",
+      "repair_candidate": "Audit callers of SanctuaryRoute.TODAY.label and align display copy while keeping route string 'today' for deep-link compatibility."
+    }
+  ]
+}
