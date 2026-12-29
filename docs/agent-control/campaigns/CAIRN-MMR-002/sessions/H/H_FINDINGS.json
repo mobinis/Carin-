@@ -1,0 +1,28 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "H",
+  "role": "UNIVERSAL_EXTENSION_PLATFORM_AUDIT",
+  "read_only_on_app_source": true,
+  "date": "2026-12-29",
+  "audit_commit": "47f38ed",
+  "headline": "Four parallel declarative systems (V1 ZIP, S2, V2 Workspace, .cxext) + two editors; no runtime code loading; no signing; plugin stores excluded from backup.",
+  "deliverables": [
+    "sessions/H/H_EXTENSION_PLATFORM_AUDIT.md",
+    "sessions/H/H_UNIVERSAL_EXTENSION_PLATFORM_SPEC.md",
+    "10_SHARED_EXTENSION_PDM_ARCHITECTURE.md",
+    "11_FEATURE_PRESERVATION_AND_MIGRATION_MATRIX.md",
+    "12_IMPLEMENTATION_TASK_BOARD.md"
+  ],
+  "decisions": ["D-EXT-1", "D-EXT-2", "D-EXT-3", "D-EXT-4", "D-EXT-5", "D-EXT-6", "D-EXT-7", "D-EXT-8", "D-EXT-9", "D-EXT-10", "D-EXT-11", "D-EXT-12", "D-EXT-13"],
+  "key_gaps": [
+    "Fragmentation: 4 formats, 3 capability vocabularies, 2 registries + vault map",
+    "HostCompatibilityProfile hardcoded 3.5.0/36 vs app 3.6.0/37; semver range enforced as equality",
+    "V2 formatVersion never validated; silent downgrades; single-deep rollback",
+    "No dependency/conflict model in any manifest",
+    "No aggregate resource budgets; Cxext MAX_* constants unenforced",
+    "No V2 automatic quarantine; thin diagnostics",
+    "Plugin stores excluded from encrypted backup"
+  ],
+  "tasks": ["EXT-T1", "EXT-T2", "EXT-T3", "EXT-T4", "EXT-T5", "EXT-T6", "EXT-T7", "EXT-T8", "EXT-T9", "EXT-T10", "EXT-T11", "EXT-T12", "EXT-T13", "EXT-INT-01"],
+  "status": "AUDIT_COMPLETE_SPECIFIED_NOT_IMPLEMENTED"
+}

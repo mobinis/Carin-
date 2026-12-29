@@ -1,0 +1,45 @@
+{
+  "campaign_id": "CAIRN-MMR-002",
+  "session": "I",
+  "role": "PERSONAL_DEVELOPMENT_MODULE_ECOSYSTEM_AUDIT",
+  "read_only_on_app_source": true,
+  "date": "2026-12-29",
+  "audit_commit": "47f38ed",
+  "headline": "The 14 Growth Lab domains are RelationshipEngine.CANONICAL_DOMAIN_SEEDS (Transformation Domains); WL-16, PD-6 and legacy-12 are distinct preserved systems. Modules must use a fresh devmod_ namespace on the extension platform.",
+  "the_14_domains": [
+    "appearance_grooming: Appearance & Grooming",
+    "fitness_movement: Fitness & Movement",
+    "posture_body_language: Posture & Body Language",
+    "nutrition_hydration: Nutrition & Hydration",
+    "sleep_recovery: Sleep & Recovery",
+    "communication: Communication & Expression",
+    "social_confidence: Social Confidence & Relationships",
+    "emotional_wellbeing: Emotional Wellbeing & Mental Health",
+    "knowledge_learning: Knowledge & Deep Learning",
+    "career_earning: Career & Earning Capability",
+    "financial_capability: Financial Capability & Literacy",
+    "lifestyle_environment: Lifestyle & Physical Environment",
+    "digital_presence: Digital Presence & Wellbeing",
+    "values_life_direction: Values & Life Direction"
+  ],
+  "resolves_open_question": "OQ-A-003 (12/14/16 domain roster)",
+  "deliverables": [
+    "sessions/I/I_PDM_ECOSYSTEM_AUDIT.md",
+    "sessions/I/I_PDM_ECOSYSTEM_SPEC.md",
+    "10_SHARED_EXTENSION_PDM_ARCHITECTURE.md",
+    "11_FEATURE_PRESERVATION_AND_MIGRATION_MATRIX.md",
+    "12_IMPLEMENTATION_TASK_BOARD.md"
+  ],
+  "decisions": ["D-PDM-1", "D-PDM-2", "D-PDM-3", "D-PDM-4", "D-PDM-5", "D-PDM-6", "D-PDM-7", "D-PDM-8"],
+  "key_gaps": [
+    "Four competing domain ontologies with colliding dom_* ids",
+    "Catalog sanitizers silently drop unknown ids (cannot host user modules)",
+    "14-domain reseeding on empty migration list",
+    "Fake-default 5/8 scores in 14-domain baselines",
+    "No search/cross-space/AI seams for domains beyond WL/PD enumeration",
+    "registerEvidenceSourceRef has no production caller; Becoming logs not in Growth Evidence",
+    "No clone/duplicate for pathways; uncapped Becoming domainName"
+  ],
+  "tasks": ["PDM-T1", "PDM-T2", "PDM-T3", "PDM-T4", "EXT-T9"],
+  "status": "AUDIT_COMPLETE_SPECIFIED_NOT_IMPLEMENTED"
+}

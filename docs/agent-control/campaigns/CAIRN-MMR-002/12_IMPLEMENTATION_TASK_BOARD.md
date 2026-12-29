@@ -1,0 +1,259 @@
+# Implementation Task Board — Extension Platform × PDM Amendment (2026-12-29)
+
+Dependency-ordered, small complete tasks. No task starts until its dependencies are
+`VERIFIED` in CI. Field order per amendment §5: **What / Why / Exists / Files / Preserve /
+Behavior / Data / Security / Performance / Tests / Rollback / Deps**.
+Specs: `sessions/H/H_UNIVERSAL_EXTENSION_PLATFORM_SPEC.md` (H), `sessions/I/I_PDM_ECOSYSTEM_SPEC.md` (I).
+
+---
+
+## Wave 0 — Quick correctness (independent, land first)
+
+### EXT-T1 — HostCompatibilityProfile from BuildConfig + range semantics
+- **What:** Generate the V1 host profile from `BuildConfig.VERSION_NAME/VERSION_CODE`; honor `pluginApiSemverRange` as a range instead of exact equality.
+- **Why:** Gating compares against frozen `3.5.0/36` while app is `3.6.0/37` (H audit §B.1).
+- **Exists:** `HostCompatibilityProfile` defaults `PluginSchemaAndProfile.kt:90–138`; validator equality check :1366; VM uses defaults `SanctuaryViewModel.kt:609`.
+- **Files:** `plugins/PluginSchemaAndProfile.kt`, `ui/SanctuaryViewModel.kt` (profile construction), tests.
+- **Preserve:** All currently-valid manifests remain valid; invalid remain invalid (range `>=1.0.0 <2.0.0` with host api 1 unchanged in effect).
+- **Behavior:** `min/maxHostVersionCode` evaluated against real build; draft `contextVersion` stamps real version.
+- **Data:** None. **Security:** Compatibility gate becomes truthful (no widening: range stays `<2.0.0`).
+- **Performance:** None (startup constant).
+- **Tests:** Unit: profile equals BuildConfig; boundary cases 35/36/37/38; semver range cases. Existing `PluginPlatformContractTest` green.
+- **Rollback:** Revert commit (pure code).
+- **Deps:** None.
+
+### EXT-INT-01 — Fix Whole-Life deep-link misroute (independent bugfix)
+- **What:** `OPEN_WHOLE_LIFE_DOMAIN` + You→Develop "Whole-Life Domains" navigate `GrowthHub.STUDIO` (where WL UI lives) instead of `GrowthHub.DOMAINS` (Pillars).
+- **Why:** Recorded defect in I audit §F; users land on wrong hub.
+- **Exists:** `MainActivity.kt:1212–1215`; `YouSectionViews.kt:473–480`; WL UI at `GrowthScreen.kt:1808–1812` under STUDIO.
+- **Files:** `MainActivity.kt`, `ui/screens/YouSectionViews.kt`, search/navigation tests.
+- **Preserve:** Pillars hub (`DOMAINS`) reachable as before via its own row; only the WL-targeted links change.
+- **Behavior:** Deep link/search/You row land on Whole-Life section with domain preselected.
+- **Data:** None. **Security:** Route still through sanitizer/allowlist.
+- **Performance:** None.
+- **Tests:** Unit (action→hub mapping) + instrumentation matrix case.
+- **Rollback:** Revert.
+- **Deps:** None.
+
+## Wave 1 — Platform contract core
+
+### EXT-T2 — V2 validator hardening (formatVersion + monotonic versionCode)
+- **What:** Validate `formatVersion == 2`; reject `installOrUpdate` downgrades (lower `versionCode`) with guidance to use rollback.
+- **Why:** Silent downgrades + unvalidated format field (H §B.2/§G.3).
+- **Exists:** `PluginWorkspaceV2Engine.kt:244` validator (no format check), `installOrUpdate` :1858, rollback :1970.
+- **Files:** `plugins/PluginWorkspaceV2Engine.kt`, `PluginPlatformV2AndWorkflowTest.kt`.
+- **Preserve:** All valid v2 packages; rollback snapshot semantics.
+- **Behavior:** Downgrade attempt → staging error `VERSION_DOWNGRADE_BLOCKED` with rollback instruction.
+- **Data:** Rollback snapshot retention becomes load-bearing — stop deleting after successful rollback? **No:** keep current delete-after-use in this task; multi-gen is EXT-T5.
+- **Security:** Prevents rollback attacks via re-imported older packages.
+- **Performance:** None.
+- **Tests:** Downgrade rejected; equal-version reinstall allowed; formatVersion 1/3/missing rejected; existing suite green.
+- **Rollback:** Revert.
+- **Deps:** None (parallel with EXT-T1).
+
+### EXT-T3 — Unified capability vocabulary + mapping broker
+- **What:** Canonical `cairn.*` capability ids (from V2 set + needed V1 additions), mapping tables V1(15)/Cxext(8)→canonical, broker checks canonical grants internally.
+- **Why:** Three vocabularies, `plugin.storage` ×3 semantics (H §B.5).
+- **Exists:** V1 `PluginCapability`+broker (`PluginSchemaAndProfile.kt:304–457`); V2 broker (`PluginWorkspaceV2Engine.kt:39–107`); Cxext grants (`CxextPlatformEngine.kt:84–94`).
+- **Files:** new `plugins/ExtensionCapabilityRegistry.kt` (kept package for R8), adapters in the three brokers, tests.
+- **Preserve:** Every currently-grantable capability remains grantable under its legacy id at the legacy surface; denylists verbatim.
+- **Behavior:** Internally one grant set per extension; legacy surfaces translate at the boundary.
+- **Data:** Registry records gain canonical grant list additively (old fields kept).
+- **Security:** Deny-by-default; unknown id ⇒ deny (both brokers already do this — tests lock it).
+- **Performance:** Map lookups only.
+- **Tests:** Mapping completeness (every legacy id maps or is explicitly unmapped-denied); revocation matrix per legacy surface.
+- **Rollback:** Revert (additive registry data ignored by old code? No — registry schema additive with defaults; revert safe while dual-run).
+- **Deps:** None (parallel Wave 1).
+
+### EXT-T4 — Extension Format v3 models + validator
+- **What:** `formatVersion=3` package model (V2 shape + V1 rigor: per-file checksums for multi-file packages retained as optional `files{}` mode? — **single-file JSON canonical**, hash field verified), quotas, graph/workflow validation, placement ids, dependency/conflict fields, `stateTier`.
+- **Why:** Convergence target D-EXT-1; nothing else can build until the format exists.
+- **Exists:** V2 models/validator to evolve; V1 validator rules to port (`PluginSchemaAndProfile.kt:1207–1700`).
+- **Files:** new `plugins/ExtensionPlatformV3Models.kt`, `plugins/ExtensionPlatformV3Validator.kt` (kept packages), unit tests.
+- **Preserve:** V1/V2/Cxext formats untouched.
+- **Behavior:** Pure validation only (no install path yet): `validate(package): Report` with stable error codes (reuse `PluginValidationErrorCatalog`).
+- **Data:** None persisted. **Security:** Full denylist/content/archive rules ported; URL-in-text rule scoped to *code-like* fields (fixing V2's benign-text false positives) — documented decision.
+- **Performance:** Validation of max-size package < 50 ms on JVM tests (budget asserted loosely, measured in EXT-T12 on device).
+- **Tests:** Valid minimal package; each denial class (traversal-ish ids, forbidden caps, over-quota, cyclic workflow, hash mismatch, dependency cycle); golden fixtures.
+- **Rollback:** Delete new files (unused).
+- **Deps:** EXT-T3 (capability ids).
+
+### EXT-T5 — v3 store + lifecycle (transactional, multi-gen rollback, quarantine parity)
+- **What:** `cairn_extensions_v3/` store: staged install (validate→preview→approve→smoke-test→activate), update with monotonic guard, **3-generation rollback retention**, auto-quarantine at 3 runtime failures, orphaned-data preserve/export/relink, per-extension diagnostics record.
+- **Why:** D-EXT-6/9/11; V2 lifecycle is single-deep + silent downgrade + no quarantine.
+- **Exists:** V1 `PluginLifecycleManager` + `IsolatedPluginStore` patterns; V2 store to supersede.
+- **Files:** new `plugins/ExtensionPlatformV3Store.kt`, VM surface `ui/SanctuaryViewModelExtensionsV3.kt`.
+- **Preserve:** V1/V2 stores untouched; canonical records only via approval queue (reuse `PendingPluginCairnAction` execution).
+- **Behavior:** Full lifecycle state machine mirrors V1 states + failure counting.
+- **Data:** New directory only; no Room change. **Security:** Registry-pinned hashes; load-time re-validation; sanitize grants on activate.
+- **Performance:** Single-thread IO dispatcher pattern retained; aggregate install cap (D-EXT-9) enforced at staging.
+- **Tests:** Lifecycle transition matrix; rollback across 3 generations; quarantine/recovery; orphan preserve→relink; downgrade blocked.
+- **Rollback:** Feature-flag unused (Hub still V2-first); delete store dir in dev only.
+- **Deps:** EXT-T4.
+
+## Wave 2 — Migration & discovery surface
+
+### EXT-T6 — Importers: V1 ZIP / S2 → v3 (+ bundled samples)
+- **What:** Converters V1 `.bloomplugin` + S2 → v3 with documented field mapping table (lossy cases enumerated); bundled sample plugins converted and shipped as v3 fixtures.
+- **Why:** D-EXT-2 dual-run needs a bridge; samples are the regression corpus.
+- **Exists:** `S2PluginPackageNormalizer`; V1 importer/validator; `assets/sample_plugins/` (4 packages).
+- **Files:** `plugins/ExtensionPlatformV3Importers.kt`, asset fixtures, tests.
+- **Preserve:** Original packages byte-untouched; conversion produces new staged package for user approval.
+- **Behavior:** Import → staged v3 preview with mapping notes/warnings; user approves activation.
+- **Data:** Converted state preserved via orphan-relink flow where schemas align; unalignable collections exported as JSON alongside.
+- **Security:** Full v3 validation of converted output (conversion never bypasses validator).
+- **Performance:** Conversion of max package < 1 s (test-bounded).
+- **Tests:** Each bundled sample converts + validates + smoke-renders (Robolectric); lossy-mapping fixtures assert warnings.
+- **Rollback:** Remove importer; originals unaffected.
+- **Deps:** EXT-T4, EXT-T5.
+
+### EXT-T7 — Unified placements/slots registry + Plugin Hub v4 (Manager)
+- **What:** One placement registry merging V1 slot ids + V2 placements (v3 uses slot ids with V2 placement kinds as aliases); aggregate per-surface budgets incl. V2 `today_card`; Hub v4: Installed / Built-in / Templates / Triggers / Permissions tabs (existing IA preserved) + per-extension detail (capabilities w/ revoke, budgets, diagnostics, export, retention-aware remove).
+- **Why:** D-EXT-9; Manager UX per amendment §1.7; V1 manager is currently a removed-placeholder.
+- **Exists:** `PluginHubV3Screen`, slot budgets `PluginHostContributionsEngine.kt:51–66`, `BoundIsolatedHostSlotSection`.
+- **Files:** `plugins/ExtensionPlacementRegistry.kt`, `ui/screens/studio/PluginHubV4Screen.kt` (or evolve V3 screen), `MainActivity.kt` wiring (routes unchanged), `TodayScreen.kt` slot bindings.
+- **Preserve:** Route ids; existing V1/V2 entries shown in Hub during dual-run.
+- **Data:** None new. **Security:** Revoke = broker re-check on next render/action (immediate effect).
+- **Performance:** Render budgets asserted in EXT-T12; lazy activation (inactive ⇒ no render work).
+- **Tests:** Budget clipping parity (V1 numbers); revoke takes effect without restart; Hub navigation instrumentation.
+- **Rollback:** Hub v3 screen retained behind existing route until v4 verified.
+- **Deps:** EXT-T3, EXT-T5.
+
+### EXT-T10 — Backup/restore inclusion for extension stores *(sequenced early: safety)*
+- **What:** Encrypted backup export includes extension packages+state (v1/v2/v3 dirs + cxext vault state already included); restore re-stages + re-validates, never auto-activates; Hub warns until shipped.
+- **Why:** D-EXT-10; today reinstall loses everything (H §C.5).
+- **Exists:** `BackupEngine.createExportPayload/sanitizePortableState` (`PinSecurityAndBackupEngine.kt:290–324`); export cap 25 MB — extensions must fit or be selectively excluded with a loud warning (design point in task).
+- **Files:** `domain/PinSecurityAndBackupEngine.kt` (export/import), Hub warning copy, tests.
+- **Preserve:** Existing backup format readable by older builds (additive keys; `ignoreUnknownKeys`).
+- **Data:** Additive payload section. **Security:** Restored packages validated before activation; hashes re-verified.
+- **Performance:** Export size dominated by state; quota caps bound it (≤ aggregate ceilings).
+- **Tests:** Round-trip: install→backup→wipe→restore→re-validate→activate; hostile restored package rejected; oversize handling.
+- **Rollback:** Additive section ignored by old builds (but forward-compat warning needed in release notes).
+- **Deps:** EXT-T5 (v3), can include v1/v2 dirs independently earlier.
+
+## Wave 3 — Creation experiences
+
+### EXT-T8 — Plugin Studio v4 builder vertical slice
+- **What:** Guided creation on v3: category/template or blank → describe → capabilities/placements → screens/collections/workflows (host blocks) → permissions review → in-app preview (sandbox instance) → validate (full report) → draft → staged install. Studio V3 canvas compiles to v3; Visual Builder flow remains for V1 legacy.
+- **Why:** Amendment §1.4; existing editors target divergent formats.
+- **Exists:** `StudioBlueprintEngine` (templates, undo, V2 conversion), `PluginVisualBuilderEngine` (10-gate pre-export), `PluginDraftImporter` (AI drafts, force-stamped).
+- **Files:** `plugins/studio/StudioBlueprintEngine.kt` (v3 target), new builder screens under `ui/screens/studio/`, VM surface.
+- **Preserve:** Existing drafts/projects load (converters); AI drafts never auto-install (D-EXT-13).
+- **Data:** Drafts in extension drafts area. **Security:** Same validator gates preview/install; AI-draft provenance stamped.
+- **Performance:** Preview renders sandbox instance only; editor ops bounded (existing caps).
+- **Tests:** Template→build→preview→install→run a workflow end-to-end (instrumentation); draft round-trip.
+- **Rollback:** Builder hidden behind existing Studio entry until verified.
+- **Deps:** EXT-T4, EXT-T7.
+
+### PDM-T1 — Development Module contract (validator profile on v3)
+- **What:** `development_module` kind profile: `devmod_` namespace, structure/activity/evidence schema + caps (I-spec §2), DAG validation for prerequisites, evidence-tier mapping table, sanitizer that surfaces (never silently drops) unknown refs.
+- **Why:** Amendment Part 2 definition; audit §I gaps 1/2/4/9.
+- **Exists:** PD/WL spec shapes to mirror (`WholeLifeDomainSpec`, `LearningDomainSpec`); V1 graph validation patterns.
+- **Files:** `plugins/DevelopmentModuleContract.kt` (+ validator/tests). Kept package.
+- **Preserve:** The 14/WL/PD/legacy catalogs byte-untouched; no engine changes.
+- **Behavior:** Validation-only (profile over v3 validator).
+- **Data:** None persisted. **Security:** Module caps + private-by-default classification enforced in validator.
+- **Performance:** None.
+- **Tests:** Valid minimal module; cap violations; cyclic prerequisites; `devmod_` namespace enforcement; fake-default regression (unassessed ⇒ absent).
+- **Rollback:** Delete new files.
+- **Deps:** EXT-T4.
+
+### PDM-T2 — You → Develop module home + creation flow
+- **What:** Develop section gains module list (reorder/pin/hide/pause) + "Add Development Module" guided flow (template/blank/duplicate → configure identity/structure/activities/tracking/privacy → preview → create). Edit/duplicate/archive/restore/export/delete-with-consequences.
+- **Why:** Amendment §2.4/§2.7; Develop is currently links-only.
+- **Exists:** `YouSectionViews.kt:448–552` Develop surface; Studio builder (EXT-T8) as authoring engine; Becoming lifecycle copy precedents.
+- **Files:** `ui/screens/YouSectionViews.kt` (Develop additions), new module screens in `ui/screens/studio/`, `SanctuaryViewModelExtensionsV3` surfaces.
+- **Preserve:** Existing Develop rows byte-identical above the new section; Becoming untouched.
+- **Behavior:** Creation via staged install (platform lifecycle); lifecycle actions per I-spec §3.
+- **Data:** Module package+state in extension store; canonical links by id only.
+- **Security:** Privacy classification defaults private; AI off until granted (PDM-T4 scope).
+- **Performance:** Module list lazy; inactive modules render nothing.
+- **Tests:** Create-from-template and from-blank instrumentation; reorder/pin/hide/archive/restore persist across recreate; delete unlinks-not-deletes canonical records.
+- **Rollback:** Develop additions revert cleanly (links-only surface restored).
+- **Deps:** PDM-T1, EXT-T7, EXT-T8.
+
+### PDM-T3 — Module rendering (landing/dashboard/progress from manifest)
+- **What:** Composed module screens: landing (overview), section screens, lesson/exercise/scenario/assessment players, practice logging, progress/evidence views — all from host block types per manifest.
+- **Why:** Amendment §2.5 (genuinely independent experience, shared design system); I-spec §5.
+- **Exists:** WL section UI, PD lesson/scenario players, V2 runner screen patterns.
+- **Files:** `ui/screens/studio/DevelopmentModuleScreens.kt`, runner reuse from V2/V3 screens.
+- **Preserve:** Catalog UIs (WL/PD/Studio) untouched.
+- **Behavior:** Manifest-driven composition; state read/write via module collections + evidence refs.
+- **Data:** Module state only (+ approval-proposed canonical records).
+- **Security:** Evidence refs typed; no direct host writes.
+- **Performance:** Lazy sections; renders within platform budgets (EXT-T12 measures).
+- **Tests:** Representative module screens render + complete a lesson/exercise/practice log (instrumentation); dark/font-scale/reduced-motion passes.
+- **Rollback:** Screens unreachable without PDM-T2 entries.
+- **Deps:** PDM-T1, EXT-T7.
+
+## Wave 4 — Integration & representative module
+
+### PDM-T4 — Representative user-created module + cross-space integration
+- **What:** Build the acceptance module (I-spec §6, "Public Speaking Studio" from template) through the real builder; wire Plan (approval-proposed blocks/tasks), Learn (resource links + save-to-recall), Vault by-id refs, Home pin card, Search (opt-in), Growth Evidence bridge (`registerEvidenceSourceRef` production caller), CrossSpace `DEV_MODULE` resolver.
+- **Why:** Amendment §2.6/§5.1 — functional, not a mockup.
+- **Exists:** Approval queue executor (`SanctuaryViewModelPlatformV2.kt:387` patterns), evidence builder (`YouSanctuaryStudioEngine.kt:827–993`), search/cross-space engines.
+- **Files:** module fixture + builder script (test), integration seams in `CrossSpaceIntegrationEngine.kt`, `GlobalSearchEngine.kt`, `YouSanctuaryStudioEngine.kt` (bridge only).
+- **Preserve:** All existing derivations; 14-domain snapshot assertion in tests.
+- **Data:** Canonical records created only via approvals; module data in extension state.
+- **Security:** AI scope for modules only as classified (PDM-T5) — this task ships with AI **off**.
+- **Performance:** Measured in EXT-T12.
+- **Tests:** Full Session I acceptance list (create/persist/edit/duplicate/reorder/hide/archive/restore/export/links/privacy/14-preserved/history-accessible/no-silent-destruction) as instrumentation + unit.
+- **Rollback:** Remove fixture module; bridge code inert without modules.
+- **Deps:** PDM-T2, PDM-T3.
+
+### EXT-T9 — Search/AI/Home integration for extensions & modules
+- **What:** `cairn.read.development_modules` + `cairn.read.vault_resources` scoped capabilities; AI context items from classified module records only; opt-in search indexing for modules/extensions; Home `home.card` projection summaries for pinned modules.
+- **Why:** Amendment §2.6 AI/search/Home integration with consent.
+- **Exists:** `AiGatewayEngine` scopes/tasks/contextPool (:221–345, :613–710); projections pattern (H §D).
+- **Files:** `domain/AiGatewayEngine.kt` (scope addition — protected-surface-adjacent, needs security-audit skill), `GlobalSearchEngine.kt`, Home slot binding.
+- **Preserve:** All existing scope semantics; journal consent untouched; no task-type changes in v1.
+- **Data:** None new stored. **Security:** Full security-audit skill pass; per-module grant; private classification excluded by construction (pool builder filter + test).
+- **Performance:** Context caps unchanged (≤30 items style).
+- **Tests:** Gateway suites extended: module records absent without grant, present-and-capped with grant, private notes never pooled; search opt-in behavior.
+- **Rollback:** Remove scope (grants become unknown ⇒ denied by broker).
+- **Deps:** EXT-T3, PDM-T4 (module records exist).
+
+## Wave 5 — Hardening & native
+
+### EXT-T11 — Honest-surface cleanup + diagnostics parity
+- **What:** Enforce or prune Cxext decorative caps/ops (advertised 9 ops → implement or trim); V2 placement budgets parity with V1 slots; per-extension diagnostics (errors/budgets/lifecycle) in Hub for all kinds; V2 auto-quarantine parity.
+- **Why:** Audit §G.7–9/12 — grantable-but-unimplemented surface is a security-UX defect.
+- **Exists:** Cxext engine constants vs `evaluateRule`; Hub screens; V1 diagnostics fields.
+- **Files:** `domain/CxextPlatformEngine.kt`, `plugins/PluginWorkspaceV2Engine.kt`, Hub screens.
+- **Preserve:** Cxext state compatibility (sanitize continues); quarantined extensions recoverable.
+- **Behavior:** Advertised == implemented; failures quarantine instead of toasts-only.
+- **Data:** Diagnostics record additive. **Security:** Enforcement closes grant-without-effect ambiguity.
+- **Performance:** Budget checks are O(1) counters.
+- **Tests:** Cap enforcement tests (ops/state/reminders); quarantine-on-repeat-failure for V2/v3; diagnostics presence.
+- **Rollback:** Per-subsystem reverts.
+- **Deps:** EXT-T7.
+
+### EXT-T12 — Adversarial, migration & performance regression gate
+- **What:** Hostile/malformed corpus (manifests, ZIPs, drafts, module content), permission grant/deny/revoke matrix, crash-isolation (kill-loop plugin), upgrade/backup-restore matrix, multi-extension performance profiles (10 active extensions: startup, frame/render, memory, DB ops) with budgets from H-spec §6 enforced as tests/report gates.
+- **Why:** Amendment §5.1/§5.2 mandatory acceptance; H §G gaps.
+- **Exists:** SecurityHardening suites, chaos harness, performance suites (`PerformanceScalingAndResourceBudgetTest`).
+- **Files:** test suites + chaos/CI wiring in `.github/workflows/native.yml`/`cairn-qa-emulator.yml`.
+- **Preserve:** No production behavior change (tests/gates only).
+- **Tests:** This task *is* the test task; budgets fail CI when exceeded (with device-profile caveats recorded honestly).
+- **Rollback:** Gate wiring revert (tests remain).
+- **Deps:** EXT-T8, PDM-T4, EXT-T10, EXT-T11.
+
+### EXT-T13 — Native extension registry (build-time)
+- **What:** Compile-time native feature descriptors: host-internal modules register capabilities the same broker way (e.g. one built-in converted as proof), shipped in AAB; documented Play-compliant delivery (no runtime code). Dynamic-feature modules only if a capability justifies split delivery.
+- **Why:** Amendment §1.3B — richer native path without violating distribution policy.
+- **Exists:** Single-module build; VM-extension-file pattern is today's de-facto modularity.
+- **Files:** `plugins/NativeExtensionRegistry.kt`, one converted built-in capability, `build.gradle.kts` only if split justified (default: no).
+- **Preserve:** Converted capability behavior identical; R8 keeps updated for new packages.
+- **Behavior:** Native extensions appear in Hub as "Built-in" with same permission surface.
+- **Data:** None. **Security:** No code loading; registry is compile-timedata.
+- **Performance:** Lazy init of native modules on first capability call.
+- **Tests:** Registry conformance (same broker tests as declarative kinds).
+- **Rollback:** Descriptor removed; capability falls back to direct call.
+- **Deps:** EXT-T3.
+
+## Sequencing notes
+
+- Wave 0 items are independent bugfixes and may land any time (EXT-T1 recommended first: it de-risks every manifest-gating discussion).
+- EXT-T10 (backup) is deliberately sequenced before format retirements despite wave number.
+- No legacy runtime deletion task exists until EXT-T6 + EXT-T10 + EXT-T12 are verified; a retirement task will be authored then with its own migration evidence.
+- Suggested order differs from amendment §5 sketch in one respect: backup inclusion (EXT-T10) is pulled forward because dual-run multiplies the un-backed-up surface.
