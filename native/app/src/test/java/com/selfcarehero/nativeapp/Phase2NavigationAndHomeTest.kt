@@ -36,7 +36,7 @@ class Phase2NavigationAndHomeTest {
         assertTrue(chrome.contains("""Triple("Vault","""))
         assertTrue(chrome.contains("""Triple("You","""))
         assertTrue(chrome.contains("""testTag("floating_dock_toggle")"""))
-        assertTrue(chrome.contains("""testTag("space_dock_${space.navGroup.id}")"""))
+        assertTrue(chrome.contains("testTag(\"space_dock_\${space.navGroup.id}\")"))
         assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
         assertTrue(chrome.contains("CairnEditorialDivider()"))
         assertFalse(chrome.contains("""label = "Time Block""""))

@@ -329,7 +329,7 @@ class Phase8IntegrationAndPolishTest {
 
     @Test
     fun phase8Case13AndCareSkip_revisitStaleHypothesesPreserveCorrectionsAndSkipCareIsNonPunitive() {
-        var state = AppState(coins = 40, xp = 120)
+        var state = AppState(coins = 40)
         state = YouSanctuaryStudioEngine.addOrUpdateHypothesis(
             state = state,
             id = "hyp_unedited",
@@ -371,7 +371,6 @@ class Phase8IntegrationAndPolishTest {
 
         assertEquals(1, careSummary.cumulativeCareMoments)
         assertEquals(40, skippedDay2.coins)
-        assertEquals(120, skippedDay2.xp)
         assertTrue(careSummary.supportiveNotice.contains("never wilts", ignoreCase = true))
     }
 }

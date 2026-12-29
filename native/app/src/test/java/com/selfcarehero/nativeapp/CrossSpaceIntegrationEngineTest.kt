@@ -252,7 +252,7 @@ class CrossSpaceIntegrationEngineTest {
         )
         val plan = AlarmNextTriggerCalculator.buildReschedulePlan(
             multiDayAlarms = emptyList(),
-            legacyAlerts = emptyList(),
+            alerts = emptyList(),
             timeBlocks = listOf(parent, sameMinuteSub, laterSub),
             nowEpochMs = System.currentTimeMillis(),
             allowHardAlarms = true
@@ -271,7 +271,7 @@ class CrossSpaceIntegrationEngineTest {
         val seededState = YouSanctuaryStudioEngine.addCustomCareRoutine(
             state = base,
             title = "Screen-free wind-down",
-            category = CareRoutineCategory.SLEEP_RECOVERY,
+            category = CareRoutineCategory.BODY,
             gentleStep = "Dim lights for 5 minutes."
         )
         val routineId = YouSanctuaryStudioEngine.readCareState(seededState)
@@ -427,7 +427,7 @@ class CrossSpaceIntegrationEngineTest {
                 curatedLibrary = CuratedLibraryState(resources = listOf(archivedRes))
             ),
             title = "Publish calm check-in",
-            category = CareRoutineCategory.LOW_ENERGY_CARE,
+            category = CareRoutineCategory.BODY,
             gentleStep = "Pause and stretch."
         )
 
