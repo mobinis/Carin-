@@ -549,6 +549,12 @@ fun LazyListScope.youDevelopmentSection(
             onOpenWholeLifeDomains = { onNavigateGrowth(GrowthHub.STUDIO) }
         )
     }
+
+    // PDM-T2/T3 vertical slice: user-created development modules (v3 store).
+    // Existing Develop rows above are preserved byte-for-byte.
+    item(key = "you_dev_modules") {
+        com.selfcarehero.nativeapp.ui.screens.studio.DevelopmentModulesCard()
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
