@@ -277,10 +277,10 @@ This section records implementation status honestly. "VERIFIED" requires a green
 | EXT-T8 | **Not started** | — |
 | EXT-T9 | **Not started** | — |
 | EXT-T10 | **Implemented / PARTIALLY VERIFIED** | Commit `74761bf` plus `dac3eb3` compile fix adds extension bundle export/restore staging. Native unit job failed in run `52510896568`; instrumentation compilation succeeded, and API 31 Visual QA/instrumentation lanes succeeded in `52510896593`. No post-restore review UI is recorded. |
-| EXT-T11 | **Partial / local changes in progress** | Existing Cxext `VALID_OPS` advertised five operations without execution; local unpushed changes restrict accepted operations to implemented operations and test explicit rejection. Local unpushed changes add V2 failure counts/quarantine/recovery and Hub diagnostics; no CI evidence yet. |
+| EXT-T11 | **Implemented locally / PARTIALLY VERIFIED** | Commit `346af0c` restricts accepted Cxext ops to implemented ops and adds explicit rejection tests; adds V2 failure counts/quarantine/recovery and Hub diagnostics. Local syntax/static/Tier-1 checks pass; CI evidence pending. |
 | EXT-T12 | **Not started** | — |
-| EXT-T13 | **Not started** | — |
-| PDM-T1 | **Not started** | — |
+| EXT-T13 | **Implemented locally / PARTIALLY VERIFIED** | New `NativeExtensionRegistry` + `registerBuiltinNativeExtensions()` + builtin learning tracker descriptor; `SelfCareHeroApp` registers at process start. Conformance test to broker. Local syntax/static pass; CI pending. |
+| PDM-T1 | **Implemented locally / PARTIALLY VERIFIED** | New `DevelopmentModuleContract` validator profile on v3 (`devmod_` namespace, caps, DAG checks, evidence tiers, canonical ref surfacing) + tests. Local syntax/static pass; CI pending. |
 | PDM-T2 | **Not started** | — |
 | PDM-T3 | **Not started** | — |
 | PDM-T4 | **Not started** | — |

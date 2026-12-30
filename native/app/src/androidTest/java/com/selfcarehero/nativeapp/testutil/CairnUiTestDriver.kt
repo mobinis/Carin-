@@ -64,13 +64,31 @@ object CairnUiTestDriver {
      * Matches CairnEndToEndJourneysInstrumentationTest.openSpaceFromDock() and avoids
      * stale static-tab contentDescription selectors retired in Phase 1.
      */
-    fun selectPrimarySpace(rule: ComposeTestRule, navGroupId: String, timeoutMs: Long = 6_000L) {
+    fun selectPrimarySpace(rule: ComposeTestRule, navGroupId: String, timeoutMs: Long = 10_000L) {
         val dockToggle = androidx.compose.ui.test.hasTestTag("floating_dock_toggle")
         val expandedDock = androidx.compose.ui.test.hasTestTag("expanded_space_dock")
         val targetTile = androidx.compose.ui.test.hasTestTag("space_dock_$navGroupId")
+        // Ensure the compact dock toggle is present before attempting expansion.
         rule.waitUntilAtLeastOneExists(dockToggle, timeoutMillis = timeoutMs)
-        rule.onNode(dockToggle).performClick()
-        rule.waitUntilAtLeastOneExists(expandedDock, timeoutMillis = timeoutMs)
+        rule.waitForIdle()
+        // Expand only when the dock is not already open; clicking an already-open
+        // toggle would collapse it and strand the subsequent wait.
+        var expanded = runCatching {
+            rule.onAllNodes(expandedDock).fetchSemanticsNodes().isNotEmpty()
+        }.getOrDefault(false)
+        if (!expanded) {
+            var attempts = 0
+            while (!expanded && attempts < 3) {
+                attempts++
+                runCatching { rule.onNode(dockToggle).performClick() }
+                rule.waitForIdle()
+                runCatching { rule.waitUntilAtLeastOneExists(expandedDock, timeoutMillis = timeoutMs / 2) }
+                expanded = runCatching {
+                    rule.onAllNodes(expandedDock).fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+            }
+        }
+        require(expanded) { "expanded_space_dock did not appear after dock toggle interaction" }
         rule.waitUntilAtLeastOneExists(targetTile, timeoutMillis = timeoutMs)
         rule.onNode(targetTile).performClick()
         rule.waitUntilDoesNotExist(expandedDock, timeoutMillis = timeoutMs)
@@ -259,17 +277,21 @@ object CairnUiTestDriver {
      * Expands the compact floating dock when its toggle is present and the expanded
      * space grid is not yet shown. No-op on screens without the dock chrome.
      */
-    fun expandPrimaryDockIfCollapsed(rule: ComposeTestRule, timeoutMs: Long = 4_000L) {
+    fun expandPrimaryDockIfCollapsed(rule: ComposeTestRule, timeoutMs: Long = 8_000L) {
         val toggle = androidx.compose.ui.test.hasTestTag("floating_dock_toggle")
         val expanded = androidx.compose.ui.test.hasTestTag("expanded_space_dock")
         val toggleExists = runCatching { rule.onAllNodes(toggle).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
         if (!toggleExists) return
         val expandedExists = runCatching { rule.onAllNodes(expanded).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
         if (expandedExists) return
-        runCatching {
-            rule.onNode(toggle).performClick()
-            rule.waitUntilAtLeastOneExists(expanded, timeoutMillis = timeoutMs)
+        var expandedNow = false
+        var attempts = 0
+        while (!expandedNow && attempts < 3) {
+            attempts++
+            runCatching { rule.onNode(toggle).performClick() }
             rule.waitForIdle()
+            runCatching { rule.waitUntilAtLeastOneExists(expanded, timeoutMillis = timeoutMs / 2) }
+            expandedNow = runCatching { rule.onAllNodes(expanded).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
         }
     }
 

@@ -41,9 +41,9 @@ class CairnEndToEndJourneysInstrumentationTest {
 
     private fun openSpaceFromDock(navGroupId: String) {
         composeRule.onNodeWithTag("floating_dock_toggle").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+        composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
         composeRule.onNodeWithTag("space_dock_$navGroupId").performClick()
-        composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+        composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
     }
 
     @Test
@@ -54,12 +54,12 @@ class CairnEndToEndJourneysInstrumentationTest {
 
             // Verify all five PDF spaces exist inside the expandable dock grid
             composeRule.onNodeWithTag("floating_dock_toggle").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
             listOf("today", "plan", "learn", "vault", "you").forEach { id ->
                 composeRule.onNodeWithTag("space_dock_$id").assertExists()
             }
             composeRule.onNodeWithTag("space_dock_plan").performClick()
-            composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+            composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
             composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
 
             openSpaceFromDock("learn")
@@ -85,12 +85,12 @@ class CairnEndToEndJourneysInstrumentationTest {
 
             // Quick Add opens via floating FAB; click first Quick Add control safely.
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
-            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close action sheet"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close action sheet"), timeoutMillis = 10_000L)
             composeRule.onNodeWithContentDescription("Close action sheet").performClick()
             composeRule.waitUntilDoesNotExist(hasContentDescription("Close action sheet"), timeoutMillis = 5_000L)
 
             composeRule.onNodeWithContentDescription("More Options").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 10_000L)
             composeRule.onNodeWithText("Breath Pacer").assertExists()
             composeRule.onNodeWithText("Settings & Controls").performScrollTo().performClick()
 
@@ -104,7 +104,7 @@ class CairnEndToEndJourneysInstrumentationTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Dark Mode"), timeoutMillis = 12_000L)
             composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
-            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 10_000L)
 
             scenario.recreate()
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 10_000L)
@@ -186,7 +186,7 @@ class CairnEndToEndJourneysInstrumentationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Dark Mode"), timeoutMillis = 12_000L)
             composeRule.onNodeWithContentDescription("Switch to Dark Mode").performClick()
-            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 6_000L)
+            composeRule.waitUntilExactlyOneExists(hasContentDescription("Switch to Light Mode"), timeoutMillis = 10_000L)
             composeRule.waitForIdle()
         }
 

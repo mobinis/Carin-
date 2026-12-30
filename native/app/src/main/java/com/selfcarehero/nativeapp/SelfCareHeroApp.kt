@@ -5,6 +5,7 @@ import android.os.StrictMode
 import android.util.Log
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
+import com.selfcarehero.nativeapp.plugins.registerBuiltinNativeExtensions
 
 class SelfCareHeroApp : Application() {
     override fun onCreate() {
@@ -35,6 +36,7 @@ class SelfCareHeroApp : Application() {
             )
         )
         LocalCrashReporter.installGlobalHandler(this, buildInfoLine)
+        registerBuiltinNativeExtensions()
 
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(

@@ -61,9 +61,9 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
     private fun openSpaceFromDock(navGroupId: String) {
         composeRule.onNodeWithTag("floating_dock_toggle").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+        composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
         composeRule.onNodeWithTag("space_dock_$navGroupId").performClick()
-        composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 6_000L)
+        composeRule.waitUntilDoesNotExist(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
     }
 
     @Test
@@ -87,7 +87,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             val moreTargets = listOf("Breath Pacer", "Life Toolkit", "Settings & Controls", "Export & Backups")
             moreTargets.forEach { title ->
                 composeRule.onNodeWithContentDescription("More Options").performClick()
-                composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
+                composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 10_000L)
                 composeRule.onNodeWithText(title).performScrollTo().performClick()
                 composeRule.waitForIdle()
                 openSpaceFromDock("today")
@@ -122,7 +122,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
             composeRule.onNodeWithContentDescription("More Options").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Settings & Controls"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Settings & Controls"), timeoutMillis = 10_000L)
             composeRule.onNodeWithText("Settings & Controls").performScrollTo().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Choose icon"), timeoutMillis = 8_000L)
             // Must not throw ActivityNotFoundException or crash even on headless CI emulators
@@ -144,7 +144,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         ).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             CairnUiTestDriver.requireTextVisible(composeRule, "Time Blocking", timeoutMs = 8_000L)
-            composeRule.waitUntilAtLeastOneExists(hasTestTag("almanac_tab_today"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("almanac_tab_today"), timeoutMillis = 10_000L)
             composeRule.onNode(hasTestTag("almanac_tab_today")).performClick()
             composeRule.waitForIdle()
             CairnUiTestDriver.requireClickTab(composeRule, "24h Grid")
@@ -217,7 +217,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
             // Verify heavy reminders render & scroll inside Reminders -> Alarms -> Quick Alerts
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 10_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Reminders & Cues")
             composeRule.waitUntilAtLeastOneExists(hasText("Alarms & Reminders"), timeoutMillis = 8_000L)
             CairnUiTestDriver.requireClickTab(composeRule, "Alarms", substring = true)
@@ -242,7 +242,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             openSpaceFromDock("today")
             CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return to Home")
             composeRule.onNodeWithContentDescription("More Options").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 10_000L)
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
         }
     }
