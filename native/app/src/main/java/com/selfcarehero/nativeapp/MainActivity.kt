@@ -94,7 +94,6 @@ import com.selfcarehero.nativeapp.ui.components.RewardStoreModal
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryExpandableSpaceDock
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
-import com.selfcarehero.nativeapp.ui.components.SanctuaryQuickAddFab
 import com.selfcarehero.nativeapp.ui.components.ThoughtReframeDialog
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
 import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
