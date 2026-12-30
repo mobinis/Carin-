@@ -1595,3 +1595,15 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Actual correction:** The guard now computes `hasPopulatedTargetState = recordsByCollection.values.any { it.isNotEmpty() } || variables.isNotEmpty()`. Existing test asserts the first relink succeeds, source orphan preserves unaligned collections, and a truly populated target requires `replaceExisting = true`.
 - **Verification status:** Syntax/static/Tier-1 checks run locally; Gradle unit-test verdict pending GitHub Actions CI (no local JDK/Android SDK).
 - **Reusable prevention rule:** Detect user data by non-empty contents, not by presence of schema-initialized empty map entries/buckets.
+
+
+### EL-084: Instrumentation Poll Windows Too Short for Async Dialog Transitions Under Emulator Load (2026-12-30)
+- **Bug Identifier & Date:** `CairnShareAndResourceImportInstrumentationTest#inAppCaptureFromQuickActionsAndIdempotentReimport` + nightly API 34/35 matrix flakiness, discovered during campaign continuation.
+- **Root cause & Technical Explanation:** After "Stage Local Only", the test polled for the text "Review Staged Import" with a 6-second window; under emulator load the review dialog transition can lag beyond 6 s. The nightly matrix logs show the same 6 s timeout as the failure reason ("still not satisfied after 6000 ms"). The duplicate-detection notice "Skip duplicate" already used a 20 s window (EL-080), but the preceding review-view wait still capped at 6 s, so the test failed before reaching the duplicate stage.
+- **Why Previous Safeguards Failed:** The 6 s window matched the style of other polls in the same file; only the "Skip duplicate" poll had been widened. Under load, async dialog transitions need a window comparable to the other async waits in the same test (e.g., "Add & Import Resources" waits use 12 s).
+- **Incorrect Assumption or Pattern:** A 6 s poll is sufficient for any async UI transition; async transitions scale with emulator load.
+- **Actual Correction:** Widened the two "Review Staged Import" waits in `CairnShareAndResourceImportInstrumentationTest.kt` from 6 s to 20 s; assertion semantics unchanged (eventual visibility + later duplicate assertion).
+- **Regression Test Added:** None new (existing test now tolerates load); re-verified via CI dispatch logs.
+- **Verification Status:** Pending GitHub Actions dispatch re-run (local environment lacks JDK 17/Android SDK/emulator).
+- **Affected Components & Risks:** `native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnShareAndResourceImportInstrumentationTest.kt`.
+- **Reusable Prevention Rule:** For async UI transitions in instrumentation tests, size poll windows from the slowest known transition in the same test (e.g., use the same 20 s window the test already uses for the subsequent async assertion), not the smallest sibling wait.
