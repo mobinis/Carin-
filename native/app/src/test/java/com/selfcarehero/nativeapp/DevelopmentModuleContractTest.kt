@@ -67,7 +67,7 @@ class DevelopmentModuleContractTest {
     @Test
     fun evidenceRefDefaultsToAssessedRejected() {
         val pkg = baseModule().copy(variables = listOf(
-            com.selfcarehero.nativeapp.plugins.WorkspaceVariableDef(key = "evidence_x", defaultValue = "true")
+            com.selfcarehero.nativeapp.plugins.WorkspaceVariableDef(key = "evidence_x", label = "Evidence X", defaultValue = "true")
         ))
         val report = DevelopmentModuleContract.validate(pkg)
         assertFalse(report.valid)
