@@ -169,14 +169,17 @@ fun rememberDevelopmentModulesController(): DevelopmentModulesController {
  */
 @Composable
 fun DevelopmentModulesCard(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Test/preview injection point; production callers leave this null. */
+    controller: DevelopmentModulesController? = null
 ) {
-    val controller = rememberDevelopmentModulesController()
+    val rememberedController = rememberDevelopmentModulesController()
+    val activeController = controller ?: rememberedController
     val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(controller) {
-        controller.refresh()
+    LaunchedEffect(activeController) {
+        activeController.refresh()
     }
 
     CairnCard(modifier = modifier) {
@@ -184,13 +187,13 @@ fun DevelopmentModulesCard(
             title = "Development Modules",
             subtitle = "Guided skill modules that live on this device. Start from a template, open a module to review its structure, and pause or resume it anytime.",
             icon = CairnIcons.Compass,
-            badgeText = if (controller.modules.isEmpty()) null else "${controller.modules.size}"
+            badgeText = if (activeController.modules.isEmpty()) null else "${activeController.modules.size}"
         )
 
-        if (controller.modules.isEmpty()) {
+        if (activeController.modules.isEmpty()) {
             CairnSunkenBox {
                 Text(
-                    text = if (controller.loading) {
+                    text = if (activeController.loading) {
                         "Loading modules…"
                     } else {
                         "No development modules yet. Add one from a template — blank, skill builder, practice tracker, course style, or reflection journal."
@@ -200,18 +203,18 @@ fun DevelopmentModulesCard(
                 )
             }
         } else {
-            controller.modules.forEach { module ->
+            activeController.modules.forEach { module ->
                 DevelopmentModuleRow(
                     module = module,
-                    onOpen = { controller.selectedModuleId = module.pluginId },
+                    onOpen = { activeController.selectedModuleId = module.pluginId },
                     onTogglePaused = {
-                        scope.launch { controller.setPaused(module.pluginId, module.enabled) }
+                        scope.launch { activeController.setPaused(module.pluginId, module.enabled) }
                     }
                 )
             }
         }
 
-        controller.errorMessage?.let { message ->
+        activeController.errorMessage?.let { message ->
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
@@ -221,8 +224,8 @@ fun DevelopmentModulesCard(
 
         CairnPrimaryButton(
             onClick = {
-                controller.errorMessage = null
-                controller.showCreateDialog = true
+                activeController.errorMessage = null
+                activeController.showCreateDialog = true
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -232,14 +235,14 @@ fun DevelopmentModulesCard(
         }
     }
 
-    if (controller.showCreateDialog) {
-        CreateDevelopmentModuleDialog(controller = controller)
+    if (activeController.showCreateDialog) {
+        CreateDevelopmentModuleDialog(controller = activeController)
     }
-    controller.selectedModuleId?.let { moduleId ->
+    activeController.selectedModuleId?.let { moduleId ->
         DevelopmentModuleDetailDialog(
             moduleId = moduleId,
-            controller = controller,
-            onDismiss = { controller.selectedModuleId = null }
+            controller = activeController,
+            onDismiss = { activeController.selectedModuleId = null }
         )
     }
 }

@@ -159,6 +159,7 @@ Specs: `sessions/H/H_UNIVERSAL_EXTENSION_PLATFORM_SPEC.md` (H), `sessions/I/I_PD
 - **Deps:** EXT-T4.
 
 ### PDM-T2 — You → Develop module home + creation flow
+- **Progress (2026-12-30, commit `392d76d`):** First vertical slice LANDED and emulator-instrumentation GREEN: Develop section gains an additive `you_dev_modules` card (`DevelopmentModulesSection.kt`) listing v3 `development_module` packages from `ExtensionPlatformV3Store` with status + pause/resume, a template picker (5 I-spec §3 templates via `DevelopmentModuleFactory`) that validates through `DevelopmentModuleContract` before staged install, and a manifest-driven detail dialog. NOT yet done: full 8-step guided flow, edit/duplicate/reorder/pin/hide/archive/restore/export/delete-with-consequences, privacy/classification steps, instrumentation create-flow test (Robolectric card/controller coverage added in follow-up).
 - **What:** Develop section gains module list (reorder/pin/hide/pause) + "Add Development Module" guided flow (template/blank/duplicate → configure identity/structure/activities/tracking/privacy → preview → create). Edit/duplicate/archive/restore/export/delete-with-consequences.
 - **Why:** Amendment §2.4/§2.7; Develop is currently links-only.
 - **Exists:** `YouSectionViews.kt:448–552` Develop surface; Studio builder (EXT-T8) as authoring engine; Becoming lifecycle copy precedents.
@@ -173,6 +174,7 @@ Specs: `sessions/H/H_UNIVERSAL_EXTENSION_PLATFORM_SPEC.md` (H), `sessions/I/I_PD
 - **Deps:** PDM-T1, EXT-T7, EXT-T8.
 
 ### PDM-T3 — Module rendering (landing/dashboard/progress from manifest)
+- **Progress (2026-12-30, commit `392d76d`):** First slice LANDED: the module detail dialog renders identity, visibility/state/count badges, subdomains→skills, skills (with descriptions), milestones (resolved required-skill names + evidence counts), and prerequisites directly from the `developmentModule` manifest block. NOT yet done: host-block screen runner, lesson/exercise/scenario/assessment players, practice logging, progress/evidence charts, dark/font-scale dedicated verification.
 - **What:** Composed module screens: landing (overview), section screens, lesson/exercise/scenario/assessment players, practice logging, progress/evidence views — all from host block types per manifest.
 - **Why:** Amendment §2.5 (genuinely independent experience, shared design system); I-spec §5.
 - **Exists:** WL section UI, PD lesson/scenario players, V2 runner screen patterns.
