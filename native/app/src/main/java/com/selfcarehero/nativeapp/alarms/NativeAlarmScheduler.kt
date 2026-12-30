@@ -1269,7 +1269,7 @@ class NativeAlarmScheduler(
             // StrictMode: SharedPreferences disk reads must not happen on the main
             // thread (alarm trigger / service start run on main). Read on a worker
             // thread and cache the result; scheduling refreshes the cache below.
-            synchronized(privacyFlagsLock) {
+            return synchronized(privacyFlagsLock) {
                 cachedPrivacyFlags?.let { return it }
                 val future = FutureTask {
                     val prefs = context.applicationContext.createDeviceProtectedStorageContext()
