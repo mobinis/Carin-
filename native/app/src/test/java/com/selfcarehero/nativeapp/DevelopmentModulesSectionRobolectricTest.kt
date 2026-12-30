@@ -2,7 +2,6 @@ package com.selfcarehero.nativeapp
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -63,9 +62,12 @@ class DevelopmentModulesSectionRobolectricTest {
             }
         }
 
-        composeRule.waitUntil(timeoutMillis = 15_000L) {
-            composeRule.onAllNodesWithText("Visible Module").fetchSemanticsNodes().isNotEmpty()
+        // Wait on plain controller state (looper-draining) before semantics,
+        // because refresh() performs real file I/O on Dispatchers.IO.
+        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "card lists installed module") {
+            controller.modules.any { it.name == "Visible Module" }
         }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Visible Module").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Pause module").assertIsDisplayed()
 
