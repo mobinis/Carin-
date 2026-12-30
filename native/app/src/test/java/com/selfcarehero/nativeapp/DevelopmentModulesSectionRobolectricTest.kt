@@ -101,4 +101,30 @@ class DevelopmentModulesSectionRobolectricTest {
         assertEquals(1, pkg.collections.size)
         assertEquals("practice_log", pkg.collections.first().id)
     }
+
+    @Test
+    fun controllerCreatesPublicSpeakingShowcaseWithActivities() = runBlocking {
+        val store = storeWithTempDir()
+        val controller = DevelopmentModulesController(store)
+
+        val ok = controller.createModule(
+            "Public Speaking Studio",
+            DevelopmentModuleFactory.TEMPLATE_PUBLIC_SPEAKING
+        )
+        assertTrue("showcase createModule must succeed", ok)
+        val pluginId = controller.modules.single().pluginId
+        val pkg = store.loadPackage(pluginId)!!
+        val spec = pkg.developmentModule!!
+        assertEquals(8, spec.lessons.size)
+        assertEquals(4, spec.exercises.size)
+        assertEquals(2, spec.scenarios.size)
+
+        // Progress persistence round-trips through module state.
+        val progress = controller.setLessonDone(pluginId, "lesson_1", true)
+        assertTrue(progress?.isLessonDone("lesson_1") == true)
+        val reloaded = controller.loadProgress(pluginId)
+        assertTrue(reloaded.isLessonDone("lesson_1"))
+        val afterReps = controller.logPracticeReps(pluginId, 3)
+        assertEquals(3, afterReps?.practiceReps)
+    }
 }

@@ -149,9 +149,83 @@ class DevelopmentModulesController(
             runCatching { store.loadPackage(pluginId) }.getOrNull()
         }
 
+    /** Reads module-owned progress variables (namespaced extension state, D-PDM-4). */
+    suspend fun loadProgress(pluginId: String): ModuleProgress =
+        withContext(Dispatchers.IO) {
+            val pkg = store.loadPackage(pluginId)
+            val vars = if (pkg != null) {
+                runCatching { store.loadRuntimeState(pluginId, pkg).variables }.getOrDefault(emptyMap())
+            } else {
+                emptyMap()
+            }
+            ModuleProgress(vars)
+        }
+
+    private suspend fun updateVariables(
+        pluginId: String,
+        block: (MutableMap<String, String>) -> Unit
+    ): ModuleProgress? = withContext(Dispatchers.IO) {
+        val pkg = store.loadPackage(pluginId) ?: return@withContext null
+        val state = runCatching { store.loadRuntimeState(pluginId, pkg) }.getOrNull()
+            ?: return@withContext null
+        val vars = state.variables.toMutableMap()
+        block(vars)
+        runCatching {
+            store.saveRuntimeState(
+                state.copy(variables = vars, updatedAtEpochMs = System.currentTimeMillis())
+            )
+        }.getOrNull() ?: return@withContext null
+        ModuleProgress(vars)
+    }
+
+    suspend fun setLessonDone(pluginId: String, lessonId: String, done: Boolean): ModuleProgress? =
+        updateVariables(pluginId) { vars ->
+            if (done) vars["lesson_done_$lessonId"] = "1" else vars.remove("lesson_done_$lessonId")
+        }
+
+    suspend fun saveReflection(pluginId: String, exerciseId: String, text: String): ModuleProgress? =
+        updateVariables(pluginId) { vars -> vars["reflection_$exerciseId"] = text }
+
+    suspend fun saveAssessment(
+        pluginId: String,
+        assessmentId: String,
+        values: Map<String, Int>
+    ): ModuleProgress? = updateVariables(pluginId) { vars ->
+        vars["assessment_$assessmentId"] = values.entries.joinToString(",") { "${it.key}:${it.value}" }
+        vars["assessment_history"] =
+            vars["assessment_history"].orEmpty() + "${System.currentTimeMillis()}|$assessmentId;"
+    }
+
+    suspend fun logPracticeReps(pluginId: String, reps: Int): ModuleProgress? =
+        updateVariables(pluginId) { vars ->
+            val total = (vars["practice_reps_total"]?.toIntOrNull() ?: 0) + reps
+            vars["practice_reps_total"] = total.coerceAtLeast(0).toString()
+            vars["practice_log"] =
+                vars["practice_log"].orEmpty() + "${System.currentTimeMillis()}:$reps;"
+        }
+
     private companion object {
         const val KIND_DEVELOPMENT_MODULE = "development_module"
     }
+}
+
+/**
+ * Progress view over the module's namespaced runtime-state variables. All
+ * progress is module-owned (D-PDM-4); unassessed evidence stays absent.
+ */
+data class ModuleProgress(val variables: Map<String, String> = emptyMap()) {
+    fun isLessonDone(lessonId: String): Boolean = variables["lesson_done_$lessonId"] == "1"
+    fun reflection(exerciseId: String): String = variables["reflection_$exerciseId"].orEmpty()
+    fun assessmentValues(assessmentId: String): Map<String, Int> =
+        variables["assessment_$assessmentId"]
+            .orEmpty()
+            .split(",")
+            .filter { it.contains(":") }
+            .associate { entry ->
+                val parts = entry.split(":", limit = 2)
+                parts[0] to (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+            }
+    val practiceReps: Int get() = variables["practice_reps_total"]?.toIntOrNull() ?: 0
 }
 
 @Composable
@@ -451,11 +525,17 @@ private fun DevelopmentModuleDetailDialog(
     val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
     var pkg by remember { mutableStateOf<ExtensionPackageV3?>(null) }
+    var progress by remember { mutableStateOf<ModuleProgress?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(moduleId) {
         val loaded = controller.loadPackage(moduleId)
-        if (loaded == null) loadFailed = true else pkg = loaded
+        if (loaded == null) {
+            loadFailed = true
+        } else {
+            pkg = loaded
+            progress = controller.loadProgress(moduleId)
+        }
     }
 
     val installed = controller.modules.firstOrNull { it.pluginId == moduleId }
@@ -632,10 +712,82 @@ private fun DevelopmentModuleDetailDialog(
                                     }
                                 }
                             }
+
+                            if (spec.lessons.isNotEmpty()) {
+                                SectionHeading("Lessons (${spec.lessons.size})", style.text)
+                                spec.lessons.forEach { lesson ->
+                                    LessonCard(
+                                        lesson = lesson,
+                                        done = progress?.isLessonDone(lesson.id) == true,
+                                        onToggleDone = {
+                                            val next = progress?.isLessonDone(lesson.id) != true
+                                            scope.launch {
+                                                controller.setLessonDone(moduleId, lesson.id, next)
+                                                    ?.let { progress = it }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (spec.exercises.isNotEmpty()) {
+                                SectionHeading("Exercises (${spec.exercises.size})", style.text)
+                                spec.exercises.forEach { exercise ->
+                                    ExerciseCard(
+                                        exercise = exercise,
+                                        savedReflection = progress?.reflection(exercise.id).orEmpty(),
+                                        onSaveReflection = { text ->
+                                            scope.launch {
+                                                controller.saveReflection(moduleId, exercise.id, text)
+                                                    ?.let { progress = it }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (spec.scenarios.isNotEmpty()) {
+                                SectionHeading("Scenarios", style.text)
+                                spec.scenarios.forEach { scenario ->
+                                    ScenarioCard(scenario = scenario)
+                                }
+                            }
+
+                            if (spec.assessments.isNotEmpty()) {
+                                SectionHeading("Self-Assessment", style.text)
+                                spec.assessments.forEach { assessment ->
+                                    AssessmentCard(
+                                        assessment = assessment,
+                                        savedValues = progress?.assessmentValues(assessment.id).orEmpty(),
+                                        onSave = { values ->
+                                            scope.launch {
+                                                controller.saveAssessment(moduleId, assessment.id, values)
+                                                    ?.let { progress = it }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (spec.routines.isNotEmpty()) {
+                                SectionHeading("Practice Routine", style.text)
+                                spec.routines.forEach { routine ->
+                                    RoutineCard(
+                                        routine = routine,
+                                        totalReps = progress?.practiceReps ?: 0,
+                                        onLogReps = { reps ->
+                                            scope.launch {
+                                                controller.logPracticeReps(moduleId, reps)
+                                                    ?.let { progress = it }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
 
                         Text(
-                            "Module progress, practice logging and lessons are stored privately on this device. Pausing preserves all module data.",
+                            "Lesson completion, reflections, self-ratings and practice reps are stored privately in this module's state on this device. Pausing preserves all module data.",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text3
                         )
