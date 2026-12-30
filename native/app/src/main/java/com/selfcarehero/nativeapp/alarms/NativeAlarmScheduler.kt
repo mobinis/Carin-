@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -40,6 +41,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
+import java.util.concurrent.FutureTask
 
 data class AlarmPermissionSnapshot(
     val notificationsGranted: Boolean,
@@ -698,6 +700,12 @@ class NativeAlarmScheduler(
             .putBoolean(KEY_LOCK_URGES, settings.lockUrges)
             .commit()
 
+        refreshNotificationPrivacyFlagsCache(
+            pinLockEnabled = settings.pinLockEnabled,
+            lockJournal = settings.lockJournal,
+            lockUrges = settings.lockUrges
+        )
+
         val overflowSuffix = if (fullPlan.size > osPlan.size) ";deferred=${fullPlan.size - osPlan.size}" else ""
         recordEventSync(
             alarmId = "scheduler",
@@ -1238,6 +1246,8 @@ class NativeAlarmScheduler(
         private val scheduleMutex = Mutex()
         private const val PREFS_NAME = "selfcare_alarm_reliability_prefs"
         private const val DEVICE_PREFS_NAME = "selfcare_direct_boot_prefs"
+        private val privacyFlagsLock = Any()
+        @Volatile private var cachedPrivacyFlags: Triple<Boolean, Boolean, Boolean>? = null
         private const val KEY_SCHEDULED_KEYS = "scheduled_keys"
         private const val KEY_LAST_RESCHEDULED_AT = "last_rescheduled_at"
         private const val KEY_LAST_FIRED_AT = "last_fired_at"
@@ -1255,13 +1265,35 @@ class NativeAlarmScheduler(
         private const val SEVEN_DAYS_MS = 7L * 24L * 60L * 60L * 1000L
 
         fun readNotificationPrivacyFlags(context: Context): Triple<Boolean, Boolean, Boolean> {
-            val prefs = context.applicationContext.createDeviceProtectedStorageContext()
-                .getSharedPreferences(DEVICE_PREFS_NAME, Context.MODE_PRIVATE)
-            return Triple(
-                prefs.getBoolean(KEY_PIN_LOCK_ENABLED, false),
-                prefs.getBoolean(KEY_LOCK_JOURNAL, false),
-                prefs.getBoolean(KEY_LOCK_URGES, false)
-            )
+            cachedPrivacyFlags?.let { return it }
+            // StrictMode: SharedPreferences disk reads must not happen on the main
+            // thread (alarm trigger / service start run on main). Read on a worker
+            // thread and cache the result; scheduling refreshes the cache below.
+            synchronized(privacyFlagsLock) {
+                cachedPrivacyFlags?.let { return it }
+                val future = FutureTask {
+                    val prefs = context.applicationContext.createDeviceProtectedStorageContext()
+                        .getSharedPreferences(DEVICE_PREFS_NAME, Context.MODE_PRIVATE)
+                    Triple(
+                        prefs.getBoolean(KEY_PIN_LOCK_ENABLED, false),
+                        prefs.getBoolean(KEY_LOCK_JOURNAL, false),
+                        prefs.getBoolean(KEY_LOCK_URGES, false)
+                    )
+                }
+                Thread(future, "cairn-privacy-flags-read").start()
+                val result = future.get()
+                cachedPrivacyFlags = result
+                result
+            }
+        }
+
+        fun refreshNotificationPrivacyFlagsCache(pinLockEnabled: Boolean, lockJournal: Boolean, lockUrges: Boolean) {
+            cachedPrivacyFlags = Triple(pinLockEnabled, lockJournal, lockUrges)
+        }
+
+        @VisibleForTesting
+        internal fun resetNotificationPrivacyFlagsCacheForTests() {
+            cachedPrivacyFlags = null
         }
     }
 }

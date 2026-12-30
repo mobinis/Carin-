@@ -3864,7 +3864,10 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             val hash = if (enabled) com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(cleanPin) else ""
             val committed = withContext(Dispatchers.IO) {
-                updateStateLocked(toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled") { s ->
+                updateStateLocked(
+                    rescheduleAlarms = true,
+                    toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled"
+                ) { s ->
                     s.copy(
                         pinLockEnabled = enabled,
                         pinHash = hash,

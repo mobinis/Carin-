@@ -14,6 +14,7 @@ import com.selfcarehero.nativeapp.alarms.AlarmWatchdogWorker
 import com.selfcarehero.nativeapp.alarms.BootReceiver
 import com.selfcarehero.nativeapp.alarms.DeviceProtectedAlarmStore
 import com.selfcarehero.nativeapp.alarms.DirectBootAlarmCodec
+import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.alarms.NudgeAlarmWorker
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
@@ -158,5 +159,25 @@ class WorkManagerAndAlarmLifecycleRobolectricTest {
         val afterRemove = store.loadSnapshot()
         assertEquals(1, afterRemove.instances.size)
         assertEquals("alarm:2", afterRemove.instances.first().uniqueKey)
+    }
+
+    @Test
+    fun notificationPrivacyFlagsRefreshAndFallbackFromDeviceProtectedPrefs() {
+        val prefs = app.createDeviceProtectedStorageContext()
+            .getSharedPreferences("selfcare_direct_boot_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("pin_lock_enabled", true)
+            .putBoolean("lock_journal", false)
+            .putBoolean("lock_urges", true)
+            .commit()
+
+        NativeAlarmScheduler.resetNotificationPrivacyFlagsCacheForTests()
+        try {
+            assertEquals(Triple(true, false, true), NativeAlarmScheduler.readNotificationPrivacyFlags(app))
+            NativeAlarmScheduler.refreshNotificationPrivacyFlagsCache(false, true, false)
+            assertEquals(Triple(false, true, false), NativeAlarmScheduler.readNotificationPrivacyFlags(app))
+        } finally {
+            NativeAlarmScheduler.resetNotificationPrivacyFlagsCacheForTests()
+        }
     }
 }

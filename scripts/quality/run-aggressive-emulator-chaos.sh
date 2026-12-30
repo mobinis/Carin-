@@ -409,10 +409,13 @@ verify_screen_state() {
     return 1
   fi
 
-  # Dump and verify UI hierarchy, polling briefly only while an in-flight
-  # singleTop onNewIntent -> Compose NavHost transition settles (WRONG_DESTINATION)
-  # or a transient non-Cairn foreground (SystemUI shade during wm resize) clears
-  # after collapse + relaunch (WRONG_PACKAGE). Persistent failures still hard-fail.
+  # Dump and verify UI hierarchy, polling briefly while:
+  # - `uiautomator dump` transiently fails during cold-start / first-frame jank
+  #   after a fresh install (persistent dump failure still hard-fails),
+  # - an in-flight singleTop onNewIntent -> Compose NavHost transition settles
+  #   (WRONG_DESTINATION), or
+  # - a transient non-Cairn foreground (SystemUI shade during wm resize) clears
+  #   after collapse + relaunch (WRONG_PACKAGE).
   local dumped=0 verify_json="" verify_rc=1 verify_status="" max_polls=6 poll
   for poll in $(seq 1 "$max_polls"); do
     dumped=0
@@ -428,7 +431,8 @@ verify_screen_state() {
     done
 
     if [ "$dumped" -ne 1 ]; then
-      break
+      sleep 0.5
+      continue
     fi
 
     local py_args=("$UI_VERIFIER" --xml "$dump_path" --require-package "$PKG" --min-text-nodes 1)

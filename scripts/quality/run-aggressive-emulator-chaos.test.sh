@@ -82,6 +82,15 @@ case "$ARGS" in
     exit 0
     ;;
   shell\ uiautomator\ dump\ *)
+    if [ -n "${MOCK_DUMP_FAIL_FILE:-}" ] && [ -n "${MOCK_DUMP_FAIL_TRIES:-}" ]; then
+      count=0
+      [ -f "$MOCK_DUMP_FAIL_FILE" ] && count="$(cat "$MOCK_DUMP_FAIL_FILE")"
+      if [ "$count" -lt "$MOCK_DUMP_FAIL_TRIES" ]; then
+        echo $((count + 1)) > "$MOCK_DUMP_FAIL_FILE"
+        echo "ERROR: could not get idle state." >&2
+        exit 1
+      fi
+    fi
     exit 0
     ;;
   pull\ *|shell\ cat\ /data/local/tmp/cairn-explore.xml)
@@ -191,7 +200,7 @@ assert cov["expected_hubs"] == 14 and cov["visited_hubs"] == 14 and cov["passed_
 assert cov["blocked_routes"] == 0 and cov["blocked_hubs"] == 0, cov
 assert cov["infra_aborted"] is False and cov["complete"] is True, cov
 PY
-echo "PASS [1/3] happy_path (15 routes, 14 hubs, pm path verified)"
+echo "PASS [1/5] happy_path (15 routes, 14 hubs, pm path verified)"
 
 # Case 2: pm path fails after install -> apk_installed=false, infra_aborted=true, rc=1, blocked=15/15
 OUT_PM="$TMP_ROOT/pm_fail"
@@ -211,7 +220,7 @@ assert cov["apk_installed"] is False, cov
 assert cov["infra_aborted"] is True and cov["complete"] is False, cov
 assert cov["blocked_routes"] == 15 and cov["blocked_hubs"] == 14, cov
 PY
-echo "PASS [2/3] pm_path_fail (refuses apk_installed=true, marks infra_aborted=true)"
+echo "PASS [2/5] pm_path_fail (refuses apk_installed=true, marks infra_aborted=true)"
 
 # Case 3: Original ADB return codes preserved for cold launch (rc=7) and adversarial payload (rc=42)
 OUT_RC="$TMP_ROOT/adb_rc"
@@ -224,7 +233,7 @@ if [ "$RC_ADB" -eq 0 ]; then
 fi
 assert_contains "$OUT_RC/chaos-failures.txt" "cold_launch_cmd|CMD_FAILED|am start failed with rc=7" "cold_launch_rc_7"
 assert_contains "$OUT_RC/chaos-failures.txt" "adversarial:nonexistent_route_xyz|CMD_FAILED|am start failed with rc=42" "adversarial_rc_42"
-echo "PASS [3/3] adb_rc_preserved (rc=7 cold launch, rc=42 adversarial payload)"
+echo "PASS [3/5] adb_rc_preserved (rc=7 cold launch, rc=42 adversarial payload)"
 
 # Case 4: Early exit with missing adb must not crash EXIT trap with unbound INFRA_ABORTED
 OUT_NO_ADB="$TMP_ROOT/no_adb"
@@ -251,6 +260,30 @@ if grep -q "unbound variable" "$TMP_ROOT/no_adb.stdout"; then
   exit 1
 fi
 assert_contains "$OUT_NO_ADB/chaos-failures.txt" "adb_missing|INFRA" "no_adb_failure"
-echo "PASS [4/4] no_adb_early_exit (no unbound variable in EXIT trap)"
+echo "PASS [4/5] no_adb_early_exit (no unbound variable in EXIT trap)"
 
-echo "[self-test] PASS: run-aggressive-emulator-chaos.test.sh (4/4 mock-adb checks passed)"
+# Case 5: Transient uiautomator dump failures (e.g. cold-start jank) are retried
+# within the bounded poll budget instead of hard-failing on the first attempt.
+OUT_DUMP_RETRY="$TMP_ROOT/dump_retry"
+DUMP_FAIL_FILE="$TMP_ROOT/dump_fail_count"
+PATH="$MOCK_BIN:$PATH" STEP_SLEEP_SEC=0 REQUIRE_DEVICE=1 \
+  MOCK_DUMP_FAIL_FILE="$DUMP_FAIL_FILE" MOCK_DUMP_FAIL_TRIES=2 \
+  bash "$HARNESS" "$OUT_DUMP_RETRY" 5 "$FAKE_APK" >"$TMP_ROOT/dump_retry.stdout" 2>&1
+RC_DUMP_RETRY=$?
+if [ "$RC_DUMP_RETRY" -ne 0 ]; then
+  echo "FAIL [dump_retry]: expected rc=0 after transient dump failures, got $RC_DUMP_RETRY" >&2
+  cat "$TMP_ROOT/dump_retry.stdout" >&2
+  exit 1
+fi
+if [ -s "$OUT_DUMP_RETRY/chaos-failures.txt" ]; then
+  echo "FAIL [dump_retry]: transient dump failures must not be recorded as findings" >&2
+  cat "$OUT_DUMP_RETRY/chaos-failures.txt" >&2
+  exit 1
+fi
+[ "$(cat "$DUMP_FAIL_FILE")" = "2" ] || {
+  echo "FAIL [dump_retry]: expected exactly 2 injected dump failures" >&2
+  exit 1
+}
+echo "PASS [5/5] transient_dump_retry (bounded poll recovers after 2 failed dumps)"
+
+echo "[self-test] PASS: run-aggressive-emulator-chaos.test.sh (5/5 mock-adb checks passed)"
