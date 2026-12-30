@@ -677,8 +677,9 @@ class ExtensionPlatformV3Store(private val baseDir: File) {
         val targetCollections = targetPkg.collections.map { it.id }.toSet()
         val aligned = orphanState.recordsByCollection.filterKeys { it in targetCollections }
         val existingTargetState = loadRuntimeState(targetPluginId, targetPkg)
+        val defaultTargetVars = targetPkg.variables.associate { it.key to it.defaultValue }
         val hasPopulatedTargetState = existingTargetState.recordsByCollection.values.any { it.isNotEmpty() } ||
-            existingTargetState.variables.isNotEmpty()
+            existingTargetState.variables != defaultTargetVars
         if (!replaceExisting && hasPopulatedTargetState) {
             return@synchronized Result.failure(IllegalStateException("Target extension already has state. Explicitly confirm replacement before relinking."))
         }
