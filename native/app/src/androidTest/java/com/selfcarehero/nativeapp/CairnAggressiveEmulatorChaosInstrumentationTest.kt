@@ -211,11 +211,14 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Heavy Block #", substring = true)
             )
 
-            // Quick Add FAB is intentionally hidden on Time Blocking; return Home first.
+            // Quick Add lives in the expanded space dock; return Home first.
             openSpaceFromDock("today")
             CairnUiTestDriver.assertOnHomeToday(composeRule, "Heavy dataset return before Quick Add")
 
             // Verify heavy reminders render & scroll inside Reminders -> Alarms -> Quick Alerts
+            // Quick Add moved into the expanded space dock; expand it first.
+            composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 10_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Reminders & Cues")

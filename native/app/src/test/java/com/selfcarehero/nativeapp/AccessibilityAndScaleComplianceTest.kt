@@ -143,7 +143,6 @@ class AccessibilityAndScaleComplianceTest {
                         SanctuaryBottomBar(
                             currentRoute = SanctuaryRoute.TODAY,
                             onSelectRoute = {},
-                            onOpenSpeedDial = {},
                             isDockExpanded = true,
                             onToggleDockExpanded = {}
                         )

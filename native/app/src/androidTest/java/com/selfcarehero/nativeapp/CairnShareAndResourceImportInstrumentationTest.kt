@@ -3,10 +3,12 @@ package com.selfcarehero.nativeapp
 import android.content.Intent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -80,6 +82,8 @@ class CairnShareAndResourceImportInstrumentationTest {
     fun inAppCaptureFromQuickActionsAndIdempotentReimport() {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
+            composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Add Resource"), timeoutMillis = 6_000L)
             composeRule.onNodeWithText("Add Resource").performClick()

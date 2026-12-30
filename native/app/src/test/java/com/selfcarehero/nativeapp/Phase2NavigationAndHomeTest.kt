@@ -35,7 +35,8 @@ class Phase2NavigationAndHomeTest {
         }
         assertTrue(chrome.contains("""testTag("floating_dock_toggle")"""))
         assertTrue(chrome.contains("testTag(\"space_dock_\${space.navGroup.id}\")"))
-        assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
+        assertFalse("Bottom dock must not offer a Quick Add plus", chrome.contains("onOpenSpeedDial"))
+        assertTrue("Quick Add moved into the expanded space dock", chrome.contains("""contentDescription = "Quick Add""""))
         assertTrue(chrome.contains("SanctuaryExpandableSpaceDock("))
         assertFalse(chrome.contains("""DockSpace(SanctuaryRoute.TIME_BLOCK,"""))
         assertFalse(chrome.contains("""DockSpace(SanctuaryRoute.GROWTH,"""))
@@ -266,11 +267,11 @@ class Phase2NavigationAndHomeTest {
             today.contains("""contentDescription = "Quick Add Item"""")
         )
         assertFalse(
-            "TodayScreen inline button must not collide with the bottom-bar Speed Dial FAB description",
+            "TodayScreen inline button must not collide with the expanded dock Quick Add description",
             today.contains("""contentDescription = "Quick Add"""")
         )
         assertTrue(
-            "AppShellChrome bottom-bar Speed Dial FAB must retain contentDescription = Quick Add",
+            "Expanded space dock Create button must carry contentDescription = Quick Add",
             chrome.contains("""contentDescription = "Quick Add"""")
         )
     }

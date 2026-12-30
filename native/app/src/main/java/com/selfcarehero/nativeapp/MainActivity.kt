@@ -720,8 +720,7 @@ internal fun SanctuaryAppRoot(
                             lastNavClickAtMs = now
                             navigateTo(route)
                         }
-                    },
-                    onOpenSpeedDial = { viewModel.setActionSheetOpen(true) }
+                    }
                 )
             },
             floatingActionButton = {}

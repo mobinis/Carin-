@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,8 +38,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -969,7 +966,6 @@ fun SanctuaryBottomBar(
     currentRoute: SanctuaryRoute,
     selectedGrowthHub: GrowthHub? = null,
     onSelectRoute: (SanctuaryRoute) -> Unit,
-    onOpenSpeedDial: () -> Unit = {},
     isDockExpanded: Boolean = false,
     onToggleDockExpanded: (() -> Unit)? = null
 ) {
@@ -993,7 +989,7 @@ fun SanctuaryBottomBar(
     val dockElevation = if (style.isDark) 4.dp else 10.dp
     val dockStateLabel = if (isDockExpanded) "Collapse spaces menu" else "Expand spaces menu"
 
-    // Compact floating 5-space dock (PDF p.119): direct navigation buttons + expand handle + Quick Add.
+    // Compact floating 5-space dock (PDF p.119): direct navigation buttons + expand handle.
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1083,29 +1079,6 @@ fun SanctuaryBottomBar(
                             tint = if (isDockExpanded) style.emberText else style.text2,
                             modifier = Modifier.size(18.dp)
                         )
-                    }
-                }
-
-                // Quick Add (kept for instrumentation/tests; same action as universal create).
-                Surface(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 52.dp, minHeight = 52.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button) {
-                            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                            onOpenSpeedDial()
-                        }
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "Quick Add"
-                        },
-                    shape = RoundedCornerShape(16.dp),
-                    color = style.ember,
-                    border = BorderStroke(1.dp, style.ember),
-                    tonalElevation = 0.dp
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 52.dp)) {
-                        Icon(CairnIcons.Plus, contentDescription = null, tint = style.onEmber, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -1342,6 +1315,10 @@ fun SanctuaryExpandableSpaceDock(
                                         haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                                         onDismiss()
                                         onOpenQuickCreate()
+                                    }
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "Quick Add"
                                     },
                                 shape = RoundedCornerShape(style.controlCorner),
                                 color = style.ember,
@@ -1361,47 +1338,6 @@ fun SanctuaryExpandableSpaceDock(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun SanctuaryQuickAddFab(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val style = LocalSanctuaryStyle.current
-    val haptic = LocalHapticFeedback.current
-    Box(
-        modifier = modifier.windowInsetsPadding(
-            WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
-        ),
-        contentAlignment = Alignment.Center
-    ) {
-        FloatingActionButton(
-            onClick = {
-                haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                onClick()
-            },
-            containerColor = style.ember,
-            contentColor = style.onEmber,
-            shape = RoundedCornerShape(16.dp),
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 4.dp,
-                pressedElevation = 6.dp
-            ),
-            modifier = Modifier
-                .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = "Quick Add"
-                }
-        ) {
-            Icon(
-                imageVector = CairnIcons.Plus,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp)
-            )
         }
     }
 }

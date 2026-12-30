@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
@@ -684,6 +685,8 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             tileLabels.forEach { label ->
+                composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+                composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
                 composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
                 composeRule.waitUntilAtLeastOneExists(hasText("Quick Actions"), timeoutMillis = 6_000L)
                 CairnUiTestDriver.requireClickText(composeRule, label)
@@ -744,6 +747,8 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     fun universalQuickAddSheetOpensAndClosesCleanly() {
         ActivityScenario.launch(MainActivity::class.java).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
+            composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Universal Quick Add"), timeoutMillis = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Universal Quick Add")

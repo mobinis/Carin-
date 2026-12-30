@@ -83,7 +83,9 @@ class CairnEndToEndJourneysInstrumentationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
 
-            // Quick Add opens via floating FAB; click first Quick Add control safely.
+            // Quick Add moved into the expanded space dock; expand it first.
+            composeRule.onNodeWithTag("floating_dock_toggle").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasTestTag("expanded_space_dock"), timeoutMillis = 10_000L)
             composeRule.onAllNodesWithContentDescription("Quick Add").onFirst().performClick()
             composeRule.waitUntilAtLeastOneExists(hasContentDescription("Close action sheet"), timeoutMillis = 10_000L)
             composeRule.onNodeWithContentDescription("Close action sheet").performClick()
