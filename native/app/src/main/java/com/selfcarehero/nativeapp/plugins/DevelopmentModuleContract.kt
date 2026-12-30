@@ -1,6 +1,6 @@
 package com.selfcarehero.nativeapp.plugins
 
-import com.selfcarehero.nativeapp.domain.PlainLanguageValidationIssue
+import com.selfcarehero.nativeapp.plugins.PlainLanguageValidationIssue
 
 /**
  * PDM-T1 (campaign amendment): Development Module contract — a validator
