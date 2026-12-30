@@ -250,6 +250,34 @@ class DevelopmentModuleContractTest {
     }
 
     @Test
+    fun choiceExerciseWithoutAnswerKeyRejected() {
+        val spec = baseSpec().copy(exercises = listOf(
+            com.selfcarehero.nativeapp.plugins.DevelopmentModuleExercise(
+                id = "ex1", title = "Q", kind = "choice",
+                options = listOf(
+                    com.selfcarehero.nativeapp.plugins.DevelopmentModuleActivityOption("a", "A"),
+                    com.selfcarehero.nativeapp.plugins.DevelopmentModuleActivityOption("b", "B")
+                )
+            )
+        ))
+        val report = DevelopmentModuleContract.validate(baseModule().copy(developmentModule = spec))
+        assertFalse(report.valid)
+        assertTrue("Exercises" in locations(report))
+    }
+
+    @Test
+    fun unknownExerciseKindRejected() {
+        val spec = baseSpec().copy(exercises = listOf(
+            com.selfcarehero.nativeapp.plugins.DevelopmentModuleExercise(
+                id = "ex1", title = "Q", kind = "drag_and_drop"
+            )
+        ))
+        val report = DevelopmentModuleContract.validate(baseModule().copy(developmentModule = spec))
+        assertFalse(report.valid)
+        assertTrue("Exercises" in locations(report))
+    }
+
+    @Test
     fun structuredSpecReferencesValidate() {
         val spec = baseSpec().copy(
             subdomains = listOf(DevelopmentModuleSubdomain(id = "sub1", name = "Sub", skillIds = listOf("skill_a"))),

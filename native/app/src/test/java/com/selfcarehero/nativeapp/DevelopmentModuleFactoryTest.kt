@@ -103,6 +103,33 @@ class DevelopmentModuleFactoryTest {
     }
 
     @Test
+    fun publicSpeakingShowcaseMatchesSessionI6Counts() {
+        val pkg = DevelopmentModuleFactory.createPackage(
+            "Public Speaking Studio",
+            DevelopmentModuleFactory.TEMPLATE_PUBLIC_SPEAKING
+        )
+        val spec = pkg.developmentModule!!
+        assertEquals(3, spec.subdomains.size)
+        assertEquals(6, spec.skills.size)
+        assertEquals(2, spec.milestones.size)
+        assertEquals(8, spec.lessons.size)
+        assertEquals(4, spec.exercises.size)
+        assertEquals(2, spec.scenarios.size)
+        assertEquals(2, spec.assessments.size)
+        assertEquals(1, spec.routines.size)
+        assertTrue(spec.exercises.all { it.kind == "choice" })
+        assertTrue(spec.exercises.all { it.options.count { o -> o.correct } == 1 })
+        // Every activity skill link resolves.
+        val skillIds = spec.skills.map { it.id }.toSet()
+        spec.lessons.forEach { assertTrue(it.skillId != null && it.skillId in skillIds) }
+        spec.exercises.forEach { assertTrue(it.skillId != null && it.skillId in skillIds) }
+        // Practice-log collection present for the acceptance module.
+        assertTrue(pkg.collections.any { it.id == "practice_log" })
+        // And the whole package still passes the full contract.
+        assertTrue(DevelopmentModuleContract.validate(pkg).valid)
+    }
+
+    @Test
     fun structuredTemplatesHaveResolvableReferences() {
         listOf(
             DevelopmentModuleFactory.TEMPLATE_SKILL_BUILDER,

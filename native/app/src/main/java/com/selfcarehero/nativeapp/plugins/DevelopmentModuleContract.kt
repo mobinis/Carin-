@@ -32,9 +32,20 @@ object DevelopmentModuleContract {
     const val MAX_SKILLS = 48
     /** Maximum number of milestones a development module may declare (I-spec §2 caps). */
     const val MAX_MILESTONES = 24
+    /** Maximum number of lessons per module (I-spec §2 caps). */
+    const val MAX_LESSONS = 64
+    /** Maximum number of exercises per module (I-spec §2 caps). */
+    const val MAX_EXERCISES = 64
+    /** Maximum number of scenarios per module (I-spec §2 caps). */
+    const val MAX_SCENARIOS = 24
+    /** Maximum number of assessments per module (I-spec §2 caps). */
+    const val MAX_ASSESSMENTS = 12
 
     /** Module-level visibility values (I-spec §2 Settings). */
     val ALLOWED_MODULE_VISIBILITY = setOf("active", "hidden", "pinned", "paused", "archived")
+
+    /** Exercise kinds (I-spec §2 Activities). */
+    val ALLOWED_EXERCISE_KINDS = setOf("choice", "open_reflection", "numeric_entry", "checklist")
 
     /** Evidence tier ordering: unassessed records must never be counted as completed. */
     enum class EvidenceTier(val id: String, val countsAsCompleted: Boolean) {
@@ -264,6 +275,111 @@ object DevelopmentModuleContract {
                         err("Prerequisites", "Duplicate prerequisite target '$target'.",
                             "Remove duplicate prerequisite entries.")
                     }
+                }
+            }
+
+            // --- Activities (I-spec §2): caps, unique ids, kind/answer-key rules ---
+            if (spec.lessons.size > MAX_LESSONS) {
+                err("Lessons", "Too many lessons (${spec.lessons.size} > $MAX_LESSONS).",
+                    "Reduce lessons or split the module.")
+            }
+            if (spec.exercises.size > MAX_EXERCISES) {
+                err("Exercises", "Too many exercises (${spec.exercises.size} > $MAX_EXERCISES).",
+                    "Reduce exercises or split the module.")
+            }
+            if (spec.scenarios.size > MAX_SCENARIOS) {
+                err("Scenarios", "Too many scenarios (${spec.scenarios.size} > $MAX_SCENARIOS).",
+                    "Reduce scenarios or split the module.")
+            }
+            if (spec.assessments.size > MAX_ASSESSMENTS) {
+                err("Assessments", "Too many assessments (${spec.assessments.size} > $MAX_ASSESSMENTS).",
+                    "Reduce assessments or split the module.")
+            }
+            val lessonIds = spec.lessons.map { it.id }
+            if (lessonIds.size != lessonIds.distinct().size) {
+                err("Lessons", "Duplicate lesson ids.", "Lesson ids must be unique.")
+            }
+            val exerciseIds = spec.exercises.map { it.id }
+            if (exerciseIds.size != exerciseIds.distinct().size) {
+                err("Exercises", "Duplicate exercise ids.", "Exercise ids must be unique.")
+            }
+            val scenarioIds = spec.scenarios.map { it.id }
+            if (scenarioIds.size != scenarioIds.distinct().size) {
+                err("Scenarios", "Duplicate scenario ids.", "Scenario ids must be unique.")
+            }
+            val assessmentIds = spec.assessments.map { it.id }
+            if (assessmentIds.size != assessmentIds.distinct().size) {
+                err("Assessments", "Duplicate assessment ids.", "Assessment ids must be unique.")
+            }
+            spec.lessons.forEach { lesson ->
+                if (lesson.title.isBlank()) {
+                    err("Lessons", "Lesson '${lesson.id}' is missing a title.", "Give every lesson a title.")
+                }
+                if (lesson.skillId != null && lesson.skillId !in skillIdSet) {
+                    err("Lessons", "Lesson '${lesson.id}' references unknown skill '${lesson.skillId}'.",
+                        "Reference a declared skill id or remove the link.")
+                }
+            }
+            spec.exercises.forEach { ex ->
+                if (ex.title.isBlank()) {
+                    err("Exercises", "Exercise '${ex.id}' is missing a title.", "Give every exercise a title.")
+                }
+                if (ex.kind !in ALLOWED_EXERCISE_KINDS) {
+                    err("Exercises", "Exercise '${ex.id}' has unknown kind '${ex.kind}'.",
+                        "Use one of: ${ALLOWED_EXERCISE_KINDS.joinToString(", ")}.")
+                }
+                if (ex.skillId != null && ex.skillId !in skillIdSet) {
+                    err("Exercises", "Exercise '${ex.id}' references unknown skill '${ex.skillId}'.",
+                        "Reference a declared skill id or remove the link.")
+                }
+                when (ex.kind) {
+                    "choice" -> {
+                        if (ex.options.size < 2) {
+                            err("Exercises", "Choice exercise '${ex.id}' needs at least two options.",
+                                "Add answer options.")
+                        }
+                        if (ex.options.none { it.correct }) {
+                            err("Exercises", "Choice exercise '${ex.id}' needs one correct option (answer key).",
+                                "Mark the correct option; the key stays host-side.")
+                        }
+                    }
+                    "numeric_entry" -> {
+                        if (ex.numericAnswer == null) {
+                            err("Exercises", "Numeric exercise '${ex.id}' needs a numericAnswer key.",
+                                "Set the accepted numeric answer.")
+                        }
+                    }
+                    "checklist" -> {
+                        if (ex.checklistItems.isEmpty()) {
+                            err("Exercises", "Checklist exercise '${ex.id}' needs checklistItems.",
+                                "Add at least one checklist item.")
+                        }
+                    }
+                    "open_reflection" -> {
+                        // Reflections are never scored: a correct key is invalid by design.
+                        if (ex.options.any { it.correct }) {
+                            err("Exercises", "Reflection exercise '${ex.id}' must not carry a correct answer.",
+                                "Remove answer keys from open reflections (PD precedent).")
+                        }
+                    }
+                }
+            }
+            spec.scenarios.forEach { sc ->
+                if (sc.title.isBlank()) {
+                    err("Scenarios", "Scenario '${sc.id}' is missing a title.", "Give every scenario a title.")
+                }
+                if (sc.turns.isEmpty()) {
+                    err("Scenarios", "Scenario '${sc.id}' must declare at least one turn.",
+                        "Add a prompt turn with options.")
+                }
+            }
+            spec.assessments.forEach { a ->
+                if (a.title.isBlank()) {
+                    err("Assessments", "Assessment '${a.id}' is missing a title.", "Give every assessment a title.")
+                }
+                if (a.scales.isEmpty()) {
+                    err("Assessments", "Assessment '${a.id}' needs at least one scale.",
+                        "Declare 1..5 self-rating scales.")
                 }
             }
         }
