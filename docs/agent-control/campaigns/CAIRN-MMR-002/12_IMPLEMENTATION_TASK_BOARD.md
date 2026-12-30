@@ -290,3 +290,10 @@ This section records implementation status honestly. "VERIFIED" requires a green
 - The task board's "Exists" line-number anchors are stale (e.g., EXT-T1 profile defaults now at `PluginSchemaAndProfile.kt:135+`, range check at `:1423/:1434`, not `:90–138`/`:1366`).
 - `ExtensionPlatformV3Importers` self-references the EXT-T7 unified placement registry ("Slot 'x' has no v3 placement yet (unified registry in EXT-T7)") even though EXT-T7 has not been authored; this is the documented interim lossy behavior.
 - CI evidence for `9dc2233` relies on the manual `workflow_dispatch` re-run (`52474510500`) because the push-run Visual QA job failed transiently (see EL-081).
+
+### Status Update (2026-12-30) — relink guard fix + instrumentation poll widen
+
+- The `346af0c` unit-gate red was a single failing test: `ExtensionPlatformV3StoreTest.relinkCopiesOnlyAlignedCollectionsAndExportsOrphanJson`. Root cause: V3 activation seeds runtime state with schema collection keys mapped to empty record lists, and `relinkOrphanedData` treated the target's non-empty `recordsByCollection` map as populated user state, rejecting the first relink. Fix (commit `e44613b`, EL-083): the guard now checks for actual non-empty record lists or variables.
+- With that fix, the Native Android APK and Repository Checks runs for `e44613b` are green (unit tests, lint, APK build). The Visual QA run for `e44613b` was red on emulator-infra instability (adb daemon connect errors, GLES buffer errors) plus the known flaky `CairnShareAndResourceImportInstrumentationTest#inAppCaptureFromQuickActionsAndIdempotentReimport`; nightly API 34/35 matrix red on emulator-under-load timeouts.
+- `CairnShareAndResourceImportInstrumentationTest` waits for the text "Review Staged Import" with a 6 s window in two places; under load the review dialog transition can lag, causing `still not satisfied after 6000 ms`. Widened those two waits to 20 s (commit `c6fe3a3`, EL-084), matching the existing 20 s window used for the subsequent "Skip duplicate" assertion.
+- VERIFIED still requires a green Visual QA run on the final tree; do not mark EXT-T6/EXT-T11 VERIFIED until then.
