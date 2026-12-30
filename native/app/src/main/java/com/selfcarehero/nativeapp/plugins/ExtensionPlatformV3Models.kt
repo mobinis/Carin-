@@ -45,6 +45,8 @@ data class ExtensionPackageV3(
     val collections: List<WorkspaceCollectionSchema> = emptyList(),
     val variables: List<WorkspaceVariableDef> = emptyList(),
     val workflows: List<WorkspaceWorkflowDef> = emptyList(),
+    /** I-spec §2: declared `developmentModule` block for kind == "development_module". */
+    val developmentModule: DevelopmentModuleSpec? = null,
     val packageSha256: String = ""
 )
 

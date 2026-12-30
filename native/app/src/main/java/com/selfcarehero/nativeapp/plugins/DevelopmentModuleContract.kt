@@ -26,6 +26,15 @@ object DevelopmentModuleContract {
     const val MAX_PREREQUISITES = 16
     /** Maximum number of canonical data refs (vault/plan/learn) per module. */
     const val MAX_CANONICAL_REFS = 32
+    /** Maximum number of subdomains a development module may declare (I-spec §2 caps). */
+    const val MAX_SUBDOMAINS = 12
+    /** Maximum number of skills a development module may declare (I-spec §2 caps). */
+    const val MAX_SKILLS = 48
+    /** Maximum number of milestones a development module may declare (I-spec §2 caps). */
+    const val MAX_MILESTONES = 24
+
+    /** Module-level visibility values (I-spec §2 Settings). */
+    val ALLOWED_MODULE_VISIBILITY = setOf("active", "hidden", "pinned", "paused", "archived")
 
     /** Evidence tier ordering: unassessed records must never be counted as completed. */
     enum class EvidenceTier(val id: String, val countsAsCompleted: Boolean) {
@@ -156,6 +165,105 @@ object DevelopmentModuleContract {
                 if (ref.contains(":") && surface !in ALLOWED_CANONICAL_REF_SURFACES) {
                     err("References", "Unknown canonical reference surface '$surface' in ref '$ref'.",
                         "Use one of: ${ALLOWED_CANONICAL_REF_SURFACES.joinToString(", ")}, or remove the reference.")
+                }
+            }
+        }
+
+        // PDM-T1 completion: the declared `developmentModule` block (I-spec §2).
+        val spec = pkg.developmentModule
+        if (pkg.kind == "development_module" && spec == null) {
+            err("DevelopmentModule", "Development module kind requires a 'developmentModule' block.",
+                "Add a developmentModule block to the package manifest.")
+        }
+        if (spec != null && pkg.kind != "development_module") {
+            err("Kind", "The 'developmentModule' block is only allowed for kind 'development_module'.",
+                "Remove the developmentModule block or set kind to 'development_module'.")
+        }
+        if (spec != null) {
+            if (spec.name.isBlank()) {
+                err("DevelopmentModule", "DevelopmentModule.name is required.", "Set a human-facing module name.")
+            }
+            if (spec.iconName.isBlank()) {
+                err("DevelopmentModule", "DevelopmentModule.iconName is required.", "Set a host icon set id.")
+            }
+            if (spec.accentCategory.isBlank()) {
+                err("DevelopmentModule", "DevelopmentModule.accentCategory is required.", "Set a host palette key.")
+            }
+            if (spec.landingScreenId.isBlank()) {
+                err("DevelopmentModule", "DevelopmentModule.landingScreenId is required.", "Set a landing screen id.")
+            }
+            val screenIds = pkg.screens.map { it.id }.toSet()
+            if (spec.landingScreenId !in screenIds) {
+                err("DevelopmentModule", "landingScreenId '${spec.landingScreenId}' does not reference a declared screen.",
+                    "Point landingScreenId at a declared screen id.")
+            }
+            if (spec.visibility !in ALLOWED_MODULE_VISIBILITY) {
+                err("DevelopmentModule", "Unknown visibility '${spec.visibility}'.",
+                    "Use one of: ${ALLOWED_MODULE_VISIBILITY.joinToString(", ")}.")
+            }
+            if (spec.subdomains.size > MAX_SUBDOMAINS) {
+                err("Subdomains", "Too many subdomains (${spec.subdomains.size} > $MAX_SUBDOMAINS).",
+                    "Reduce subdomains or split the module.")
+            }
+            if (spec.skills.size > MAX_SKILLS) {
+                err("Skills", "Too many skills (${spec.skills.size} > $MAX_SKILLS).",
+                    "Reduce skills or split the module.")
+            }
+            if (spec.milestones.size > MAX_MILESTONES) {
+                err("Milestones", "Too many milestones (${spec.milestones.size} > $MAX_MILESTONES).",
+                    "Reduce milestones or split the module.")
+            }
+            val skillIds = spec.skills.map { it.id }
+            if (skillIds.size != skillIds.distinct().size) {
+                err("Skills", "Duplicate skill ids.", "Skill ids must be unique.")
+            }
+            val milestoneIds = spec.milestones.map { it.id }
+            if (milestoneIds.size != milestoneIds.distinct().size) {
+                err("Milestones", "Duplicate milestone ids.", "Milestone ids must be unique.")
+            }
+            val subdomainIds = spec.subdomains.map { it.id }
+            if (subdomainIds.size != subdomainIds.distinct().size) {
+                err("Subdomains", "Duplicate subdomain ids.", "Subdomain ids must be unique.")
+            }
+            val skillIdSet = skillIds.toSet()
+            val milestoneIdSet = milestoneIds.toSet()
+            val knownIds = skillIdSet + milestoneIdSet
+            spec.subdomains.forEach { sub ->
+                sub.skillIds.forEach { s ->
+                    if (s !in skillIdSet) {
+                        err("Subdomains", "Unknown skill '$s' referenced by subdomain '${sub.id}'.",
+                            "Reference a declared skill id.")
+                    }
+                }
+            }
+            spec.milestones.forEach { m ->
+                m.requiredSkillIds.forEach { s ->
+                    if (s !in skillIdSet) {
+                        err("Milestones", "Unknown skill '$s' required by milestone '${m.id}'.",
+                            "Reference a declared skill id.")
+                    }
+                }
+            }
+            val seenPrereqTargets = mutableSetOf<String>()
+            spec.prerequisites.forEach { p ->
+                if (p.skillId == null && p.milestoneId == null) {
+                    err("Prerequisites", "A prerequisite entry must declare skillId or milestoneId.",
+                        "Declare exactly one target.")
+                }
+                if (p.skillId != null && p.milestoneId != null) {
+                    err("Prerequisites", "A prerequisite entry must declare skillId or milestoneId, not both.",
+                        "Declare exactly one target.")
+                }
+                val target = p.skillId ?: p.milestoneId
+                if (target != null) {
+                    if (target !in knownIds) {
+                        err("Prerequisites", "Unknown prerequisite target '$target'.",
+                            "Use a declared skill or milestone id.")
+                    }
+                    if (!seenPrereqTargets.add(target)) {
+                        err("Prerequisites", "Duplicate prerequisite target '$target'.",
+                            "Remove duplicate prerequisite entries.")
+                    }
                 }
             }
         }
