@@ -77,8 +77,27 @@ enum class GlobalSearchActionKind(val id: String) {
     QUICK_ADD_TASK("quick_add_task"),
     OPEN_RESOURCE_CAPTURE("open_resource_capture"),
     OPEN_VAULT_RESOURCES("open_vault_resources"),
-    OPEN_VAULT_INBOX("open_vault_inbox")
+    OPEN_VAULT_INBOX("open_vault_inbox"),
+    /** PDM-T4/EXT-T9: open an opt-in indexed development module in You → Develop. */
+    OPEN_DEV_MODULE("open_dev_module")
 }
+
+/**
+ * Read-only projection of an installed development module for opt-in local
+ * search. Only modules whose manifest sets `searchIndexed = true` and that are
+ * not hidden are ever matched; archived modules appear only when archived
+ * results are requested.
+ */
+data class GlobalSearchDevelopmentModule(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val keywords: String = "",
+    val searchIndexed: Boolean = false,
+    val hidden: Boolean = false,
+    val archived: Boolean = false,
+    val enabled: Boolean = true
+)
 
 data class GlobalSearchResult(
     val id: String,
@@ -157,14 +176,16 @@ object GlobalSearchEngine {
         selectedFilter: GlobalSearchFilterCategory = GlobalSearchFilterCategory.ALL,
         journalRecords: List<JournalHubRecord> = emptyList(),
         isUnlocked: Boolean = false,
-        maxResults: Int = 80
+        maxResults: Int = 80,
+        developmentModules: List<GlobalSearchDevelopmentModule> = emptyList()
     ): GlobalSearchResponse = searchWithFilters(
         state = state,
         query = query,
         selectedFilter = selectedFilter,
         journalRecords = journalRecords,
         isUnlocked = isUnlocked,
-        maxResults = maxResults
+        maxResults = maxResults,
+        developmentModules = developmentModules
     )
 
     fun searchWithFilters(
@@ -178,7 +199,8 @@ object GlobalSearchEngine {
         todayIso: String = DateTimeUtils.todayStr(),
         journalRecords: List<JournalHubRecord> = emptyList(),
         isUnlocked: Boolean = false,
-        maxResults: Int = 80
+        maxResults: Int = 80,
+        developmentModules: List<GlobalSearchDevelopmentModule> = emptyList()
     ): GlobalSearchResponse {
         val trimmedQuery = query.trim()
         val journalLocked = state.pinLockEnabled && state.lockJournal && !isUnlocked
@@ -1257,6 +1279,32 @@ object GlobalSearchEngine {
                 targetId = routine.id,
                 statusBucketOverride = if (isCompleted) "completed" else "open",
                 dateIso = routine.lastCompletedDate.takeIf { it.isNotBlank() }
+            )
+        }
+
+        // 10. Development Modules — strictly opt-in (searchIndexed=true), hidden excluded,
+        // archived only when archived results are explicitly included.
+        developmentModules.forEach { module ->
+            if (!module.searchIndexed || module.hidden) return@forEach
+            if (module.archived && !effectiveIncludeArchived) return@forEach
+            val statusBadge = when {
+                module.archived -> "Archived"
+                !module.enabled -> "Paused"
+                else -> "Active"
+            }
+            consider(
+                id = "devmod_${module.id}",
+                category = GlobalSearchFilterCategory.LEARNING,
+                typeLabel = "Development Module",
+                title = module.name,
+                subtitle = module.description,
+                badge = statusBadge,
+                categoryKey = "deep-work",
+                keywords = "development module ${module.keywords}".trim(),
+                activeTieBreak = if (module.archived) 40 else 145,
+                actionKind = GlobalSearchActionKind.OPEN_DEV_MODULE,
+                targetId = module.id,
+                statusBucketOverride = if (module.archived) "archived" else "open"
             )
         }
 

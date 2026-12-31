@@ -1223,6 +1223,10 @@ internal fun SanctuaryAppRoot(
                                 viewModel.requestVaultSection(VaultSection.INBOX.id)
                                 navigateTo(SanctuaryRoute.VAULT)
                             }
+                            GlobalSearchActionKind.OPEN_DEV_MODULE -> {
+                                viewModel.requestYouSection("development")
+                                navigateTo(SanctuaryRoute.YOU)
+                            }
                         }
                     }
                 )

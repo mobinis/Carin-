@@ -10,6 +10,20 @@ import kotlinx.serialization.Serializable
  * Parameter order note: required (no-default) parameters precede defaulted
  * ones because kotlinx.serialization requires the primary constructor order.
  */
+/**
+ * Module-owned layout keys persisted in the module's namespaced runtime-state
+ * variables (D-PDM-4). Shared by the Develop controller and read-only views
+ * such as the opt-in search index so the key names cannot drift.
+ */
+object DevelopmentModuleLayout {
+    const val KIND = "development_module"
+    const val KEY_PINNED = "module_pinned"
+    const val KEY_HIDDEN = "module_hidden"
+    const val KEY_ARCHIVED = "module_archived"
+    const val KEY_ORDER = "module_order"
+    const val DEEP_LINK_PREFIX = "plugin://"
+}
+
 @Serializable
 data class DevelopmentModuleSpec(
     /** Human-facing module name (required). */

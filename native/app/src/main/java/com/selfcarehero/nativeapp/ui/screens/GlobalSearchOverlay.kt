@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -58,14 +59,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleSearchIndex
 import com.selfcarehero.nativeapp.domain.GlobalSearchActionKind
 import com.selfcarehero.nativeapp.domain.GlobalSearchDateFilter
+import com.selfcarehero.nativeapp.domain.GlobalSearchDevelopmentModule
 import com.selfcarehero.nativeapp.domain.GlobalSearchEngine
 import com.selfcarehero.nativeapp.domain.GlobalSearchFilterCategory
 import com.selfcarehero.nativeapp.domain.GlobalSearchResult
 import com.selfcarehero.nativeapp.domain.GlobalSearchStatusFilter
 import com.selfcarehero.nativeapp.domain.GlobalSearchSuggestion
 import com.selfcarehero.nativeapp.domain.GlobalSearchWorkspaceFilter
+import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
@@ -111,6 +115,15 @@ fun GlobalSearchOverlay(
     var resourceFiltersExpanded by rememberSaveable { mutableStateOf(false) }
     var resourceQuickFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var isDebouncing by remember { mutableStateOf(false) }
+    val searchContext = LocalContext.current
+    var searchableDevelopmentModules by remember {
+        mutableStateOf<List<GlobalSearchDevelopmentModule>>(emptyList())
+    }
+    LaunchedEffect(searchContext) {
+        searchableDevelopmentModules = runCatching {
+            DevelopmentModuleSearchIndex.load(ExtensionPlatformV3Store(searchContext.filesDir))
+        }.getOrDefault(emptyList())
+    }
 
     val selectedFilter = GlobalSearchFilterCategory.entries.firstOrNull { it.id == selectedFilterId }
         ?: GlobalSearchFilterCategory.ALL
@@ -154,7 +167,8 @@ fun GlobalSearchOverlay(
         selectedFilter,
         selectedWorkspace,
         selectedStatus,
-        selectedDateFilter
+        selectedDateFilter,
+        searchableDevelopmentModules
     ) {
         GlobalSearchEngine.searchWithFilters(
             state = appState,
@@ -166,7 +180,8 @@ fun GlobalSearchOverlay(
             selectedStatus = selectedStatus,
             selectedDateFilter = selectedDateFilter,
             includeArchived = selectedStatus == GlobalSearchStatusFilter.ARCHIVED,
-            maxResults = 80
+            maxResults = 80,
+            developmentModules = searchableDevelopmentModules
         )
     }
     val response = remember(rawResponse, resourceQuickFilter) {

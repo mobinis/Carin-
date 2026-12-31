@@ -444,11 +444,11 @@ class DevelopmentModulesController(
         }
 
     private companion object {
-        const val KIND_DEVELOPMENT_MODULE = "development_module"
-        const val KEY_PINNED = "module_pinned"
-        const val KEY_HIDDEN = "module_hidden"
-        const val KEY_ARCHIVED = "module_archived"
-        const val KEY_ORDER = "module_order"
+        const val KIND_DEVELOPMENT_MODULE = com.selfcarehero.nativeapp.plugins.DevelopmentModuleLayout.KIND
+        const val KEY_PINNED = com.selfcarehero.nativeapp.plugins.DevelopmentModuleLayout.KEY_PINNED
+        const val KEY_HIDDEN = com.selfcarehero.nativeapp.plugins.DevelopmentModuleLayout.KEY_HIDDEN
+        const val KEY_ARCHIVED = com.selfcarehero.nativeapp.plugins.DevelopmentModuleLayout.KEY_ARCHIVED
+        const val KEY_ORDER = com.selfcarehero.nativeapp.plugins.DevelopmentModuleLayout.KEY_ORDER
         const val MAX_PLUGIN_ID_LENGTH = 64
         const val MAX_SLUG_LENGTH = 48
     }

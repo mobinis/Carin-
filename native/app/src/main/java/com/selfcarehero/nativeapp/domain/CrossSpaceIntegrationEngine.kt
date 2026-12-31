@@ -181,7 +181,8 @@ object CrossSpaceIntegrationEngine {
         GlobalSearchActionKind.OPEN_MONEY_TAB,
         GlobalSearchActionKind.OPEN_MONEY_VENTURE,
         GlobalSearchActionKind.OPEN_REFLECT,
-        GlobalSearchActionKind.OPEN_YOU_CARE -> SpaceOwner.YOU
+        GlobalSearchActionKind.OPEN_YOU_CARE,
+        GlobalSearchActionKind.OPEN_DEV_MODULE -> SpaceOwner.YOU
     }
 
     /**
