@@ -827,7 +827,8 @@ object YouSanctuaryStudioEngine {
     fun buildGrowthEvidenceSummary(
         state: AppState,
         isUnlocked: Boolean,
-        todayStr: String = DateTimeUtils.todayStr()
+        todayStr: String = DateTimeUtils.todayStr(),
+        developmentModuleIds: Set<String> = emptySet()
     ): YouGrowthEvidenceSummary {
         val persisted = readEvidenceState(state)
         val dismissed = persisted.dismissedEvidenceIds.toSet()
@@ -961,10 +962,12 @@ object YouSanctuaryStudioEngine {
                 "journal" -> if (isJournalLocked) true else state.jr.any { it.id == ref.sourceId }
                 "goal" -> state.roadmapGoals.any { it.id == ref.sourceId && it.status != "archived" } ||
                     state.connectedGoals.orEmpty().any { it.id == ref.sourceId && it.status != "archived" }
+                "development_module" -> ref.sourceId in developmentModuleIds
                 else -> false
             }
             val sourceLabel = when {
                 ref.sourceType == "journal" && isJournalLocked -> "Private journal source (locked)"
+                ref.sourceType == "development_module" && exists -> "Development module record linked"
                 exists -> "${ref.sourceType.replaceFirstChar { it.uppercase() }} record linked"
                 else -> "Source record unavailable (deleted or archived)"
             }
