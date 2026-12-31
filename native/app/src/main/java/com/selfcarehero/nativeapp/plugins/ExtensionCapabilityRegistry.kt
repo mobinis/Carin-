@@ -57,7 +57,10 @@ object ExtensionCapabilityRegistry {
         CanonicalCapability("cairn.write.vault_notes", "Append Vault Notes", isWrite = true, riskLevel = "moderate"),
         CanonicalCapability("cairn.evidence.emit", "Emit Practice Evidence", isWrite = true, riskLevel = "moderate"),
         CanonicalCapability("cairn.ai.scoped_prompt", "Scoped AI Prompt (gateway-gated)", isWrite = true, riskLevel = "moderate"),
-        CanonicalCapability("cairn.read.vault_tagged", "Read Tag-Scoped Vault Notes")
+        CanonicalCapability("cairn.read.vault_tagged", "Read Tag-Scoped Vault Notes"),
+        // PDM-T4/EXT-T9: scoped reads for module records and vault resources (opt-in grants).
+        CanonicalCapability("cairn.read.development_modules", "Read Declared Development Module Records"),
+        CanonicalCapability("cairn.read.vault_resources", "Read Vault Resources (capped projection)")
     )
 
     val canonicalIds: Set<String> = CANONICAL_CAPABILITIES.map { it.id }.toSet()

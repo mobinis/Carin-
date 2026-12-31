@@ -78,6 +78,23 @@ class ExtensionCapabilityRegistryTest {
         assertFalse(ExtensionCapabilityRegistry.isDenied("cairn.storage"))
         assertFalse(ExtensionCapabilityRegistry.isDenied("plugin.storage"))
         assertFalse(ExtensionCapabilityRegistry.isDenied("cairn.read.goals"))
+        // PDM-T4/EXT-T9 scoped reads are canonical and still deny-by-default without a grant.
+        assertEquals(
+            "cairn.read.development_modules",
+            ExtensionCapabilityRegistry.canonicalIdForLegacy("cairn.read.development_modules")
+        )
+        assertEquals(
+            "cairn.read.vault_resources",
+            ExtensionCapabilityRegistry.canonicalIdForLegacy("cairn.read.vault_resources")
+        )
+        assertFalse(ExtensionCapabilityRegistry.grantsCover(emptySet(), "cairn.read.development_modules"))
+        assertFalse(ExtensionCapabilityRegistry.grantsCover(setOf("cairn.read.learning"), "cairn.read.development_modules"))
+        assertTrue(
+            ExtensionCapabilityRegistry.grantsCover(
+                setOf("cairn.read.development_modules"),
+                "cairn.read.development_modules"
+            )
+        )
     }
 
     @Test

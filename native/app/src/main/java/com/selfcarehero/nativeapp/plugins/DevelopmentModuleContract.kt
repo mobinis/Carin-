@@ -16,6 +16,9 @@ object DevelopmentModuleContract {
     /** Every development module id must be namespaced with this prefix. */
     const val DEVMOD_ID_PREFIX = "devmod_"
 
+    /** Scoped capability id required for module records to be visible to AI (PDM-T4/T5). */
+    const val AI_SCOPE_CAPABILITY = "cairn.read.development_modules"
+
     /** Maximum number of sections a module may declare. */
     const val MAX_SECTIONS = 24
     /** Maximum number of activities (lessons/exercises/practices) per module. */
@@ -211,6 +214,11 @@ object DevelopmentModuleContract {
             if (spec.visibility !in ALLOWED_MODULE_VISIBILITY) {
                 err("DevelopmentModule", "Unknown visibility '${spec.visibility}'.",
                     "Use one of: ${ALLOWED_MODULE_VISIBILITY.joinToString(", ")}.")
+            }
+            // PDM-T4/PDM-T5: AI access is opt-in and must be declared as a scoped capability.
+            if (spec.aiAccess && AI_SCOPE_CAPABILITY !in pkg.requestedCapabilities) {
+                err("Privacy", "aiAccess=true requires the '$AI_SCOPE_CAPABILITY' capability.",
+                    "Add '$AI_SCOPE_CAPABILITY' to requestedCapabilities or set aiAccess=false.")
             }
             if (spec.subdomains.size > MAX_SUBDOMAINS) {
                 err("Subdomains", "Too many subdomains (${spec.subdomains.size} > $MAX_SUBDOMAINS).",

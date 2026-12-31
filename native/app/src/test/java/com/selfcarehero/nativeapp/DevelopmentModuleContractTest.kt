@@ -61,6 +61,26 @@ class DevelopmentModuleContractTest {
     }
 
     @Test
+    fun aiAccessRequiresScopedReadCapability() {
+        val noCap = DevelopmentModuleContract.validate(
+            baseModule().copy(developmentModule = baseSpec().copy(aiAccess = true))
+        )
+        assertFalse(noCap.valid)
+        assertTrue("Privacy" in locations(noCap))
+        val withCap = DevelopmentModuleContract.validate(
+            baseModule().copy(
+                requestedCapabilities = listOf(
+                    "cairn.storage",
+                    "cairn.evidence.emit",
+                    DevelopmentModuleContract.AI_SCOPE_CAPABILITY
+                ),
+                developmentModule = baseSpec().copy(aiAccess = true)
+            )
+        )
+        assertTrue("explicit scoped grant must validate: ${withCap.issues}", withCap.valid)
+    }
+
+    @Test
     fun vaultNotesRequiresEvidenceEmit() {
         val report = DevelopmentModuleContract.validate(
             baseModule().copy(requestedCapabilities = listOf("cairn.storage", "cairn.write.vault_notes"))
