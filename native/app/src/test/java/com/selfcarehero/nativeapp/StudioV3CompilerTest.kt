@@ -32,6 +32,9 @@ class StudioV3CompilerTest {
         assertFalse(compiled.extensionPackage.requestedCapabilities.any { it.startsWith("plugin.") })
         assertTrue(compiled.report.valid)
         assertNotNull(compiled.report.packageSha256)
+        // The clean template is expected to be warning-free (valid placements,
+        // known capabilities, valid input stateKeys); the warning paths are
+        // pinned by the unknown/denied capability and invalid placement tests.
     }
 
     @Test

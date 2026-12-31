@@ -74,14 +74,14 @@ class ExtT12AdversarialMigrationPerfTest {
             grantedCapabilities = setOf("plugin.storage"),
             requiredCapability = "plugin.storage"
         )
-        assertTrue(beforeRevoke.first)
+        assertTrue(beforeRevoke)
         val revokedPkg = pkg.copy(requestedCapabilities = emptyList())
         val afterRevoke = PluginWorkspacePermissionBroker.isAuthorized(
             pkg = revokedPkg,
             grantedCapabilities = setOf("plugin.storage"),
             requiredCapability = "plugin.storage"
         )
-        assertFalse(afterRevoke.first)
+        assertFalse(afterRevoke)
     }
 
     @Test
@@ -97,13 +97,14 @@ class ExtT12AdversarialMigrationPerfTest {
             pluginId = "org.cairn.t12",
             name = "T12",
             description = "EXT-T12 fixture",
+            versionCode = 10,
             requestedCapabilities = listOf("cairn.storage")
         )
         val installed = store.stageAndActivate(good, listOf("cairn.storage"))
         assertTrue(installed.isSuccess)
-        val newer = good.copy(version = "2.0.0", versionCode = 20000)
+        val newer = good.copy(version = "2.0.0", versionCode = 20)
         assertTrue(store.stageAndActivate(newer, listOf("cairn.storage")).isSuccess)
-        val older = good.copy(version = "1.0.0", versionCode = 1)
+        val older = good.copy(version = "0.5.0", versionCode = 5)
         val downgrade = store.stageAndActivate(older, listOf("cairn.storage"))
         assertTrue(downgrade.isFailure)
         assertTrue(
@@ -126,10 +127,12 @@ class ExtT12AdversarialMigrationPerfTest {
         val dir = tempDir()
         val store = StudioDraftStore(dir)
         val project = StudioBlueprintEngine.templates().first().project
-        assertTrue(store.save(project).isSuccess)
-        val draftFile = File(File(dir, "cairn_extensions_v3/drafts"), "${project.id}.json")
+        val saveResult = store.save(project)
+        assertTrue(saveResult.isSuccess)
+        val summary = saveResult.getOrThrow()
+        val draftFile = File(File(dir, "cairn_extensions_v3/drafts"), summary.id + ".json")
         draftFile.writeText("not json at all")
-        assertNull(store.load(project.id))
+        assertNull(store.load(summary.id))
         assertTrue(store.list().isEmpty())
     }
 
