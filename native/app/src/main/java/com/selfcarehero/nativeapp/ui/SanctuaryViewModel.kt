@@ -651,6 +651,11 @@ class SanctuaryViewModel(
             com.selfcarehero.nativeapp.plugins.studio.StudioDraftStore(getApplication<Application>().filesDir)
         }
 
+    val crossSpaceEdgeStore: com.selfcarehero.nativeapp.domain.CrossSpaceEdgeStore
+        by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            com.selfcarehero.nativeapp.domain.CrossSpaceEdgeStore(getApplication<Application>().filesDir)
+        }
+
     internal val _extensionV3Registry =
         MutableStateFlow<List<com.selfcarehero.nativeapp.plugins.InstalledExtensionV3>>(emptyList())
     val extensionV3Registry:

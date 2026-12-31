@@ -172,6 +172,12 @@ Remaining verification gaps (require CI or external environment):
 - **Remaining gaps (honestly unverified):** kill-loop crash isolation, device-profile timing budgets (startup/frame/render/memory/DB ops for 10 active extensions), and workflow-level adversarial corpus (ZIPs/manifests/module content) beyond the deterministic malformed-JSON/draft cases.
 - **CI status (2026-12-31):** EXT-T12 slice verified green on commit `148f2d5` (Repository Checks `52933949568`; Native Android APK `52933949625`; Visual QA `52933949564` incl. 1390 JVM unit tests + Android Lint, debug APK, instrumentation test APK, Visual QA Lab, API 31 Emulator Instrumentation). Earlier `079cce3` failed one unrelated flaky Robolectric assertion (`MoneyPillarUiRobolectricTest.kt:197`, `N-BUG-53`), which passed on `5669bc7` and `148f2d5`.
 
+## 11. PDM-T4 Cross-Space Edge Store Slice (`2026-12-31`)
+
+- **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
+- **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor only (no UI flow/behavior change yet).
+- **Remaining gaps:** no UI flow to create/delete/list edges from Plan/Vault/Learn/Module surfaces; no backup/restore inclusion for the edge-store file; no instrumentation test; CI verification pending for this slice.
+
 ## 10. Known Flaky Robolectric Test (`N-BUG-53`, opened 2026-12-31)
 
 - **Observed:** `MoneyPillarUiRobolectricTest.primaryAndSecondaryNavigationOpensAllSectionsAndTogglesPrivacyMask` failed once on CI commit `079cce3` (Visual QA run `52933387547`, job `163881456197`) at `MoneyPillarUiRobolectricTest.kt:197` — `onNodeWithText("Ventures & Models").assertIsDisplayed()` — with `AssertionError: Assert failed: The component is not displayed!`. Same test passed on `5669bc7` (run `52925800108`) and `148f2d5` (run `52933949564`); the only changes between were EXT-T12 test file edits and an `isAuthorized` call-style rewrite, so the failure is nondeterministic/unrelated.
