@@ -534,7 +534,8 @@ fun DevelopmentModulesCard(
     onRejectAction: ((String) -> Unit)? = null,
     onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)? = null,
     onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
-    onRemoveCrossSpaceEdge: ((String) -> Unit)? = null
+    onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
+    onAddCrossSpaceEdge: (suspend (String, String, String, String, String) -> Boolean)? = null
 ) {
     val rememberedController = rememberDevelopmentModulesController()
     val activeController = controller ?: rememberedController
@@ -664,6 +665,7 @@ fun DevelopmentModulesCard(
             onRegisterEvidence = onRegisterEvidence,
             onListCrossSpaceEdges = onListCrossSpaceEdges,
             onRemoveCrossSpaceEdge = onRemoveCrossSpaceEdge,
+            onAddCrossSpaceEdge = onAddCrossSpaceEdge,
             onDismiss = { activeController.selectedModuleId = null }
         )
     }
@@ -1075,6 +1077,7 @@ private fun DevelopmentModuleDetailDialog(
     onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)?,
     onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
     onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
+    onAddCrossSpaceEdge: (suspend (String, String, String, String, String) -> Boolean)? = null,
     onDismiss: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
@@ -1119,6 +1122,12 @@ private fun DevelopmentModuleDetailDialog(
         emptyList()
     }
     var crossSpaceEdges by remember { mutableStateOf<List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>>(emptyList()) }
+    var showLinkPicker by remember { mutableStateOf(false) }
+    val linkCandidates = if (appState != null) {
+        com.selfcarehero.nativeapp.domain.CrossSpaceLinkCandidates.fromState(appState)
+    } else {
+        emptyList()
+    }
     LaunchedEffect(moduleId, pendingActions.size, actionMessage) {
         crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", moduleId) ?: emptyList()
     }
@@ -1344,7 +1353,7 @@ private fun DevelopmentModuleDetailDialog(
                                 }
                             }
 
-                            if (crossSpaceEdges.isNotEmpty() || onRemoveCrossSpaceEdge != null) {
+                            if (crossSpaceEdges.isNotEmpty() || onRemoveCrossSpaceEdge != null || onAddCrossSpaceEdge != null) {
                                     SectionHeading("Cross-space links", style.text)
                                     if (crossSpaceEdges.isEmpty()) {
                                         CairnSunkenBox {
@@ -1365,6 +1374,48 @@ private fun DevelopmentModuleDetailDialog(
                                                         }) { Text("Remove") }
                                                     }
                                                 }
+                                            }
+                                        }
+                                    }
+                                    if (onAddCrossSpaceEdge != null) {
+                                        CairnSecondaryButton(onClick = { showLinkPicker = !showLinkPicker }) {
+                                            Text(if (showLinkPicker) "Cancel add link" else "Add link")
+                                        }
+                                        if (showLinkPicker) {
+                                            if (linkCandidates.isEmpty()) {
+                                                CairnSunkenBox {
+                                                    Text("No linkable records found in Plan, Learn or Vault yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                                }
+                                            } else {
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    linkCandidates.forEach { candidate ->
+                                                        CairnSecondaryButton(onClick = {
+                                                            scope.launch {
+                                                                val saved = onAddCrossSpaceEdge(
+                                                                    "dev_module",
+                                                                    moduleId,
+                                                                    candidate.kind.id,
+                                                                    candidate.id,
+                                                                    ""
+                                                                )
+                                                                if (saved) {
+                                                                    crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", moduleId) ?: crossSpaceEdges
+                                                                    showLinkPicker = false
+                                                                }
+                                                            }
+                                                        }) {
+                                                            Text("${candidate.kind.label}: ${candidate.title.take(24)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        }
+                                                    }
+                                                }
+                                                Text(
+                                                    "Picking a record adds a by-id link only. The canonical record is never copied or changed.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = style.text3
+                                                )
                                             }
                                         }
                                     }

@@ -40,6 +40,7 @@ import com.selfcarehero.nativeapp.ui.proposeDevelopmentModuleAction
 import com.selfcarehero.nativeapp.ui.registerDevelopmentModuleEvidence
 import com.selfcarehero.nativeapp.ui.rejectDevelopmentModuleAction
 import com.selfcarehero.nativeapp.ui.adjustCanonicalWorkoutTimerRemaining
+import com.selfcarehero.nativeapp.ui.addCrossSpaceEdge
 import com.selfcarehero.nativeapp.ui.listCrossSpaceEdgesFor
 import com.selfcarehero.nativeapp.ui.removeCrossSpaceEdge
 import com.selfcarehero.nativeapp.ui.clearCanonicalWorkoutTimer
@@ -340,7 +341,10 @@ fun YouHubScreen(
                 onRejectModuleAction = { viewModel.rejectDevelopmentModuleAction(it) },
                 onRegisterModuleEvidence = { viewModel.registerDevelopmentModuleEvidence(it) },
                 onListCrossSpaceEdges = { kind, id -> viewModel.listCrossSpaceEdgesFor(kind, id) },
-                onRemoveCrossSpaceEdge = { edgeId -> viewModel.removeCrossSpaceEdge(edgeId) }
+                onRemoveCrossSpaceEdge = { edgeId -> viewModel.removeCrossSpaceEdge(edgeId) },
+                onAddCrossSpaceEdge = { sourceKind, sourceId, targetKind, targetId, note ->
+                    viewModel.addCrossSpaceEdge(sourceKind, sourceId, targetKind, targetId, note)
+                }
             )
 
             YouSection.MONEY -> youMoneySection(

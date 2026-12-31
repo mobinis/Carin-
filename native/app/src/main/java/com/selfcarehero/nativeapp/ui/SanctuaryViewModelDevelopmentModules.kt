@@ -143,29 +143,28 @@ fun SanctuaryViewModel.registerDevelopmentModuleEvidence(refs: List<GrowthEviden
 fun SanctuaryViewModel.listCrossSpaceEdgesFor(kind: String, id: String): List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord> =
     runCatching { crossSpaceEdgeStore.edgesForEndpoint(kind, id) }.getOrDefault(emptyList())
 
-fun SanctuaryViewModel.addCrossSpaceEdge(
+suspend fun SanctuaryViewModel.addCrossSpaceEdge(
     sourceKind: String,
     sourceId: String,
     targetKind: String,
     targetId: String,
     note: String = ""
-) {
-    viewModelScope.launch(pluginIoDispatcher) {
-        val result = runCatching {
-            crossSpaceEdgeStore.addEdge(
-                sourceKind = sourceKind,
-                sourceId = sourceId,
-                targetKind = targetKind,
-                targetId = targetId,
-                note = note
-            )
-        }.getOrElse { Result.failure(it) }
-        val msg = result.fold(
-            onSuccess = { "Cross-space link saved" },
-            onFailure = { it.message ?: "Could not save link" }
+): Boolean = withContext(pluginIoDispatcher) {
+    val result = runCatching {
+        crossSpaceEdgeStore.addEdge(
+            sourceKind = sourceKind,
+            sourceId = sourceId,
+            targetKind = targetKind,
+            targetId = targetId,
+            note = note
         )
-        withContext(Dispatchers.Main) { showToast(msg) }
-    }
+    }.getOrElse { Result.failure(it) }
+    val msg = result.fold(
+        onSuccess = { "Cross-space link saved" },
+        onFailure = { it.message ?: "Could not save link" }
+    )
+    withContext(Dispatchers.Main) { showToast(msg) }
+    result.isSuccess
 }
 
 fun SanctuaryViewModel.removeCrossSpaceEdge(edgeId: String) {
