@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CaptureRecord
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTask
@@ -43,6 +44,9 @@ class DevelopmentModuleCanonicalLinksTest {
         fieldbookGuides = listOf(FieldbookGuide(id = "fb_1", title = "Speech checklist", archived = true)),
         captureInbox = listOf(CaptureRecord(id = "cap_1", text = "First line of the opener\nSecond line", status = "inbox")),
         sharedTags = listOf(SharedTag(id = "tag_1", name = "speaking")),
+        bookResources = listOf(
+            BookResourceItem(id = "book_1", title = "Atomic Habits", author = "James Clear", category = "Habits", status = "reading")
+        ),
         userSettings = buildJsonObject { put("scorecard_focus", "8") }
     )
 
@@ -100,11 +104,12 @@ class DevelopmentModuleCanonicalLinksTest {
             "ref_vault.note:fb_1",
             "ref_vault.note:cap_1",
             "ref_vault.tag:speaking",
+            "ref_vault.resource:book_1",
             "ref_growth.evidence_source:ev_1",
             "ref_scorecard.key:scorecard_focus"
         )
         val resolved = DevelopmentModuleCanonicalLinks.resolvePackage(pkg, state)
-        assertEquals(9, resolved.size)
+        assertEquals(10, resolved.size)
         assertTrue(resolved.all { it.exists })
 
         val byTitle = resolved.associateBy { it.title }
@@ -114,6 +119,10 @@ class DevelopmentModuleCanonicalLinksTest {
         assertTrue(byTitle.containsKey("Speech checklist"))
         assertTrue(byTitle.containsKey("First line of the opener"))
         assertTrue(byTitle.containsKey("speaking"))
+        assertTrue(byTitle.containsKey("Atomic Habits"))
+        val bookRef = resolved.first { it.title == "Atomic Habits" }
+        assertEquals("Vault resource", bookRef.surfaceLabel)
+        assertEquals("Vault · Books · Reading", bookRef.subtitle)
         assertTrue(byTitle.containsKey("Completed lesson: Structure & Story"))
         assertTrue(byTitle.containsKey("8"))
 
@@ -134,6 +143,7 @@ class DevelopmentModuleCanonicalLinksTest {
             "ref_plan.timeblock:tb_arch",
             "ref_vault.note:nope",
             "ref_vault.tag:unknown_tag",
+            "ref_vault.resource:missing_book",
             "ref_scorecard.key:absent"
         )
         val resolved = DevelopmentModuleCanonicalLinks.resolvePackage(pkg, state)
@@ -145,7 +155,7 @@ class DevelopmentModuleCanonicalLinksTest {
         assertTrue(archivedBlock.archived)
 
         val missing = resolved.filterNot { it.exists }
-        assertEquals(4, missing.size)
+        assertEquals(5, missing.size)
         assertTrue(missing.all { it.title.endsWith("unavailable") })
     }
 

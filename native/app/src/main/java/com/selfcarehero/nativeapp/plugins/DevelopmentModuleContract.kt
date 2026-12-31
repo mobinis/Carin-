@@ -66,7 +66,7 @@ object DevelopmentModuleContract {
     /** Canonical data surfaces a module may reference by id (never by value). */
     val ALLOWED_CANONICAL_REF_SURFACES = setOf(
         "plan.task", "plan.timeblock", "learn.resource", "vault.note", "vault.tag",
-        "growth.evidence_source", "scorecard.key"
+        "vault.resource", "growth.evidence_source", "scorecard.key"
     )
 
     /** Activity kinds a development module may declare. */

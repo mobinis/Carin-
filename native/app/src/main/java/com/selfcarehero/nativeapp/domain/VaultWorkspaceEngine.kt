@@ -217,6 +217,9 @@ object VaultWorkspaceEngine {
         )
     }
 
+    /** Public read-only projection of canonical saved resources (EXT-T9 AI context). */
+    fun savedResources(state: AppState): List<VaultSavedResourceItem> = buildSavedResources(state)
+
     private fun buildInboxSummary(state: AppState): VaultInboxSummary = VaultInboxSummary(
         counts = CaptureInboxEngine.counts(state),
         inboxItems = CaptureInboxEngine.itemsByStatus(state, CaptureStatus.INBOX),

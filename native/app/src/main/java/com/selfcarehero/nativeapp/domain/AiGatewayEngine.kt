@@ -230,6 +230,11 @@ object AiGatewayEngine {
             "Development module summaries (declared structure & counts only)",
             excludedByDefault = true
         ),
+        AiGatewayScopeSpec(
+            VaultResourceAiContext.SCOPE_ID,
+            "Vault saved resources (titles, topics & status only)",
+            excludedByDefault = true
+        ),
         AiGatewayScopeSpec("security_secrets", "Security secrets (never sent)", excludedByDefault = true, alwaysBlocked = true)
     )
 
@@ -241,7 +246,11 @@ object AiGatewayEngine {
             id = "TutorExplanation",
             label = "Tutor & Simpler Explanation",
             description = "Explain a concept simply with a tiny example.",
-            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -252,7 +261,11 @@ object AiGatewayEngine {
             id = "PrerequisiteHelp",
             label = "Prerequisites & Foundations",
             description = "List the foundation ideas to learn first.",
-            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -263,7 +276,11 @@ object AiGatewayEngine {
             id = "SocraticQuestions",
             label = "Socratic Questions",
             description = "Ask guiding questions instead of giving answers.",
-            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -274,7 +291,12 @@ object AiGatewayEngine {
             id = "PracticeScenario",
             label = "Practice & Scenarios",
             description = "Generate a safe practice scenario or drill.",
-            allowedScopes = setOf("learning_notes", "planning", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                "planning",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -285,7 +307,11 @@ object AiGatewayEngine {
             id = "FeedbackOnWork",
             label = "Feedback on Submitted Work",
             description = "Give structured feedback on work you explicitly submit.",
-            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -296,7 +322,11 @@ object AiGatewayEngine {
             id = "ResearchWithSources",
             label = "Resources & Research",
             description = "Suggest research steps and sources to verify yourself.",
-            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = true,
@@ -329,7 +359,12 @@ object AiGatewayEngine {
             id = "PatternHypotheses",
             label = "Pattern Hypotheses",
             description = "Offer tentative patterns with explicit uncertainty labels.",
-            allowedScopes = setOf("learning_notes", "planning", DevelopmentModuleAiContext.SCOPE_ID),
+            allowedScopes = setOf(
+                "learning_notes",
+                "planning",
+                DevelopmentModuleAiContext.SCOPE_ID,
+                VaultResourceAiContext.SCOPE_ID
+            ),
             nonClinicalNotice = true,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -417,7 +452,8 @@ object AiGatewayEngine {
             "finance" to "finance",
             "people" to "private_people",
             "security" to "security_secrets",
-            "devmod" to DevelopmentModuleAiContext.SCOPE_ID
+            "devmod" to DevelopmentModuleAiContext.SCOPE_ID,
+            "vaultres" to VaultResourceAiContext.SCOPE_ID
         )
         if (payload.includedIds.any { id ->
                 val prefix = id.substringBefore(':')
@@ -716,6 +752,7 @@ object AiGatewayEngine {
             )
         }
         out += DevelopmentModuleAiContext.items(developmentModuleContext)
+        out += VaultResourceAiContext.items(state)
         return out
     }
 

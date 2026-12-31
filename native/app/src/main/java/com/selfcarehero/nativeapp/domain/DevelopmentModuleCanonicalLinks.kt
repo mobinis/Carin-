@@ -34,6 +34,7 @@ data class DevelopmentModuleResolvedRef(
             "learn.resource" -> "Learn resource"
             "vault.note" -> "Vault note"
             "vault.tag" -> "Vault tag"
+            "vault.resource" -> "Vault resource"
             "growth.evidence_source" -> "Growth evidence"
             "scorecard.key" -> "Scorecard key"
             else -> ref.surface
@@ -185,6 +186,20 @@ object DevelopmentModuleCanonicalLinks {
                         ref = ref,
                         title = tagName,
                         subtitle = "Vault tag",
+                        exists = true
+                    )
+                }
+            }
+            "vault.resource" -> {
+                val resource = VaultWorkspaceEngine.savedResources(state)
+                    .firstOrNull { it.canonicalId == id || it.id == id }
+                if (resource == null) {
+                    missing(ref, "Vault resource")
+                } else {
+                    DevelopmentModuleResolvedRef(
+                        ref = ref,
+                        title = resource.title,
+                        subtitle = "Vault · ${resource.type.label} · ${resource.statusLabel}",
                         exists = true
                     )
                 }

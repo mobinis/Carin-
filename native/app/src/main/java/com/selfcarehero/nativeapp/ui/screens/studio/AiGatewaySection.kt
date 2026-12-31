@@ -277,7 +277,14 @@ fun AiGatewaySection(
                     if (busy) CairnSecondaryButton(onClick = { viewModel.cancelAiGatewayRequest() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
                     CairnSecondaryButton(
                         onClick = {
-                            val offline = AiGatewayEngine.offlinePrompt(appState, config, taskId, prompt, selectedContextIds)
+                            val offline = AiGatewayEngine.offlinePrompt(
+                                appState,
+                                config,
+                                taskId,
+                                prompt,
+                                selectedContextIds,
+                                developmentModuleSources
+                            )
                             clipboard.setText(AnnotatedString(offline))
                             viewModel.showToast("Offline prompt copied")
                         },
