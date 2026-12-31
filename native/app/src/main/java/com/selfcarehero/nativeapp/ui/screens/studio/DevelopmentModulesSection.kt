@@ -532,7 +532,9 @@ fun DevelopmentModulesCard(
     onProposeAction: ((PendingDevelopmentModuleAction) -> Unit)? = null,
     onApproveAction: ((String) -> Unit)? = null,
     onRejectAction: ((String) -> Unit)? = null,
-    onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)? = null
+    onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)? = null,
+    onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
+    onRemoveCrossSpaceEdge: ((String) -> Unit)? = null
 ) {
     val rememberedController = rememberDevelopmentModulesController()
     val activeController = controller ?: rememberedController
@@ -660,6 +662,8 @@ fun DevelopmentModulesCard(
             onApproveAction = onApproveAction,
             onRejectAction = onRejectAction,
             onRegisterEvidence = onRegisterEvidence,
+            onListCrossSpaceEdges = onListCrossSpaceEdges,
+            onRemoveCrossSpaceEdge = onRemoveCrossSpaceEdge,
             onDismiss = { activeController.selectedModuleId = null }
         )
     }
@@ -1069,6 +1073,8 @@ private fun DevelopmentModuleDetailDialog(
     onApproveAction: ((String) -> Unit)?,
     onRejectAction: ((String) -> Unit)?,
     onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)?,
+    onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
+    onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
@@ -1112,6 +1118,10 @@ private fun DevelopmentModuleDetailDialog(
         )
     } else {
         emptyList()
+    }
+    var crossSpaceEdges by remember { mutableStateOf<List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>>(emptyList()) }
+    LaunchedEffect(moduleId, pendingActions.size, actionMessage) {
+        crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", moduleId) ?: emptyList()
     }
 
     Dialog(
@@ -1336,6 +1346,32 @@ private fun DevelopmentModuleDetailDialog(
                             }
 
                             if (spec.subdomains.isNotEmpty()) {
+                                if (crossSpaceEdges.isNotEmpty() || onRemoveCrossSpaceEdge != null) {
+                                    SectionHeading("Cross-space links", style.text)
+                                    if (crossSpaceEdges.isEmpty()) {
+                                        CairnSunkenBox {
+                                            Text("No cross-space links yet. Links connect this module to Plan/Learn/Vault records by id (never by copied payload).", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                        }
+                                    } else {
+                                        crossSpaceEdges.forEach { edge ->
+                                            CairnSunkenBox {
+                                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text("${edge.sourceKind}:${edge.sourceId} → ${edge.targetKind}:${edge.targetId}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                                                        if (edge.note.isNotBlank()) Text(edge.note, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                                    }
+                                                    if (onRemoveCrossSpaceEdge != null) {
+                                                        CairnSecondaryButton(onClick = {
+                                                            onRemoveCrossSpaceEdge(edge.edgeId)
+                                                            crossSpaceEdges = crossSpaceEdges.filterNot { it.edgeId == edge.edgeId }
+                                                        }) { Text("Remove") }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 SectionHeading("Structure", style.text)
                                 spec.subdomains.forEach { sub ->
                                     CairnSunkenBox {

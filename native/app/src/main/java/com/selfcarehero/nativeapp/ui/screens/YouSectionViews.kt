@@ -457,7 +457,9 @@ fun LazyListScope.youDevelopmentSection(
     onProposeModuleAction: ((com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction) -> Unit)? = null,
     onApproveModuleAction: ((String) -> Unit)? = null,
     onRejectModuleAction: ((String) -> Unit)? = null,
-    onRegisterModuleEvidence: ((List<com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef>) -> Unit)? = null
+    onRegisterModuleEvidence: ((List<com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef>) -> Unit)? = null,
+    onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
+    onRemoveCrossSpaceEdge: ((String) -> Unit)? = null
 ) {
     val dev = snapshot.development
     val wl = dev.wholeLife
@@ -565,7 +567,9 @@ fun LazyListScope.youDevelopmentSection(
             onProposeAction = onProposeModuleAction,
             onApproveAction = onApproveModuleAction,
             onRejectAction = onRejectModuleAction,
-            onRegisterEvidence = onRegisterModuleEvidence
+            onRegisterEvidence = onRegisterModuleEvidence,
+            onListCrossSpaceEdges = onListCrossSpaceEdges,
+            onRemoveCrossSpaceEdge = onRemoveCrossSpaceEdge
         )
     }
 }

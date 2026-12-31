@@ -139,3 +139,38 @@ fun SanctuaryViewModel.registerDevelopmentModuleEvidence(refs: List<GrowthEviden
         }
     }
 }
+
+fun SanctuaryViewModel.listCrossSpaceEdgesFor(kind: String, id: String): List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord> =
+    runCatching { crossSpaceEdgeStore.edgesForEndpoint(kind, id) }.getOrDefault(emptyList())
+
+fun SanctuaryViewModel.addCrossSpaceEdge(
+    sourceKind: String,
+    sourceId: String,
+    targetKind: String,
+    targetId: String,
+    note: String = ""
+) {
+    viewModelScope.launch(pluginIoDispatcher) {
+        val result = runCatching {
+            crossSpaceEdgeStore.addEdge(
+                sourceKind = sourceKind,
+                sourceId = sourceId,
+                targetKind = targetKind,
+                targetId = targetId,
+                note = note
+            )
+        }.getOrElse { Result.failure(it) }
+        val msg = result.fold(
+            onSuccess = { "Cross-space link saved" },
+            onFailure = { it.message ?: "Could not save link" }
+        )
+        withContext(Dispatchers.Main) { showToast(msg) }
+    }
+}
+
+fun SanctuaryViewModel.removeCrossSpaceEdge(edgeId: String) {
+    viewModelScope.launch(pluginIoDispatcher) {
+        val ok = runCatching { crossSpaceEdgeStore.removeEdge(edgeId) }.getOrDefault(false)
+        withContext(Dispatchers.Main) { showToast(if (ok) "Link removed" else "Link not found") }
+    }
+}

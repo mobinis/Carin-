@@ -336,7 +336,9 @@ fun YouHubScreen(
                 onProposeModuleAction = { viewModel.proposeDevelopmentModuleAction(it) },
                 onApproveModuleAction = { viewModel.approveDevelopmentModuleAction(it) },
                 onRejectModuleAction = { viewModel.rejectDevelopmentModuleAction(it) },
-                onRegisterModuleEvidence = { viewModel.registerDevelopmentModuleEvidence(it) }
+                onRegisterModuleEvidence = { viewModel.registerDevelopmentModuleEvidence(it) },
+                onListCrossSpaceEdges = { kind, id -> viewModel.listCrossSpaceEdgesFor(kind, id) },
+                onRemoveCrossSpaceEdge = { edgeId -> viewModel.removeCrossSpaceEdge(edgeId) }
             )
 
             YouSection.MONEY -> youMoneySection(
