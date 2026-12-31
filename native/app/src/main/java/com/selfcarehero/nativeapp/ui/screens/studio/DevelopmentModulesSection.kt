@@ -61,7 +61,9 @@ import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.Dispatchers
@@ -183,12 +185,21 @@ class DevelopmentModulesController(
      * activates via the platform lifecycle. Returns true on success.
      */
     suspend fun createModule(displayName: String, templateId: String): Boolean {
+        return createModule(
+            DevelopmentModuleFactory.BuilderConfig(
+                displayName = displayName,
+                templateId = templateId
+            )
+        )
+    }
+
+    suspend fun createModule(config: DevelopmentModuleFactory.BuilderConfig): Boolean {
         errorMessage = null
         val failure: String? = withContext(Dispatchers.IO) {
             try {
                 val existingIds = store.listInstalled().map { it.pluginId }.toHashSet()
-                val pluginId = allocatePluginId(displayName, existingIds)
-                val pkg = DevelopmentModuleFactory.createPackage(displayName, templateId, pluginId)
+                val pluginId = config.pluginId ?: allocatePluginId(config.displayName, existingIds)
+                val pkg = DevelopmentModuleFactory.createPackage(config.copy(pluginId = pluginId))
                 val validationError = DevelopmentModuleFactory.firstValidationError(pkg)
                 if (validationError != null) {
                     validationError
@@ -788,11 +799,40 @@ private fun DevelopmentModuleRow(
 private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesController) {
     val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var templateId by remember { mutableStateOf(DevelopmentModuleFactory.TEMPLATE_BLANK) }
-    var creating by remember { mutableStateOf(false) }
-    // 0 = configure identity/template, 1 = manifest preview before staged install.
     var step by remember { mutableStateOf(0) }
+    var name by remember { mutableStateOf("") }
+    var focusArea by remember { mutableStateOf("") }
+    var purpose by remember { mutableStateOf("") }
+    var templateId by remember { mutableStateOf(DevelopmentModuleFactory.TEMPLATE_BLANK) }
+    var includeLessons by remember { mutableStateOf(true) }
+    var includeExercises by remember { mutableStateOf(true) }
+    var includeScenarios by remember { mutableStateOf(true) }
+    var includeAssessments by remember { mutableStateOf(true) }
+    var includeRoutines by remember { mutableStateOf(true) }
+    var includePracticeLog by remember { mutableStateOf(true) }
+    var searchIndexed by remember { mutableStateOf(false) }
+    var aiAccess by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+
+    val totalSteps = 8
+    val stepLabels = listOf(
+        "Template", "Identity", "Purpose", "Activities", "Tracking", "Privacy & AI", "Review", "Create"
+    )
+
+    fun config() = DevelopmentModuleFactory.BuilderConfig(
+        displayName = name.trim(),
+        templateId = templateId,
+        purpose = purpose.trim(),
+        focusArea = focusArea.trim(),
+        includeLessons = includeLessons,
+        includeExercises = includeExercises,
+        includeScenarios = includeScenarios,
+        includeAssessments = includeAssessments,
+        includeRoutines = includeRoutines,
+        includePracticeLog = includePracticeLog,
+        searchIndexed = searchIndexed,
+        aiAccess = aiAccess
+    )
 
     Dialog(
         onDismissRequest = { if (!creating) controller.showCreateDialog = false },
@@ -801,7 +841,7 @@ private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesControll
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .widthIn(max = 620.dp)
                 .padding(horizontal = 12.dp, vertical = 20.dp),
             shape = RoundedCornerShape(20.dp),
             color = style.surface,
@@ -815,179 +855,170 @@ private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesControll
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (step == 0) "New Development Module" else "Review module",
+                    text = "New Development Module",
                     style = MaterialTheme.typography.titleLarge,
                     color = style.text
                 )
                 Text(
-                    text = if (step == 0) {
-                        "Choose a starting template. You can rename the module now; its structure is stored on this device and can be extended later."
-                    } else {
-                        "Check the structure before creating. The module stays private on this device."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = style.text2
+                    text = "Step ${step + 1} of $totalSteps · ${stepLabels[step]}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = style.emberText
                 )
-                if (step == 0) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Module name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "Start from a template",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = style.text
-                    )
-                    DevelopmentModuleFactory.templates.forEach { template ->
-                        TemplateOptionRow(
-                            option = template,
-                            selected = templateId == template.id,
-                            onSelect = { templateId = template.id }
-                        )
-                    }
-                    controller.errorMessage?.let { message ->
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.danger
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CairnSecondaryButton(
-                            onClick = { controller.showCreateDialog = false },
-                            enabled = !creating,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Cancel")
-                        }
-                        CairnPrimaryButton(
-                            onClick = {
-                                controller.errorMessage = null
-                                step = 1
-                            },
-                            enabled = name.isNotBlank() && !creating,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Preview")
+                CairnProgressTrack(
+                    progress = ((step + 1).toFloat() / totalSteps.toFloat()),
+                    indicatorColor = style.ember
+                )
+
+                when (step) {
+                    0 -> {
+                        Text("Choose a starting template. You can shape it in the next steps.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        DevelopmentModuleFactory.templates.forEach { template ->
+                            TemplateOptionRow(
+                                option = template,
+                                selected = templateId == template.id,
+                                onSelect = { templateId = template.id }
+                            )
                         }
                     }
-                } else {
-                    val preview = remember(name, templateId) {
-                        DevelopmentModuleFactory.createPackage(
-                            displayName = name.trim(),
-                            templateId = templateId,
-                            pluginId = "devmod_preview"
-                        )
+                    1 -> {
+                        Text("Name the module and the skill area you want to grow.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Module name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = focusArea, onValueChange = { focusArea = it.take(80) }, label = { Text("Focus area (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), supportingText = { Text("Example: presentations, interview confidence, storytelling") })
                     }
-                    val previewSpec = preview.developmentModule
-                    val templateLabel = DevelopmentModuleFactory.templateById(templateId).label
-                    CairnSunkenBox {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = preview.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = style.text
-                            )
-                            Text(
-                                text = "Template: $templateLabel",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.text2
-                            )
-                            previewSpec?.let { spec ->
-                                Text(
-                                    text = "${spec.subdomains.size} subdomains · ${spec.skills.size} skills · ${spec.milestones.size} milestones",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                                if (spec.lessons.isNotEmpty() || spec.exercises.isNotEmpty() ||
-                                    spec.scenarios.isNotEmpty() || spec.assessments.isNotEmpty() ||
-                                    spec.routines.isNotEmpty()
-                                ) {
-                                    Text(
-                                        text = "${spec.lessons.size} lessons · ${spec.exercises.size} exercises · " +
-                                            "${spec.scenarios.size} scenarios · ${spec.assessments.size} self-assessments · " +
-                                            "${spec.routines.size} practice routines",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = style.text2
-                                    )
+                    2 -> {
+                        Text("Describe the purpose. This stays on-device and is shown on the module landing.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        OutlinedTextField(value = purpose, onValueChange = { purpose = it.take(160) }, label = { Text("Purpose (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                        val structure = DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview")).developmentModule
+                        if (structure != null) {
+                            CairnSunkenBox {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Structure from template", style = MaterialTheme.typography.labelLarge, color = style.text)
+                                    Text("${structure.subdomains.size} subdomains · ${structure.skills.size} skills · ${structure.milestones.size} milestones", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                 }
                             }
                         }
                     }
-                    CairnSunkenBox {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Privacy & storage",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = style.text
-                            )
-                            Text(
-                                text = "Stored privately on this device. AI access is off and search indexing is off by default. " +
-                                    "Pausing, hiding or archiving keeps your progress; deleting removes only the module and its private progress, never canonical records it references.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.text2
-                            )
-                            Text(
-                                text = "Requested capabilities: ${preview.requestedCapabilities.joinToString(", ")}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text3
-                            )
+                    3 -> {
+                        Text("Choose which activity types to include. You can keep the template defaults.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        ModuleToggleRow("Lessons", "Reading/teaching blocks with completion.", includeLessons) { includeLessons = it }
+                        ModuleToggleRow("Exercises", "Practice prompts and checks.", includeExercises) { includeExercises = it }
+                        ModuleToggleRow("Scenarios", "Situational choices and feedback.", includeScenarios) { includeScenarios = it }
+                        ModuleToggleRow("Self-assessments", "Reflective rating/check-in items.", includeAssessments) { includeAssessments = it }
+                        ModuleToggleRow("Practice routines", "Repeatable routines you can schedule.", includeRoutines) { includeRoutines = it }
+                    }
+                    4 -> {
+                        Text("Tracking is private and local. No streak pressure or fake scores.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        ModuleToggleRow("Practice log", "Keep a local practice log collection for this module.", includePracticeLog) { includePracticeLog = it }
+                        CairnSunkenBox {
+                            Text("Evidence is recorded only from explicit actions (done lesson, saved reflection, logged practice, approved capture).", style = MaterialTheme.typography.bodySmall, color = style.text2)
                         }
                     }
-                    val previewError = DevelopmentModuleFactory.firstValidationError(preview)
-                    if (previewError != null) {
-                        Text(
-                            text = previewError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.danger
-                        )
+                    5 -> {
+                        Text("Privacy defaults are safe. Nothing is shared and AI access is off unless you enable it.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        ModuleToggleRow("Search indexed (opt-in)", "Allow this module's name/structure to appear in local search.", searchIndexed) { searchIndexed = it }
+                        ModuleToggleRow("AI access (off by default)", "Allow AI to read this module's declared structure/progress only when you grant scope. No private journal/credentials.", aiAccess) { aiAccess = it }
+                        CairnSunkenBox {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Stored privately on this device.", style = MaterialTheme.typography.labelLarge, color = style.text)
+                                Text("Pausing, hiding or archiving keeps progress. Deleting removes only the module and its private progress.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            }
+                        }
                     }
-                    controller.errorMessage?.let { message ->
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.danger
-                        )
+                    6 -> {
+                        val preview = remember(name, templateId, purpose, focusArea, includeLessons, includeExercises, includeScenarios, includeAssessments, includeRoutines, includePracticeLog, searchIndexed, aiAccess) {
+                            DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview"))
+                        }
+                        val spec = preview.developmentModule
+                        Text("Review the manifest before creating.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        CairnSunkenBox {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(preview.name, style = MaterialTheme.typography.titleSmall, color = style.text)
+                                Text("Template: ${DevelopmentModuleFactory.templateById(templateId).label}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                if (spec != null) {
+                                    Text("${spec.subdomains.size} subdomains · ${spec.skills.size} skills · ${spec.milestones.size} milestones", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    Text("${spec.lessons.size} lessons · ${spec.exercises.size} exercises · ${spec.scenarios.size} scenarios · ${spec.assessments.size} self-assessments · ${spec.routines.size} routines", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                }
+                                Text("Search indexed: ${if (searchIndexed) "yes" else "no"} · AI access: ${if (aiAccess) "off until granted" else "off"}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                Text("Capabilities: ${preview.requestedCapabilities.joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                            }
+                        }
+                        val previewError = DevelopmentModuleFactory.firstValidationError(preview)
+                        if (previewError != null) {
+                            Text(previewError, style = MaterialTheme.typography.bodySmall, color = style.danger)
+                        }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CairnSecondaryButton(
-                            onClick = { step = 0 },
-                            enabled = !creating,
+                    7 -> {
+                        val preview = DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview"))
+                        val previewError = DevelopmentModuleFactory.firstValidationError(preview)
+                        Text("Ready to create this module on-device. It will be validated and staged before activation.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        CairnSunkenBox {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(preview.name, style = MaterialTheme.typography.titleSmall, color = style.text)
+                                Text("The module is private, local-first, and removable. Canonical Cairn records are never deleted by module removal.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            }
+                        }
+                        if (previewError != null) {
+                            Text(previewError, style = MaterialTheme.typography.bodySmall, color = style.danger)
+                        }
+                        controller.errorMessage?.let { message ->
+                            Text(message, style = MaterialTheme.typography.bodySmall, color = style.danger)
+                        }
+                    }
+                }
+
+                controller.errorMessage?.takeIf { step != 7 }?.let { message ->
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = style.danger)
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            if (step == 0) controller.showCreateDialog = false else { controller.errorMessage = null; step -= 1 }
+                        },
+                        enabled = !creating,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (step == 0) "Cancel" else "Back") }
+
+                    if (step < 7) {
+                        CairnPrimaryButton(
+                            onClick = { controller.errorMessage = null; step += 1 },
+                            enabled = !creating && (step != 1 || name.isNotBlank()),
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Back")
-                        }
+                        ) { Text(if (step == 6) "Continue" else "Next") }
+                    } else {
+                        val previewError = DevelopmentModuleFactory.firstValidationError(DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview")))
                         CairnPrimaryButton(
                             onClick = {
                                 scope.launch {
                                     creating = true
-                                    val ok = controller.createModule(name, templateId)
+                                    val ok = controller.createModule(config())
                                     creating = false
                                     if (ok) {
-                                        name = ""
-                                        step = 0
                                         controller.showCreateDialog = false
                                     }
                                 }
                             },
-                            enabled = !creating && previewError == null,
+                            enabled = !creating && name.isNotBlank() && previewError == null,
                             loading = creating,
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (creating) "Creating…" else "Create module")
-                        }
+                        ) { Text(if (creating) "Creating…" else "Create module") }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModuleToggleRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val style = LocalSanctuaryStyle.current
+    CairnSunkenBox {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, color = style.text)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = style.text2)
+            }
+            CairnSwitch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }
@@ -1050,6 +1081,7 @@ private fun DevelopmentModuleDetailDialog(
     var renameText by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
+    var detailSection by remember { mutableStateOf("overview") }
 
     LaunchedEffect(moduleId) {
         val loaded = controller.loadPackage(moduleId)

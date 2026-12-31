@@ -131,6 +131,105 @@ object DevelopmentModuleFactory {
         return unstamped.copy(packageSha256 = ExtensionPlatformV3Validator.computePackageSha256(unstamped))
     }
 
+    data class BuilderConfig(
+        val displayName: String,
+        val templateId: String = TEMPLATE_BLANK,
+        val purpose: String = "",
+        val focusArea: String = "",
+        val includeLessons: Boolean = true,
+        val includeExercises: Boolean = true,
+        val includeScenarios: Boolean = true,
+        val includeAssessments: Boolean = true,
+        val includeRoutines: Boolean = true,
+        val includePracticeLog: Boolean = true,
+        val searchIndexed: Boolean = false,
+        val aiAccess: Boolean = false,
+        val pluginId: String? = null,
+        val versionCode: Int = 1
+    )
+
+    fun createPackage(config: BuilderConfig): ExtensionPackageV3 {
+        val template = templateById(config.templateId)
+        val name = config.displayName.trim().ifBlank { "My Development Module" }
+        val resolvedPluginId = config.pluginId?.takeIf { it.isNotBlank() }
+            ?: DevelopmentModuleContract.DEVMOD_ID_PREFIX + slugify(name)
+
+        val structure = structureFor(template.id)
+        val activities = activitiesFor(template.id)
+        val lessons = if (config.includeLessons) activities.lessons else emptyList()
+        val exercises = if (config.includeExercises) activities.exercises else emptyList()
+        val scenarios = if (config.includeScenarios) activities.scenarios else emptyList()
+        val assessments = if (config.includeAssessments) activities.assessments else emptyList()
+        val routines = if (config.includeRoutines) activities.routines else emptyList()
+        val collections = if (config.includePracticeLog && (template.id == TEMPLATE_PRACTICE_TRACKER || template.id == TEMPLATE_PUBLIC_SPEAKING || routines.isNotEmpty())) {
+            listOf(WorkspaceCollectionSchema(id = "practice_log", name = "Practice Log"))
+        } else {
+            emptyList()
+        }
+        val purpose = config.purpose.trim().take(160)
+        val focus = config.focusArea.trim().take(80)
+        val subtitle = when {
+            purpose.isNotBlank() -> purpose
+            focus.isNotBlank() -> "${template.blurb} Focus: $focus"
+            else -> template.blurb
+        }
+        val description = purpose.ifBlank { "Created from the ${template.label} template." }
+
+        val spec = DevelopmentModuleSpec(
+            name = name,
+            description = description,
+            iconName = template.iconName,
+            accentCategory = template.accentCategory,
+            landingScreenId = LANDING_SCREEN_ID,
+            subtitle = subtitle,
+            visibility = "active",
+            aiAccess = config.aiAccess,
+            searchIndexed = config.searchIndexed,
+            subdomains = structure.subdomains,
+            skills = structure.skills,
+            milestones = structure.milestones,
+            prerequisites = emptyList(),
+            lessons = lessons,
+            exercises = exercises,
+            scenarios = scenarios,
+            assessments = assessments,
+            routines = routines
+        )
+
+        val requestedCaps = buildList {
+            add("cairn.storage")
+            add("cairn.evidence.emit")
+            if (routines.isNotEmpty()) add("cairn.write.tasks_timeblocks")
+            if (lessons.isNotEmpty()) add("cairn.write.learning")
+            add("cairn.write.vault_notes")
+            if (config.aiAccess) add("cairn.read.development_modules")
+        }.distinct()
+
+        val unstamped = ExtensionPackageV3(
+            formatVersion = 3,
+            kind = "development_module",
+            pluginId = resolvedPluginId,
+            name = name,
+            description = description,
+            version = "1.0.0",
+            versionCode = config.versionCode,
+            stateTier = "isolated",
+            placements = listOf(PluginPlacementOption.DEDICATED_SCREEN.id),
+            requestedCapabilities = requestedCaps,
+            screens = listOf(
+                WorkspaceScreenDef(
+                    id = LANDING_SCREEN_ID,
+                    title = name,
+                    subtitle = subtitle,
+                    iconName = template.iconName
+                )
+            ),
+            collections = collections,
+            developmentModule = spec
+        )
+        return unstamped.copy(packageSha256 = ExtensionPlatformV3Validator.computePackageSha256(unstamped))
+    }
+
     /** First blocking contract error for [pkg], or null when the module is valid. */
     fun firstValidationError(pkg: ExtensionPackageV3): String? {
         val report = DevelopmentModuleContract.validate(pkg)

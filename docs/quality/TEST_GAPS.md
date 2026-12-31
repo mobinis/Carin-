@@ -172,6 +172,11 @@ Remaining verification gaps (require CI or external environment):
 - **Remaining gaps (honestly unverified):** kill-loop crash isolation, device-profile timing budgets (startup/frame/render/memory/DB ops for 10 active extensions), and workflow-level adversarial corpus (ZIPs/manifests/module content) beyond the deterministic malformed-JSON/draft cases.
 - **CI status (2026-12-31):** EXT-T12 slice verified green on commit `148f2d5` (Repository Checks `52933949568`; Native Android APK `52933949625`; Visual QA `52933949564` incl. 1390 JVM unit tests + Android Lint, debug APK, instrumentation test APK, Visual QA Lab, API 31 Emulator Instrumentation). Earlier `079cce3` failed one unrelated flaky Robolectric assertion (`MoneyPillarUiRobolectricTest.kt:197`, `N-BUG-53`), which passed on `5669bc7` and `148f2d5`.
 
+## 12. PDM-T2 8-step Builder Wizard Slice (`2026-12-31`)
+
+- **Added:** 8-step guided creation wizard in `DevelopmentModulesSection` (Template, Identity, Purpose/Structure, Activities, Tracking, Privacy & AI, Review, Create) backed by `DevelopmentModuleFactory.BuilderConfig` / `createPackage(config)` and controller `createModule(config)`; pure JVM `DevelopmentModuleFactoryConfigTest` covers activity toggles and `aiAccess` capability requirement.
+- **Remaining gaps:** no Robolectric/Compose test for the wizard UI flow itself; no structure/activity editing UI; no instrumentation create-flow test; CI verification pending for this slice.
+
 ## 11. PDM-T4 Cross-Space Edge Store Slice (`2026-12-31`)
 
 - **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
