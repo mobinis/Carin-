@@ -12,18 +12,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.nio.file.Files
 
 /**
  * PDM-T4/EXT-T9: AI context for development modules is opt-in at three
  * independent gates (manifest aiAccess, explicit capability grant, user scope
  * grant), capped, and never carries private module notes.
+ *
+ * Pure JVM test: capability grants, scoped payloads, and the v3 file store do
+ * not require an Android runtime.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class DevelopmentModuleAiContextTest {
 
     private fun showcaseSpec() = DevelopmentModuleFactory.createPackage(
@@ -41,7 +39,7 @@ class DevelopmentModuleAiContextTest {
 
     @Test
     fun sourceProjectionExcludesPrivateNotesAndCountsDeclaredProgress() {
-        val spec = showcaseSpec()
+        val spec = showcaseSpec().copy(aiAccess = true)
         val vars = buildMap {
             put(DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + spec.lessons.first().id, "1")
             put(DevelopmentModuleProgress.KEY_REFLECTION_PREFIX + spec.exercises.first().id, "SECRET_PRIVATE_NOTE")

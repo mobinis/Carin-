@@ -14,9 +14,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.nio.file.Files
 
 /**
@@ -25,9 +22,10 @@ import java.nio.file.Files
  * (not a hidden fixture), records durable progress/history, bridges to Growth
  * Evidence non-destructively, exports/re-imports, and deletes only module-owned
  * data while canonical records remain readable with an honest missing source.
+ *
+ * Pure JVM test: the v3 store, module factory, progress, evidence bridge, and
+ * controller only need java.io/Compose snapshot state, not an Android runtime.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h915dp")
 class DevelopmentModuleAcceptanceTest {
 
     private fun storeWithTempDir(): ExtensionPlatformV3Store {
@@ -60,11 +58,15 @@ class DevelopmentModuleAcceptanceTest {
         assertFalse(spec.aiAccess)
         assertFalse(spec.searchIndexed)
 
+        // I-spec §6: the showcase has four choice exercises (no open reflection).
+        assertTrue(spec.exercises.all { it.kind == "choice" })
+        assertTrue(spec.exercises.none { it.kind == "open_reflection" })
+
         // Progress + append-only history.
         val firstLesson = spec.lessons.first()
         controller.setLessonDone(moduleId, firstLesson.id, true)
-        val reflection = spec.exercises.first { it.kind == "open_reflection" }
-        controller.saveReflection(moduleId, reflection.id, "Private reflection text")
+        val choice = spec.exercises.first()
+        controller.saveReflection(moduleId, choice.id, "Answer note is not a counted reflection")
         val assessment = spec.assessments.first()
         val scaleId = assessment.scales.first().id
         controller.saveAssessment(moduleId, assessment.id, mapOf(scaleId to 3))
@@ -75,7 +77,7 @@ class DevelopmentModuleAcceptanceTest {
         val progress = controller.loadProgress(moduleId)
         val summary = DevelopmentModuleProgress.summarize(spec, progress.variables)
         assertEquals(1, summary.lessonsDone)
-        assertEquals(1, summary.reflectionsSaved)
+        assertEquals(0, summary.reflectionsSaved)
         assertEquals(1, summary.assessmentsCompleted)
         assertEquals(5, summary.practiceReps)
         assertTrue(summary.hasAnyProgress)
