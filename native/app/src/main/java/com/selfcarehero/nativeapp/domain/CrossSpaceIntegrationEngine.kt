@@ -52,7 +52,9 @@ enum class CrossSpaceTargetKind(
     MIND_MAP_NODE("node", SpaceOwner.VAULT, "Knowledge Map Node"),
     JOURNAL_ENTRY("journal", SpaceOwner.YOU, "Reflection"),
     CARE_ROUTINE("care_routine", SpaceOwner.YOU, "Care Routine"),
-    GROWTH_EVIDENCE("growth_evidence", SpaceOwner.YOU, "Growth Evidence");
+    GROWTH_EVIDENCE("growth_evidence", SpaceOwner.YOU, "Growth Evidence"),
+    /** PDM-T4: user-created development module linked by id from other spaces. */
+    DEV_MODULE("dev_module", SpaceOwner.YOU, "Development Module");
 
     companion object {
         fun fromId(raw: String?): CrossSpaceTargetKind? =
@@ -84,6 +86,19 @@ data class CrossSpaceTargetResolution(
 data class CrossSpaceLinkValidation(
     val allowed: Boolean,
     val reason: String
+)
+
+/**
+ * Read-only projection of an installed development module used by the
+ * cross-space resolver. Modules stay owned by the extension store; this is
+ * only the shape the resolver needs for by-id references.
+ */
+data class CrossSpaceDevelopmentModule(
+    val id: String,
+    val name: String,
+    val archived: Boolean = false,
+    val hidden: Boolean = false,
+    val enabled: Boolean = true
 )
 
 data class VaultLinkedDestination(
@@ -179,7 +194,8 @@ object CrossSpaceIntegrationEngine {
         kind: CrossSpaceTargetKind,
         targetId: String,
         journalRecords: List<JournalHubRecord> = emptyList(),
-        isUnlocked: Boolean = false
+        isUnlocked: Boolean = false,
+        developmentModules: List<CrossSpaceDevelopmentModule> = emptyList()
     ): CrossSpaceTargetResolution {
         val cleanId = targetId.trim()
         if (cleanId.isEmpty()) {
@@ -338,6 +354,15 @@ object CrossSpaceIntegrationEngine {
                 val match = summary.entriesByType.values.flatten()
                     .firstOrNull { it.id == cleanId }
                 if (match == null) missing(kind, cleanId) else valid(kind, cleanId, match.title, match.type.label)
+            }
+            CrossSpaceTargetKind.DEV_MODULE -> {
+                val module = developmentModules.firstOrNull { it.id == cleanId }
+                when {
+                    module == null -> missing(kind, cleanId)
+                    module.archived -> archived(kind, cleanId, module.name)
+                    module.hidden -> valid(kind, cleanId, module.name, "Hidden")
+                    else -> valid(kind, cleanId, module.name, if (module.enabled) "Active" else "Paused")
+                }
             }
         }
     }
