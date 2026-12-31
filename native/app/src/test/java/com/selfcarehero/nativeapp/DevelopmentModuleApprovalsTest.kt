@@ -41,7 +41,7 @@ class DevelopmentModuleApprovalsTest {
         assertTrue(before.timeBlocks.isNullOrEmpty())
         assertEquals(1, committed!!.state.timeBlocks.orEmpty().size)
         val block = committed.state.timeBlocks!!.single()
-        assertEquals("tb_devmod_", block.id.take(9))
+        assertTrue(block.id.startsWith("tb_devmod_"))
         assertEquals("Practice · Daily drill", block.title)
         assertEquals(480, block.estimatedDurationMinutes)
         assertEquals("2026-12-31", block.date)
@@ -77,7 +77,7 @@ class DevelopmentModuleApprovalsTest {
 
         val committed = DevelopmentModuleApprovals.commit(proposal, empty, nowMs = 1_700_000_000_123L, todayStr = "2026-12-31")!!
         val item = committed.state.learnedItems!!.single()
-        assertEquals("lrn_devmod_", item.id.take(10))
+        assertTrue(item.id.startsWith("lrn_devmod_"))
         assertEquals("Structure & Story", item.title)
         assertTrue(item.takeaway.startsWith("Open with a promise"))
         assertEquals(moduleName, item.sourceTitle)
@@ -106,7 +106,7 @@ class DevelopmentModuleApprovalsTest {
 
         val committed = DevelopmentModuleApprovals.commit(proposal, AppState(), nowMs = 1_700_000_000_000L, todayStr = "2026-12-31")!!
         val capture = committed.state.captureInbox!!.single()
-        assertEquals("cap_devmod_", capture.id.take(10))
+        assertTrue(capture.id.startsWith("cap_devmod_"))
         assertEquals("My opener", proposal.title)
         assertEquals("Hello everyone, today I want to show one idea.", capture.text)
         assertEquals("development_module", capture.sourceSurface)
