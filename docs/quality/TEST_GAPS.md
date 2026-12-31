@@ -139,3 +139,17 @@ Remaining verification gaps (require CI or external environment):
 - CI run `52443974411` (commit `817150c`) compiled all unit tests but failed **11** at runtime across `CrossSpaceIntegrationEngineTest` (2), `V4CapabilitiesEngineTest` (3), `SecurityHardeningRound2Test` (1), `Phase9HardeningAndAuditTest` (2), `Phase2NavigationAndHomeTest` (1), `NativeIdentityContractTest` (1), `WholeAppPolishContractTest` (1), and `CairnAggressiveWholeAppFuzzAndStressTest` (2). Root-cause fixes landed locally (see `EL-077` / BUG_REGISTER `CI-817150C-*` rows).
 - **Update (`47f38ed`, run `52455300154`):** Cairn Visual QA Lab & Emulator CI completed **success** — JVM unit tests, Android Lint, API 31 instrumentation (84/84), and chaos exploration all green for the round-1+2 fixes. The same-sha Native Android APK run was cancelled (superseded by later pushes; branch concurrency), so the signed R8 release path remains unverified. Local-only status before CI was `PARTIALLY VERIFIED`; these rows are now CI-verified via the Visual QA workflow (see EL-079).
 - **Remaining risk:** source-text contract tests (brand scan, polish scan, Phase9 source assertions) remain brittle to copy/comment edits; any future quoted string containing banned literals in comments will re-trip them by design.
+
+---
+
+## 7. PDM (Development Modules) Verification Status (`2026-12-31`)
+
+- **Verified via CI on landed commits:** PDM-T1 contract profile/tests (`b4292e5`), PDM-T2/T3 first slice card/create/pause/detail (`392d76d`), activity schema JVM unit+lint (`b9449bc`). Pause-label Robolectric race fixed in `b2bd803` (JVM lane green; EL-090).
+- **Implemented locally, CI pending at time of writing (pending push/verification `4edcc76`, `7226eeb`, `1acca30`):** module lifecycle actions (pin/hide/archive/restore/reorder/rename/duplicate/export/delete) + two-step create preview + progress summary card; cross-space `DEV_MODULE` resolver; Growth Evidence bridge + `development_module` source-type handling.
+- **Local static gates on pending tree:** `check_kotlin_syntax.py` 0 traps across 422 Kotlin files; `check_static_quality.py` 0 violations across 261 main / 145 unit / 16 androidTest files; `validate-test-inventory.py` OK (145 unit files, 1353 `@Test`; 16 androidTest files, 84 `@Test`).
+- **Remaining test gaps for PDM tasks:**
+  - No dedicated instrumentation create-flow test for the two-step create dialog or the Manage actions; Robolectric covers controller persistence + card pause/resume only.
+  - No dark-theme / font-scale / reduced-motion instrumentation pass for the module detail/activity players yet.
+  - `DevelopmentModuleActivityCards` interactions (choice answer check, reflection save, assessment save, routine logging) are covered by controller persistence tests, not by per-widget semantics tests.
+  - Plan approvals, Learn links, Vault refs, Home pin card, opt-in Search, and UI caller for the evidence bridge remain unimplemented (PDM-T4).
+  - Import of exported module JSON into the store (re-install round-trip) is validated through `parseAndValidateImportJson`, not yet through a UI import flow.
