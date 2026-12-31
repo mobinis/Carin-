@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.CrossSpaceDevelopmentModule
 import com.selfcarehero.nativeapp.domain.CrossSpaceIntegrationEngine
 import com.selfcarehero.nativeapp.domain.CrossSpaceRefResolutionStatus
@@ -85,5 +86,73 @@ class CrossSpaceDevelopmentModuleResolutionTest {
         assertEquals(CrossSpaceTargetKind.DEV_MODULE, CrossSpaceTargetKind.fromId("dev_module"))
         assertEquals(SpaceOwner.YOU, CrossSpaceTargetKind.DEV_MODULE.owner)
         assertEquals("Development Module", CrossSpaceTargetKind.DEV_MODULE.label)
+    }
+
+    @Test
+    fun linkCreationValidatesModuleAgainstCatalogInEitherDirection() {
+        val state = AppState(connectedTasks = listOf(ConnectedTask(id = "task_1", title = "Prepare talk")))
+        val moduleToTask = CrossSpaceIntegrationEngine.validateCrossSpaceLinkCreation(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.DEV_MODULE,
+            sourceId = "devmod_public_speaking",
+            targetKindRaw = "task",
+            targetId = "task_1",
+            developmentModules = catalog
+        )
+        assertTrue(moduleToTask.allowed)
+
+        val taskToModule = CrossSpaceIntegrationEngine.validateCrossSpaceLinkCreation(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.TASK,
+            sourceId = "task_1",
+            targetKindRaw = "dev_module",
+            targetId = "devmod_public_speaking",
+            developmentModules = catalog
+        )
+        assertTrue(taskToModule.allowed)
+
+        val duplicate = CrossSpaceIntegrationEngine.validateCrossSpaceLinkCreation(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.DEV_MODULE,
+            sourceId = "devmod_public_speaking",
+            targetKindRaw = "task",
+            targetId = "task_1",
+            existingLinks = listOf("task" to "task_1"),
+            developmentModules = catalog
+        )
+        assertFalse(duplicate.allowed)
+    }
+
+    @Test
+    fun linkCreationRejectsMissingOrUncataloguedModule() {
+        val state = AppState(connectedTasks = listOf(ConnectedTask(id = "task_1", title = "Prepare talk")))
+        val missingModule = CrossSpaceIntegrationEngine.validateCrossSpaceLinkCreation(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.DEV_MODULE,
+            sourceId = "devmod_unknown",
+            targetKindRaw = "task",
+            targetId = "task_1",
+            developmentModules = catalog
+        )
+        assertFalse(missingModule.allowed)
+
+        val noCatalog = CrossSpaceIntegrationEngine.validateCrossSpaceLinkCreation(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.DEV_MODULE,
+            sourceId = "devmod_public_speaking",
+            targetKindRaw = "task",
+            targetId = "task_1"
+        )
+        assertFalse(noCatalog.allowed)
+
+        val selfLink = CrossSpaceIntegrationEngine.validateCrossSpaceLinkCreation(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.DEV_MODULE,
+            sourceId = "devmod_public_speaking",
+            targetKindRaw = "dev_module",
+            targetId = "devmod_public_speaking",
+            developmentModules = catalog
+        )
+        assertFalse(selfLink.allowed)
     }
 }

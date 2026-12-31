@@ -41,6 +41,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleApprovals
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleCanonicalLinks
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleEvidenceBridge
+import com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef
+import com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleFactory
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleProgress
@@ -506,7 +513,15 @@ fun rememberDevelopmentModulesController(): DevelopmentModulesController {
 fun DevelopmentModulesCard(
     modifier: Modifier = Modifier,
     /** Test/preview injection point; production callers leave this null. */
-    controller: DevelopmentModulesController? = null
+    controller: DevelopmentModulesController? = null,
+    /** Canonical state used to resolve module by-id links read-only. */
+    appState: AppState? = null,
+    /** Host-owned pending canonical-write proposals from modules. */
+    pendingActions: List<PendingDevelopmentModuleAction> = emptyList(),
+    onProposeAction: ((PendingDevelopmentModuleAction) -> Unit)? = null,
+    onApproveAction: ((String) -> Unit)? = null,
+    onRejectAction: ((String) -> Unit)? = null,
+    onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)? = null
 ) {
     val rememberedController = rememberDevelopmentModulesController()
     val activeController = controller ?: rememberedController
@@ -524,6 +539,14 @@ fun DevelopmentModulesCard(
             icon = CairnIcons.Compass,
             badgeText = if (activeController.entries.isEmpty()) null else "${activeController.entries.size}"
         )
+
+        if (pendingActions.isNotEmpty()) {
+            DevelopmentModulePendingActionsPanel(
+                actions = pendingActions,
+                onApprove = onApproveAction,
+                onReject = onRejectAction
+            )
+        }
 
         val visibleEntries = activeController.visibleEntries
         if (visibleEntries.isEmpty()) {
@@ -620,8 +643,78 @@ fun DevelopmentModulesCard(
         DevelopmentModuleDetailDialog(
             moduleId = moduleId,
             controller = activeController,
+            appState = appState,
+            pendingActions = pendingActions.filter { it.pluginId == moduleId },
+            onProposeAction = onProposeAction,
+            onApproveAction = onApproveAction,
+            onRejectAction = onRejectAction,
+            onRegisterEvidence = onRegisterEvidence,
             onDismiss = { activeController.selectedModuleId = null }
         )
+    }
+}
+
+@Composable
+private fun DevelopmentModulePendingActionsPanel(
+    actions: List<PendingDevelopmentModuleAction>,
+    onApprove: ((String) -> Unit)?,
+    onReject: ((String) -> Unit)?
+) {
+    if (actions.isEmpty()) return
+    val style = LocalSanctuaryStyle.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Pending approvals (${actions.size})",
+            style = MaterialTheme.typography.titleSmall,
+            color = style.text
+        )
+        Text(
+            text = "A module proposed these canonical Cairn records. Nothing is written until you approve; declining leaves Cairn unchanged.",
+            style = MaterialTheme.typography.labelSmall,
+            color = style.text2
+        )
+        actions.forEach { action ->
+            Surface(
+                shape = RoundedCornerShape(style.controlCorner),
+                color = style.warnSoft,
+                border = BorderStroke(1.dp, style.warn),
+                tonalElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = action.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = style.text
+                    )
+                    Text(
+                        text = action.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (onApprove != null) {
+                            CairnPrimaryButton(
+                                onClick = { onApprove(action.actionId) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Approve") }
+                        }
+                        if (onReject != null) {
+                            CairnSecondaryButton(
+                                onClick = { onReject(action.actionId) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Decline") }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -939,6 +1032,12 @@ private fun TemplateOptionRow(
 private fun DevelopmentModuleDetailDialog(
     moduleId: String,
     controller: DevelopmentModulesController,
+    appState: AppState?,
+    pendingActions: List<PendingDevelopmentModuleAction>,
+    onProposeAction: ((PendingDevelopmentModuleAction) -> Unit)?,
+    onApproveAction: ((String) -> Unit)?,
+    onRejectAction: ((String) -> Unit)?,
+    onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)?,
     onDismiss: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
@@ -962,10 +1061,26 @@ private fun DevelopmentModuleDetailDialog(
         }
     }
 
+    LaunchedEffect(pendingActions.map { it.actionId }) {
+        if (pkg != null) {
+            progress = controller.loadProgress(moduleId)
+        }
+    }
+
     val entry = controller.entryById(moduleId)
     val installed = entry?.installed
     val layout = entry?.layout ?: ModuleLayout()
-    val spec = pkg?.developmentModule
+    val currentPkg = pkg
+    val spec = currentPkg?.developmentModule
+    val linkedRefs = if (appState != null && currentPkg != null) {
+        DevelopmentModuleCanonicalLinks.resolveAll(
+            pkg = currentPkg,
+            variables = progress?.variables.orEmpty(),
+            state = appState
+        )
+    } else {
+        emptyList()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1051,6 +1166,60 @@ private fun DevelopmentModuleDetailDialog(
                             CairnTagBadge(text = "${spec?.milestones?.size ?: 0} milestones")
                         }
 
+                        if (pendingActions.isNotEmpty()) {
+                            DevelopmentModulePendingActionsPanel(
+                                actions = pendingActions,
+                                onApprove = onApproveAction,
+                                onReject = onRejectAction
+                            )
+                        }
+
+                        if (linkedRefs.isNotEmpty()) {
+                            SectionHeading("Linked records", style.text)
+                            linkedRefs.forEach { linked ->
+                                CairnSunkenBox {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = linked.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = if (linked.exists) style.text else style.text3,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = linked.subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = style.text2,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        CairnTagBadge(
+                                            text = when {
+                                                !linked.exists -> "Unavailable"
+                                                linked.archived -> "Archived"
+                                                linked.ref.fromRuntime -> "Linked"
+                                                else -> "Referenced"
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "Links point to canonical Cairn records by id — deleting this module never deletes them.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text3
+                            )
+                        }
+
                         if (spec == null) {
                             CairnSunkenBox {
                                 Text(
@@ -1069,6 +1238,17 @@ private fun DevelopmentModuleDetailDialog(
 
                             progress?.let { currentProgress ->
                                 val summary = DevelopmentModuleProgress.summarize(spec, currentProgress.variables)
+                                val evidenceRefs = if (onRegisterEvidence != null) {
+                                    DevelopmentModuleEvidenceBridge.proposedRefs(
+                                        moduleId = moduleId,
+                                        moduleName = spec.name,
+                                        spec = spec,
+                                        variables = currentProgress.variables,
+                                        todayStr = DateTimeUtils.todayStr()
+                                    )
+                                } else {
+                                    emptyList()
+                                }
                                 CairnSunkenBox {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(
@@ -1104,6 +1284,21 @@ private fun DevelopmentModuleDetailDialog(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = style.text2
                                         )
+                                        if (onRegisterEvidence != null && evidenceRefs.isNotEmpty()) {
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    onRegisterEvidence(evidenceRefs)
+                                                    actionMessage = "Synced ${evidenceRefs.size} progress item(s) to Growth Evidence."
+                                                }
+                                            ) {
+                                                Text("Sync to Growth Evidence")
+                                            }
+                                            Text(
+                                                text = "Creates typed Growth Evidence references from completed lessons and logged practice. Module notes stay private.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text3
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1186,6 +1381,17 @@ private fun DevelopmentModuleDetailDialog(
                             if (spec.lessons.isNotEmpty()) {
                                 SectionHeading("Lessons (${spec.lessons.size})", style.text)
                                 spec.lessons.forEach { lesson ->
+                                    val proposeRecall: (() -> Unit)? = if (onProposeAction != null) {
+                                        {
+                                            DevelopmentModuleApprovals.proposeLessonLearning(
+                                                pluginId = moduleId,
+                                                pluginName = spec.name,
+                                                lesson = lesson
+                                            )?.let(onProposeAction)
+                                        }
+                                    } else {
+                                        null
+                                    }
                                     LessonCard(
                                         lesson = lesson,
                                         done = progress?.isLessonDone(lesson.id) == true,
@@ -1195,7 +1401,13 @@ private fun DevelopmentModuleDetailDialog(
                                                 controller.setLessonDone(moduleId, lesson.id, next)
                                                     ?.let { progress = it }
                                             }
-                                        }
+                                        },
+                                        onSaveToRecall = proposeRecall,
+                                        savedToRecall = DevelopmentModuleApprovals.isLessonAlreadySaved(
+                                            pluginId = moduleId,
+                                            lesson = lesson,
+                                            variables = progress?.variables.orEmpty()
+                                        )
                                     )
                                 }
                             }
@@ -1203,6 +1415,20 @@ private fun DevelopmentModuleDetailDialog(
                             if (spec.exercises.isNotEmpty()) {
                                 SectionHeading("Exercises (${spec.exercises.size})", style.text)
                                 spec.exercises.forEach { exercise ->
+                                    val proposeVaultCapture: ((String) -> Unit)? =
+                                        if (exercise.kind == "open_reflection" && onProposeAction != null) {
+                                            { text ->
+                                                DevelopmentModuleApprovals.proposeVaultCapture(
+                                                    pluginId = moduleId,
+                                                    pluginName = spec.name,
+                                                    sourceId = exercise.id,
+                                                    title = exercise.title,
+                                                    text = text
+                                                )?.let(onProposeAction)
+                                            }
+                                        } else {
+                                            null
+                                        }
                                     ExerciseCard(
                                         exercise = exercise,
                                         savedReflection = progress?.reflection(exercise.id).orEmpty(),
@@ -1211,7 +1437,13 @@ private fun DevelopmentModuleDetailDialog(
                                                 controller.saveReflection(moduleId, exercise.id, text)
                                                     ?.let { progress = it }
                                             }
-                                        }
+                                        },
+                                        onProposeVaultCapture = proposeVaultCapture,
+                                        savedToVault = DevelopmentModuleApprovals.isNoteAlreadyCaptured(
+                                            pluginId = moduleId,
+                                            sourceId = exercise.id,
+                                            variables = progress?.variables.orEmpty()
+                                        )
                                     )
                                 }
                             }
@@ -1242,6 +1474,17 @@ private fun DevelopmentModuleDetailDialog(
                             if (spec.routines.isNotEmpty()) {
                                 SectionHeading("Practice Routine", style.text)
                                 spec.routines.forEach { routine ->
+                                    val proposeBlock: (() -> Unit)? = if (onProposeAction != null) {
+                                        {
+                                            DevelopmentModuleApprovals.proposeRoutineTimeBlock(
+                                                pluginId = moduleId,
+                                                pluginName = spec.name,
+                                                routine = routine
+                                            )?.let(onProposeAction)
+                                        }
+                                    } else {
+                                        null
+                                    }
                                     RoutineCard(
                                         routine = routine,
                                         totalReps = progress?.practiceReps ?: 0,
@@ -1250,7 +1493,13 @@ private fun DevelopmentModuleDetailDialog(
                                                 controller.logPracticeReps(moduleId, reps)
                                                     ?.let { progress = it }
                                             }
-                                        }
+                                        },
+                                        onProposeTimeBlock = proposeBlock,
+                                        scheduledToPlan = DevelopmentModuleApprovals.isRoutineAlreadyScheduled(
+                                            pluginId = moduleId,
+                                            routine = routine,
+                                            variables = progress?.variables.orEmpty()
+                                        )
                                     )
                                 }
                             }

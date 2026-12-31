@@ -413,7 +413,8 @@ object CrossSpaceIntegrationEngine {
         targetId: String,
         existingLinks: List<Pair<String, String>> = emptyList(),
         journalRecords: List<JournalHubRecord> = emptyList(),
-        isUnlocked: Boolean = false
+        isUnlocked: Boolean = false,
+        developmentModules: List<CrossSpaceDevelopmentModule> = emptyList()
     ): CrossSpaceLinkValidation {
         val cleanSourceId = sourceId.trim()
         val cleanTargetId = targetId.trim()
@@ -427,12 +428,26 @@ object CrossSpaceIntegrationEngine {
             return CrossSpaceLinkValidation(false, "An item cannot be linked to itself.")
         }
 
-        val srcRes = resolveReference(state, sourceKind, cleanSourceId, journalRecords, isUnlocked)
+        val srcRes = resolveReference(
+            state = state,
+            kind = sourceKind,
+            targetId = cleanSourceId,
+            journalRecords = journalRecords,
+            isUnlocked = isUnlocked,
+            developmentModules = developmentModules
+        )
         if (!srcRes.existsInStore) {
             return CrossSpaceLinkValidation(false, "Source ${sourceKind.label.lowercase(Locale.ROOT)} does not exist.")
         }
 
-        val dstRes = resolveReference(state, targetKind, cleanTargetId, journalRecords, isUnlocked)
+        val dstRes = resolveReference(
+            state = state,
+            kind = targetKind,
+            targetId = cleanTargetId,
+            journalRecords = journalRecords,
+            isUnlocked = isUnlocked,
+            developmentModules = developmentModules
+        )
         if (!dstRes.existsInStore) {
             return CrossSpaceLinkValidation(false, "Target ${targetKind.label.lowercase(Locale.ROOT)} '$cleanTargetId' does not exist.")
         }

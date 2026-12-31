@@ -2,9 +2,14 @@ package com.selfcarehero.nativeapp
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleApprovals
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleCanonicalLinks
+import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleFactory
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
@@ -182,6 +187,66 @@ class DevelopmentModulesSectionRobolectricTest {
         assertFalse(store.listInstalled().first { it.pluginId == alphaId }.enabled)
         afterArchive.setPaused(alphaId, false)
         assertTrue(store.listInstalled().first { it.pluginId == alphaId }.enabled)
+    }
+
+    @Test
+    fun pendingApprovalsAndLinkedRecordsRenderInCardAndDetailDialog() {
+        val store = storeWithTempDir()
+        val controller = DevelopmentModulesController(store)
+        val pkg = DevelopmentModuleFactory.createPackage(
+            "Linked Studio",
+            DevelopmentModuleFactory.TEMPLATE_PUBLIC_SPEAKING
+        )
+        val install = store.installOrUpdate(pkg, pkg.requestedCapabilities, pkg.placements)
+        assertTrue(install.isSuccess)
+        val linkKey = DevelopmentModuleCanonicalLinks.runtimeLinkVariableKey("learn.resource", "lrn_1")!!
+        val runtime = store.loadRuntimeState(pkg.pluginId, pkg)
+        store.saveRuntimeState(
+            runtime.copy(
+                variables = runtime.variables + mapOf(
+                    linkKey to "1",
+                    "lesson_done_lesson_1" to "1"
+                )
+            )
+        )
+        val proposal = DevelopmentModuleApprovals.proposeRoutineTimeBlock(
+            pluginId = pkg.pluginId,
+            pluginName = pkg.name,
+            routine = pkg.developmentModule!!.routines.first()
+        )!!
+        var approvedId: String? = null
+        var registeredEvidenceCount = 0
+        val appState = AppState(learnedItems = listOf(LearnedItem(id = "lrn_1", title = "Rule of three")))
+
+        composeRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                DevelopmentModulesCard(
+                    controller = controller,
+                    appState = appState,
+                    pendingActions = listOf(proposal),
+                    onApproveAction = { approvedId = it },
+                    onRejectAction = {},
+                    onRegisterEvidence = { registeredEvidenceCount = it.size }
+                )
+            }
+        }
+
+        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "card lists installed module") {
+            controller.modules.any { it.name == "Linked Studio" }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Pending approvals (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Approve").assertIsDisplayed().performClick()
+        assertEquals(proposal.actionId, approvedId)
+
+        composeRule.onNodeWithText("Linked Studio").performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            composeRule.onAllNodesWithText("Linked records").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Linked records").assertIsDisplayed()
+        composeRule.onNodeWithText("Rule of three").assertIsDisplayed()
+        composeRule.onNodeWithText("Sync to Growth Evidence").performClick()
+        assertTrue("evidence bridge callback must receive typed refs", registeredEvidenceCount > 0)
     }
 
     @Test

@@ -35,6 +35,10 @@ import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.addYouCustomCareRoutine
+import com.selfcarehero.nativeapp.ui.approveDevelopmentModuleAction
+import com.selfcarehero.nativeapp.ui.proposeDevelopmentModuleAction
+import com.selfcarehero.nativeapp.ui.registerDevelopmentModuleEvidence
+import com.selfcarehero.nativeapp.ui.rejectDevelopmentModuleAction
 import com.selfcarehero.nativeapp.ui.adjustCanonicalWorkoutTimerRemaining
 import com.selfcarehero.nativeapp.ui.clearCanonicalWorkoutTimer
 import com.selfcarehero.nativeapp.ui.completeYouCareRoutine
@@ -79,6 +83,7 @@ fun YouHubScreen(
     val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
     val journalHomeSummary by viewModel.journalHomeSummary.collectAsState()
+    val pendingDevelopmentModuleActions by viewModel.pendingDevelopmentModuleActions.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
 
@@ -325,7 +330,13 @@ fun YouHubScreen(
                     viewModel.updateYouLegacyDomainConfidence(domId, pct)
                 },
                 onNavigate = onNavigate,
-                onNavigateGrowth = onNavigateGrowth
+                onNavigateGrowth = onNavigateGrowth,
+                appState = appState,
+                pendingModuleActions = pendingDevelopmentModuleActions,
+                onProposeModuleAction = { viewModel.proposeDevelopmentModuleAction(it) },
+                onApproveModuleAction = { viewModel.approveDevelopmentModuleAction(it) },
+                onRejectModuleAction = { viewModel.rejectDevelopmentModuleAction(it) },
+                onRegisterModuleEvidence = { viewModel.registerDevelopmentModuleEvidence(it) }
             )
 
             YouSection.MONEY -> youMoneySection(

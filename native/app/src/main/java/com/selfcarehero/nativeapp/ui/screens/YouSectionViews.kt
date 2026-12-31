@@ -451,7 +451,13 @@ fun LazyListScope.youDevelopmentSection(
     onOpenMoneyTab: (String) -> Unit,
     onUpdateLegacyDomainConfidence: (domId: String, confidencePct: Int) -> Unit,
     onNavigate: (SanctuaryRoute) -> Unit,
-    onNavigateGrowth: (GrowthHub) -> Unit
+    onNavigateGrowth: (GrowthHub) -> Unit,
+    appState: com.selfcarehero.nativeapp.domain.AppState? = null,
+    pendingModuleActions: List<com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction> = emptyList(),
+    onProposeModuleAction: ((com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction) -> Unit)? = null,
+    onApproveModuleAction: ((String) -> Unit)? = null,
+    onRejectModuleAction: ((String) -> Unit)? = null,
+    onRegisterModuleEvidence: ((List<com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef>) -> Unit)? = null
 ) {
     val dev = snapshot.development
     val wl = dev.wholeLife
@@ -553,7 +559,14 @@ fun LazyListScope.youDevelopmentSection(
     // PDM-T2/T3 vertical slice: user-created development modules (v3 store).
     // Existing Develop rows above are preserved byte-for-byte.
     item(key = "you_dev_modules") {
-        com.selfcarehero.nativeapp.ui.screens.studio.DevelopmentModulesCard()
+        com.selfcarehero.nativeapp.ui.screens.studio.DevelopmentModulesCard(
+            appState = appState,
+            pendingActions = pendingModuleActions,
+            onProposeAction = onProposeModuleAction,
+            onApproveAction = onApproveModuleAction,
+            onRejectAction = onRejectModuleAction,
+            onRegisterEvidence = onRegisterModuleEvidence
+        )
     }
 }
 

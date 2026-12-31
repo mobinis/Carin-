@@ -110,7 +110,13 @@ object DevelopmentModuleFactory {
             versionCode = versionCode,
             stateTier = "isolated",
             placements = listOf(PluginPlacementOption.DEDICATED_SCREEN.id),
-            requestedCapabilities = listOf("cairn.storage", "cairn.evidence.emit"),
+            requestedCapabilities = listOf(
+                "cairn.storage",
+                "cairn.evidence.emit",
+                "cairn.write.tasks_timeblocks",
+                "cairn.write.learning",
+                "cairn.write.vault_notes"
+            ),
             screens = listOf(
                 WorkspaceScreenDef(
                     id = LANDING_SCREEN_ID,

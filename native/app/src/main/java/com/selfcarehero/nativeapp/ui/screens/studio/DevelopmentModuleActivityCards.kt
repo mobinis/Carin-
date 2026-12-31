@@ -47,7 +47,9 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 internal fun LessonCard(
     lesson: DevelopmentModuleLesson,
     done: Boolean,
-    onToggleDone: () -> Unit
+    onToggleDone: () -> Unit,
+    onSaveToRecall: (() -> Unit)? = null,
+    savedToRecall: Boolean = false
 ) {
     val style = LocalSanctuaryStyle.current
     CairnSunkenBox {
@@ -75,6 +77,15 @@ internal fun LessonCard(
         if (lesson.body.isNotBlank()) {
             Text(lesson.body, style = MaterialTheme.typography.bodySmall, color = style.text2)
         }
+        if (onSaveToRecall != null) {
+            if (savedToRecall) {
+                CairnTagBadge(text = "Saved to Learn")
+            } else {
+                CairnSecondaryButton(onClick = onSaveToRecall) {
+                    Text("Save to Recall")
+                }
+            }
+        }
     }
 }
 
@@ -82,7 +93,9 @@ internal fun LessonCard(
 internal fun ExerciseCard(
     exercise: DevelopmentModuleExercise,
     savedReflection: String,
-    onSaveReflection: (String) -> Unit
+    onSaveReflection: (String) -> Unit,
+    onProposeVaultCapture: ((String) -> Unit)? = null,
+    savedToVault: Boolean = false
 ) {
     val style = LocalSanctuaryStyle.current
     CairnSunkenBox {
@@ -105,7 +118,13 @@ internal fun ExerciseCard(
 
         when (exercise.kind) {
             "choice" -> ChoiceExerciseBody(exercise)
-            "open_reflection" -> ReflectionExerciseBody(exercise, savedReflection, onSaveReflection)
+            "open_reflection" -> ReflectionExerciseBody(
+                exercise = exercise,
+                savedReflection = savedReflection,
+                onSaveReflection = onSaveReflection,
+                onProposeVaultCapture = onProposeVaultCapture,
+                savedToVault = savedToVault
+            )
             "numeric_entry" -> NumericExerciseBody(exercise)
             "checklist" -> ChecklistExerciseBody(exercise)
         }
@@ -160,7 +179,9 @@ private fun ChoiceExerciseBody(exercise: DevelopmentModuleExercise) {
 private fun ReflectionExerciseBody(
     exercise: DevelopmentModuleExercise,
     savedReflection: String,
-    onSaveReflection: (String) -> Unit
+    onSaveReflection: (String) -> Unit,
+    onProposeVaultCapture: ((String) -> Unit)?,
+    savedToVault: Boolean
 ) {
     val style = LocalSanctuaryStyle.current
     var text by remember(exercise.id) { mutableStateOf(savedReflection) }
@@ -174,8 +195,20 @@ private fun ReflectionExerciseBody(
     CairnSecondaryButton(onClick = { onSaveReflection(text) }) {
         Text("Save reflection")
     }
+    if (onProposeVaultCapture != null) {
+        if (savedToVault) {
+            CairnTagBadge(text = "Saved to Vault")
+        } else {
+            CairnSecondaryButton(
+                onClick = { onProposeVaultCapture(text) },
+                enabled = text.isNotBlank()
+            ) {
+                Text("Propose Vault capture")
+            }
+        }
+    }
     Text(
-        "Reflections are private and are never scored.",
+        "Reflections are private and are never scored. A Vault capture is only written after you approve it in the pending queue.",
         style = MaterialTheme.typography.labelSmall,
         color = style.text3
     )
@@ -322,7 +355,9 @@ internal fun AssessmentCard(
 internal fun RoutineCard(
     routine: DevelopmentModuleRoutine,
     totalReps: Int,
-    onLogReps: (Int) -> Unit
+    onLogReps: (Int) -> Unit,
+    onProposeTimeBlock: (() -> Unit)? = null,
+    scheduledToPlan: Boolean = false
 ) {
     val style = LocalSanctuaryStyle.current
     CairnSunkenBox {
@@ -347,6 +382,15 @@ internal fun RoutineCard(
                 Text("Log practice (+1)")
             }
             Text("Total reps: $totalReps", style = MaterialTheme.typography.bodySmall, color = style.text2)
+        }
+        if (onProposeTimeBlock != null) {
+            if (scheduledToPlan) {
+                CairnTagBadge(text = "Plan block added")
+            } else {
+                CairnSecondaryButton(onClick = onProposeTimeBlock) {
+                    Text("Propose Plan block")
+                }
+            }
         }
     }
 }

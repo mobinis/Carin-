@@ -634,6 +634,18 @@ class SanctuaryViewModel(
     internal val _pendingPluginV2CairnActions = MutableStateFlow<List<PendingPluginCairnAction>>(emptyList())
     val pendingPluginV2CairnActions: StateFlow<List<PendingPluginCairnAction>> = _pendingPluginV2CairnActions.asStateFlow()
 
+    /** PDM-T4: host-owned approval queue for development-module canonical write proposals. */
+    internal val _pendingDevelopmentModuleActions =
+        MutableStateFlow<List<com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction>>(emptyList())
+    val pendingDevelopmentModuleActions:
+        StateFlow<List<com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction>> =
+        _pendingDevelopmentModuleActions.asStateFlow()
+
+    val extensionV3Store: com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
+        by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store(getApplication<Application>().filesDir)
+        }
+
     internal val _pluginV2OrphanedData = MutableStateFlow<List<PluginWorkspaceOrphanedData>>(emptyList())
     val pluginV2OrphanedData: StateFlow<List<PluginWorkspaceOrphanedData>> = _pluginV2OrphanedData.asStateFlow()
 
@@ -3934,6 +3946,7 @@ class SanctuaryViewModel(
                     activeAiGatewayJob = null
                     _aiGatewayConfig.value = AiGatewayEngine.defaultConfig()
                     _aiGatewayDevelopmentModules.value = emptyList()
+                    _pendingDevelopmentModuleActions.value = emptyList()
                     _aiGatewayProposal.value = null
                     _aiGatewayError.value = null
                     _aiGatewayBusy.value = false
