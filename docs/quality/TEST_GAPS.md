@@ -156,3 +156,11 @@ Remaining verification gaps (require CI or external environment):
   - Vault capture proposal has unit coverage but no dedicated button in the exercise player yet; Vault resource AI context items remain unimplemented (EXT-T9).
   - Development-module AI context has unit/Robolectric coverage but no dedicated UI/instrumentation test for scope grant/revocation across the `AiGatewaySection` composable.
   - Import of exported module JSON into the store (re-install round-trip) is validated through `parseAndValidateImportJson`, not yet through a UI import flow.
+
+
+## 8. EXT-T8 Vertical Slice Coverage (`2026-12-31`)
+
+- **Added (pure JVM, no Android/Robolectric dependency):** `StudioV3CompilerTest` (template project compiles to a valid `ExtensionPackageV3`; sanitize plugin id; unknown capability omitted with warning; invalid placement omitted with warning; draft store save/load/list/delete round-trip; compiled package stage+activate in `ExtensionPlatformV3Store`).
+- **Local static gates on pending tree:** `check_kotlin_syntax.py` 0 traps across 439 Kotlin files; `check_static_quality.py` 0 violations across 271 main / 152 unit / 16 androidTest files; `validate-test-inventory.py` OK (152 unit files / 1384 `@Test`; 16 androidTest files / 84 `@Test`).
+- **Remaining test gaps:** no Robolectric/Compose tests for the new V3 review dialog toggles, Studio canvas Save Draft / Drafts / Compile V3 actions, or the V3 runner screen (reuses the shared declarative runtime view, so runtime behavior is V2-runtime-backed); no end-to-end "compile → stage → open runner → run workflow" instrumentation test; EXT-T12 adversarial/migration/perf gate still open; PDM-T4 cross-space edge store and PDM-T2 8-step guided flow remain open.
+- **Blocker:** no JDK 17 / Android SDK 36 / Gradle in this container; all Gradle lanes (compile, unit tests, lint, APK, emulator) are CI-only.

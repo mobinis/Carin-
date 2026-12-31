@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,10 @@ import com.selfcarehero.nativeapp.ui.confirmInstallPluginV2
 import com.selfcarehero.nativeapp.ui.deletePluginV2OrphanedData
 import com.selfcarehero.nativeapp.ui.dismissPendingPluginV2Import
 import com.selfcarehero.nativeapp.ui.exportPluginV2Json
+import com.selfcarehero.nativeapp.ui.uninstallPluginV3
+import com.selfcarehero.nativeapp.ui.togglePluginV3Enabled
+import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV3
+import com.selfcarehero.nativeapp.ui.loadInstalledPluginV3IntoBuilder
 import com.selfcarehero.nativeapp.ui.loadInstalledPluginV2IntoBuilder
 import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
 import com.selfcarehero.nativeapp.ui.openProjectInStudio
@@ -97,6 +102,7 @@ fun PluginHubV3Screen(
 ) {
     val style = LocalSanctuaryStyle.current
     val registry by viewModel.pluginV2Registry.collectAsState()
+    val v3Registry by viewModel.extensionV3Registry.collectAsState()
     val v1Registry by viewModel.pluginRegistry.collectAsState()
     val pendingImport by viewModel.pendingPluginV2Import.collectAsState()
     val exportJsonPreview by viewModel.pluginV2ExportJsonPreview.collectAsState()
@@ -111,6 +117,7 @@ fun PluginHubV3Screen(
     val cxextCount = remember(appState.cxextState) {
         CxextPlatformEngine.sanitizeState(appState.cxextState).extensions.size
     }
+    LaunchedEffect(Unit) { viewModel.refreshPluginV3() }
     val offlineTemplates = remember {
         StudioBlueprintEngine.templates().filterNot { it.id == "ai_console" }
     }
@@ -326,6 +333,53 @@ fun PluginHubV3Screen(
                                         CairnSecondaryButton(onClick = {
                                             uninstallTarget = plugin
                                         }) { Text("Remove") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (v3Registry.isNotEmpty()) {
+                        item { Text("V3 Extensions", style = MaterialTheme.typography.titleSmall, color = style.text) }
+                        items(v3Registry, key = { "v3_${it.pluginId}" }) { v3 ->
+                            CairnCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(v3.name, style = MaterialTheme.typography.titleSmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "v${v3.version} · ${v3.grantedCapabilities.size} perm · ${v3.activePlacements.size} placement(s) · ${v3.lifecycleState}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text3
+                                            )
+                                        }
+                                        CairnSwitch(
+                                            checked = v3.enabled,
+                                            contentDescriptionLabel = "Enable ${v3.name}",
+                                            onCheckedChange = { enabled -> viewModel.togglePluginV3Enabled(v3.pluginId, enabled) }
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CairnPrimaryButton(
+                                            onClick = {
+                                                viewModel.openPluginWorkspaceV3(v3.pluginId)
+                                                onOpenRunner(v3.pluginId)
+                                            }
+                                        ) { Text("Run") }
+                                        CairnSecondaryButton(
+                                            onClick = { viewModel.loadInstalledPluginV3IntoBuilder(v3.pluginId); onOpenStudio() }
+                                        ) { Text("Edit in Builder") }
+                                        CairnSecondaryButton(
+                                            onClick = {
+                                                viewModel.uninstallPluginV3(v3.pluginId)
+                                            }
+                                        ) { Text("Remove") }
                                     }
                                 }
                             }
@@ -553,7 +607,9 @@ fun PluginHubV3Screen(
         }
     }
 
-    // Export JSON Preview Dialog
+        StudioV3ReviewDialog(viewModel = viewModel)
+
+// Export JSON Preview Dialog
     exportJsonPreview?.let { jsonText ->
         Dialog(onDismissRequest = { viewModel.clearPluginV2ExportPreview() }) {
             Surface(

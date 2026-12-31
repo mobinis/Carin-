@@ -7,6 +7,7 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.plugins.PluginWorkspacePermissionBroker
@@ -411,14 +412,22 @@ private fun SanctuaryViewModel.runMatchingWorkflowsV2(
 
 fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
     val action = _pendingPluginV2CairnActions.value.firstOrNull { it.actionId == actionId } ?: return
-    val installed = _pluginV2Registry.value.firstOrNull { it.pluginId == action.pluginId }
-    if (installed == null || !installed.enabled || installed.quarantined) {
+    // EXT-T8: the same host-owned approval queue serves V2 workspaces and V3 extensions.
+    val installedV2 = _pluginV2Registry.value.firstOrNull { it.pluginId == action.pluginId }
+    val installedV3 = _extensionV3Registry.value.firstOrNull { it.pluginId == action.pluginId }
+    val pluginEnabled = installedV2?.let { it.enabled && !it.quarantined }
+        ?: installedV3?.let { it.enabled && it.lifecycleState != ExtensionPlatformV3Store.STATE_QUARANTINED }
+        ?: false
+    if (!pluginEnabled) {
         _pendingPluginV2CairnActions.value = _pendingPluginV2CairnActions.value.filterNot { it.actionId == actionId }
         showToast("Action cancelled: plugin is disabled or removed")
         return
     }
+    val grantedCapabilities = installedV2?.grantedCapabilities?.toSet()
+        ?: installedV3?.grantedCapabilities?.toSet()
+        ?: emptySet()
     val (allowed, reason) = PluginWorkspacePermissionBroker.isAuthorized(
-        grantedCapabilities = installed.grantedCapabilities.toSet(),
+        grantedCapabilities = grantedCapabilities,
         requiredCapability = action.capabilityId
     )
     if (!allowed) {

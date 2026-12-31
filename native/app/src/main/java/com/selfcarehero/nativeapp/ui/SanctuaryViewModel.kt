@@ -646,6 +646,37 @@ class SanctuaryViewModel(
             com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store(getApplication<Application>().filesDir)
         }
 
+    val studioDraftStore: com.selfcarehero.nativeapp.plugins.studio.StudioDraftStore
+        by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            com.selfcarehero.nativeapp.plugins.studio.StudioDraftStore(getApplication<Application>().filesDir)
+        }
+
+    internal val _extensionV3Registry =
+        MutableStateFlow<List<com.selfcarehero.nativeapp.plugins.InstalledExtensionV3>>(emptyList())
+    val extensionV3Registry:
+        StateFlow<List<com.selfcarehero.nativeapp.plugins.InstalledExtensionV3>> = _extensionV3Registry.asStateFlow()
+
+    internal val _activePluginV3Id = MutableStateFlow<String?>(null)
+    val activePluginV3Id: StateFlow<String?> = _activePluginV3Id.asStateFlow()
+
+    internal val _activePluginV3Package =
+        MutableStateFlow<com.selfcarehero.nativeapp.plugins.ExtensionPackageV3?>(null)
+    val activePluginV3Package:
+        StateFlow<com.selfcarehero.nativeapp.plugins.ExtensionPackageV3?> = _activePluginV3Package.asStateFlow()
+
+    internal val _activePluginV3State =
+        MutableStateFlow<com.selfcarehero.nativeapp.plugins.PluginWorkspaceRuntimeState?>(null)
+    val activePluginV3State:
+        StateFlow<com.selfcarehero.nativeapp.plugins.PluginWorkspaceRuntimeState?> = _activePluginV3State.asStateFlow()
+
+    internal val _pendingPluginV3Import = MutableStateFlow<PendingExtensionV3Import?>(null)
+    val pendingPluginV3Import: StateFlow<PendingExtensionV3Import?> = _pendingPluginV3Import.asStateFlow()
+
+    internal val _studioV3Drafts =
+        MutableStateFlow<List<com.selfcarehero.nativeapp.plugins.studio.StudioDraftSummary>>(emptyList())
+    val studioV3Drafts:
+        StateFlow<List<com.selfcarehero.nativeapp.plugins.studio.StudioDraftSummary>> = _studioV3Drafts.asStateFlow()
+
     internal val _pluginV2OrphanedData = MutableStateFlow<List<PluginWorkspaceOrphanedData>>(emptyList())
     val pluginV2OrphanedData: StateFlow<List<PluginWorkspaceOrphanedData>> = _pluginV2OrphanedData.asStateFlow()
 
@@ -904,6 +935,8 @@ class SanctuaryViewModel(
                     restoreEditorSessionFromDiskIfNeeded()
                     refreshPluginsInternal()
                     refreshPluginWorkspacesV2Internal()
+                    refreshPluginV3Internal()
+                    refreshStudioV3DraftsInternal()
                 }
             }.onFailure { err ->
                 logSanitizedWarning("loadInitialState", err)

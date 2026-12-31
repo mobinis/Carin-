@@ -924,6 +924,15 @@ fun PluginDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val activeV2Package by viewModel.activePluginV2Package.collectAsState()
+    val activeV3Package by viewModel.activePluginV3Package.collectAsState()
+    if (activeV3Package != null) {
+        PluginWorkspaceV3RunnerScreen(
+            viewModel = viewModel,
+            onOpenHub = onOpenManager,
+            onOpenVisualStudio = { onNavigateRoute(SanctuaryRoute.PLUGIN_EDITOR) }
+        )
+        return
+    }
     if (activeV2Package != null) {
         PluginWorkspaceV2RunnerScreen(
             viewModel = viewModel,

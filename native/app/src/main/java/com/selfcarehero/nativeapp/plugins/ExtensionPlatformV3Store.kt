@@ -490,6 +490,24 @@ class ExtensionPlatformV3Store(private val baseDir: File) {
             Result.success(updated ?: return@synchronized Result.failure(IllegalStateException("Registry record missing.")))
         }
 
+    /** Records a successful workflow execution and clears the consecutive failure streak. */
+    fun recordExecutionSuccess(pluginId: String, nowMs: Long = System.currentTimeMillis()): InstalledExtensionV3? =
+        synchronized(storeLock) {
+            val reg = loadRegistry()
+            if (reg.extensions.none { it.pluginId == pluginId }) return@synchronized null
+            var updated: InstalledExtensionV3? = null
+            saveRegistry(reg.copy(extensions = reg.extensions.map { rec ->
+                if (rec.pluginId == pluginId) {
+                    val cleared = if (rec.failureCount != 0 || rec.lastError.isNotEmpty()) {
+                        rec.copy(failureCount = 0, lastError = "", updatedAtEpochMs = nowMs)
+                    } else rec
+                    updated = cleared
+                    cleared
+                } else rec
+            }))
+            updated
+        }
+
     /** Records a runtime failure; at the threshold the extension is quarantined (disabled). */
     fun recordExecutionFailure(pluginId: String, error: String, nowMs: Long = System.currentTimeMillis()): InstalledExtensionV3? =
         synchronized(storeLock) {

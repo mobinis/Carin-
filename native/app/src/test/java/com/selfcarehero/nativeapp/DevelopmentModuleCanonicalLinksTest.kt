@@ -13,7 +13,7 @@ import com.selfcarehero.nativeapp.domain.SharedTag
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.YouSanctuaryStudioEngine
 import com.selfcarehero.nativeapp.plugins.ExtensionPackageV3
-import com.selfcarehero.nativeapp.plugins.PluginVariableDef
+import com.selfcarehero.nativeapp.plugins.WorkspaceVariableDef
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -30,7 +30,7 @@ class DevelopmentModuleCanonicalLinksTest {
         kind = "development_module",
         pluginId = "devmod_public_speaking",
         name = "Public Speaking Studio",
-        variables = keys.map { PluginVariableDef(key = it, label = it) }
+        variables = keys.map { WorkspaceVariableDef(key = it, label = it) }
     )
 
     private fun sampleState(): AppState = AppState(
@@ -62,7 +62,7 @@ class DevelopmentModuleCanonicalLinksTest {
         )
         val refs = DevelopmentModuleCanonicalLinks.refsFromPackage(pkg)
         assertEquals(2, refs.size)
-        assertEquals(setOf("plan.task", "vault.note"), refs.map { it.ref.surface }.toSet())
+        assertEquals(setOf("plan.task", "vault.note"), refs.map { it.surface }.toSet())
         assertTrue(refs.none { it.fromRuntime })
     }
 

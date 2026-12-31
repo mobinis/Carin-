@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp.plugins.studio
 
+import com.selfcarehero.nativeapp.plugins.WorkspaceCollectionSchema
+import com.selfcarehero.nativeapp.plugins.WorkspaceVariableDef
 import kotlinx.serialization.Serializable
 
 /**
@@ -232,7 +234,10 @@ data class StudioProject(
     val placements: List<String> = listOf("dedicated_screen", "today_card"),
     val requestedCapabilities: List<String> = listOf("plugin.storage"),
     val screens: List<StudioScreen> = emptyList(),
-    val exportedTools: List<StudioToolExportSpec> = emptyList()
+    val exportedTools: List<StudioToolExportSpec> = emptyList(),
+    /** EXT-T8: optional explicit v3 collections/variables authored by template or blueprint JSON. */
+    val collections: List<WorkspaceCollectionSchema> = emptyList(),
+    val variables: List<WorkspaceVariableDef> = emptyList()
 )
 
 data class StudioTemplateSpec(

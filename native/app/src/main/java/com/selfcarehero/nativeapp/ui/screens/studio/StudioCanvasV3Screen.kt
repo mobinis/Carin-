@@ -77,7 +77,10 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.refreshStudioV3Drafts
+import com.selfcarehero.nativeapp.ui.saveStudioV3Draft
 import com.selfcarehero.nativeapp.ui.stagePluginV2DraftForReview
+import com.selfcarehero.nativeapp.ui.stageStudioV3ForReview
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.updatePluginV2BuilderDraft
@@ -110,6 +113,7 @@ fun StudioCanvasV3Screen(
     var paletteCategory by rememberSaveable { mutableStateOf("all") }
     var pasteBlueprintText by rememberSaveable { mutableStateOf("") }
     var blueprintError by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDraftsDialog by remember { mutableStateOf(false) }
     var lastActionOutput by rememberSaveable { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
     val dragSlotHeightPx = with(density) { 96.dp.toPx() }.coerceAtLeast(1f)
@@ -394,6 +398,31 @@ fun StudioCanvasV3Screen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("Install Plugin")
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.saveStudioV3Draft() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Save Draft")
+                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.refreshStudioV3Drafts(); showDraftsDialog = true },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Drafts")
+                            }
+                            CairnPrimaryButton(
+                                onClick = { viewModel.stageStudioV3ForReview() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Compile V3")
                             }
                         }
                     }
@@ -887,6 +916,15 @@ fun StudioCanvasV3Screen(
                 }
             }
         }
+    }
+
+    StudioV3ReviewDialog(viewModel = viewModel)
+    if (showDraftsDialog) {
+        StudioV3DraftsDialog(
+            viewModel = viewModel,
+            onDismiss = { showDraftsDialog = false },
+            onOpenDraft = { showDraftsDialog = false }
+        )
     }
 }
 

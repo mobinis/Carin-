@@ -218,6 +218,13 @@ fun SanctuaryViewModel.openPluginRunner(pluginId: String) {
         openPluginWorkspaceV2(pluginId)
         return
     }
+    // EXT-T8: v3 extensions open through the v3 runtime/runner path.
+    if (_extensionV3Registry.value.any { it.pluginId == pluginId } ||
+        runCatching { extensionV3Store.loadInstalled(pluginId) }.getOrNull() != null
+    ) {
+        openPluginWorkspaceV3(pluginId)
+        return
+    }
     _activePluginV2Id.value = null
     _activePluginV2Package.value = null
     _activePluginV2State.value = null

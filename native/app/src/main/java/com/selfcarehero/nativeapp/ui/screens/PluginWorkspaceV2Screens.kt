@@ -43,8 +43,15 @@ import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.ScopedCairnSnapshotForPlugin
 import com.selfcarehero.nativeapp.plugins.WorkspaceBlockType
 import com.selfcarehero.nativeapp.plugins.WorkspaceFieldType
+import com.selfcarehero.nativeapp.plugins.studio.StudioV3Compiler
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.approvePluginV2CairnAction
+import com.selfcarehero.nativeapp.ui.loadInstalledPluginV3IntoBuilder
+import com.selfcarehero.nativeapp.ui.navigatePluginV3Screen
+import com.selfcarehero.nativeapp.ui.scopedCairnSnapshotForPluginV3
+import com.selfcarehero.nativeapp.ui.setPluginV3Variable
+import com.selfcarehero.nativeapp.ui.submitPluginV3FormOrWorkflow
+import com.selfcarehero.nativeapp.ui.updatePluginV3SearchAndFilter
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
@@ -465,5 +472,124 @@ private fun PluginWorkspaceV2RuntimeView(
                 }
             }
         }
+    }
+}
+
+/**
+ * EXT-T8: runner for Extension Format v3 workspaces. The v3 package is adapted
+ * to the same declarative runtime view used by V2; all state, grants and
+ * lifecycle remain v3-store owned.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PluginWorkspaceV3RunnerScreen(
+    viewModel: SanctuaryViewModel,
+    onOpenHub: () -> Unit,
+    onOpenVisualStudio: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val activePkg by viewModel.activePluginV3Package.collectAsState()
+    val activeState by viewModel.activePluginV3State.collectAsState()
+    val registry by viewModel.extensionV3Registry.collectAsState()
+    val pendingActions by viewModel.pendingPluginV2CairnActions.collectAsState()
+
+    val v3Pkg = activePkg
+    val state = activeState
+    val installed = v3Pkg?.let { p -> registry.firstOrNull { it.pluginId == p.pluginId } }
+
+    if (v3Pkg == null || state == null || installed == null) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("No active V3 extension selected.", style = MaterialTheme.typography.titleMedium, color = style.text)
+            CairnPrimaryButton(onClick = onOpenHub, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Open Plugin Hub")
+            }
+        }
+        return
+    }
+
+    val runtimePkg = remember(v3Pkg.pluginId, v3Pkg.packageSha256) {
+        StudioV3Compiler.toRuntimePackage(v3Pkg)
+    }
+    val scopedCairn = remember(installed.grantedCapabilities, viewModel.appState.collectAsState().value) {
+        viewModel.scopedCairnSnapshotForPluginV3(v3Pkg.pluginId)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("EXTENSION V3 · v${v3Pkg.version}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.emberText)
+                Text(v3Pkg.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text, modifier = Modifier.semantics { heading() })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CairnSecondaryButton(
+                    onClick = {
+                        viewModel.loadInstalledPluginV3IntoBuilder(v3Pkg.pluginId)
+                        onOpenVisualStudio()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Edit") }
+                CairnSecondaryButton(
+                    onClick = onOpenHub,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Hub") }
+            }
+        }
+
+        val pluginPending = pendingActions.filter { it.pluginId == v3Pkg.pluginId }
+        if (pluginPending.isNotEmpty()) {
+            pluginPending.forEach { act ->
+                Surface(
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = style.warnSoft,
+                    border = BorderStroke(1.dp, style.warn),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Confirm Cairn action", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.warn)
+                        Text(act.summary, style = MaterialTheme.typography.bodySmall, color = style.text)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            CairnPrimaryButton(
+                                onClick = { viewModel.approvePluginV2CairnAction(act.actionId) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Approve") }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.rejectPluginV2CairnAction(act.actionId) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Decline") }
+                        }
+                    }
+                }
+            }
+        }
+
+        PluginWorkspaceV2RuntimeView(
+            pkg = runtimePkg,
+            runtimeState = state,
+            grantedCapabilities = installed.grantedCapabilities.toSet(),
+            scopedCairn = scopedCairn,
+            onNavigateScreen = { targetId -> viewModel.navigatePluginV3Screen(v3Pkg.pluginId, targetId) },
+            onSearchFilterChange = { q, fField, fVal ->
+                viewModel.updatePluginV3SearchAndFilter(v3Pkg.pluginId, q, fField, fVal)
+            },
+            onVariableChange = { k, v -> viewModel.setPluginV3Variable(v3Pkg.pluginId, k, v) },
+            onTriggerWorkflow = { wfId, colId, inputs ->
+                viewModel.submitPluginV3FormOrWorkflow(v3Pkg.pluginId, wfId, colId, inputs)
+            }
+        )
     }
 }
