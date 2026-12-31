@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleFactory
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
+import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Validator
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
 import com.selfcarehero.nativeapp.ui.screens.studio.DevelopmentModulesCard
@@ -15,7 +16,9 @@ import com.selfcarehero.nativeapp.ui.screens.studio.DevelopmentModulesController
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -129,5 +132,102 @@ class DevelopmentModulesSectionRobolectricTest {
         assertTrue(reloaded.isLessonDone("lesson_1"))
         val afterReps = controller.logPracticeReps(pluginId, 3)
         assertEquals(3, afterReps?.practiceReps)
+    }
+
+    @Test
+    fun controllerLifecycleActionsPersistAcrossRecreate() = runBlocking {
+        val store = storeWithTempDir()
+        val controller = DevelopmentModulesController(store)
+        assertTrue(controller.createModule("Alpha Module", DevelopmentModuleFactory.TEMPLATE_SKILL_BUILDER))
+        assertTrue(controller.createModule("Beta Module", DevelopmentModuleFactory.TEMPLATE_SKILL_BUILDER))
+        val alphaId = controller.modules.first { it.name == "Alpha Module" }.pluginId
+        val betaId = controller.modules.first { it.name == "Beta Module" }.pluginId
+
+        // Reorder: move the second visible module up and verify persistence.
+        val visibleBefore = controller.visibleEntries.map { it.installed.pluginId }
+        val second = visibleBefore[1]
+        assertTrue(controller.moveModule(second, up = true))
+        assertEquals(second, controller.modules.first().pluginId)
+
+        controller.setPinned(alphaId, true)
+        assertEquals(alphaId, controller.modules.first().pluginId)
+
+        controller.setHidden(alphaId, true)
+        assertTrue(controller.modules.none { it.pluginId == alphaId })
+        assertTrue(controller.hiddenEntries.any { it.installed.pluginId == alphaId })
+
+        // Fresh controller over the same store: layout flags survive recreate.
+        val recreated = DevelopmentModulesController(store)
+        recreated.refresh()
+        assertTrue(recreated.hiddenEntries.any { it.installed.pluginId == alphaId })
+        assertTrue(recreated.modules.none { it.pluginId == alphaId })
+        assertTrue(recreated.modules.any { it.pluginId == betaId })
+
+        recreated.setHidden(alphaId, false)
+        assertTrue(recreated.modules.any { it.pluginId == alphaId })
+
+        recreated.setArchived(alphaId, true)
+        assertTrue(recreated.modules.none { it.pluginId == alphaId })
+        assertTrue(recreated.archivedEntries.any { it.installed.pluginId == alphaId })
+        assertFalse(store.listInstalled().first { it.pluginId == alphaId }.enabled)
+
+        val afterArchive = DevelopmentModulesController(store)
+        afterArchive.refresh()
+        assertTrue(afterArchive.archivedEntries.any { it.installed.pluginId == alphaId })
+
+        afterArchive.setArchived(alphaId, false)
+        assertTrue(afterArchive.archivedEntries.none { it.installed.pluginId == alphaId })
+        assertTrue(afterArchive.modules.any { it.pluginId == alphaId })
+        // Restore keeps the paused state until the user resumes explicitly.
+        assertFalse(store.listInstalled().first { it.pluginId == alphaId }.enabled)
+        afterArchive.setPaused(alphaId, false)
+        assertTrue(store.listInstalled().first { it.pluginId == alphaId }.enabled)
+    }
+
+    @Test
+    fun controllerRenameDuplicateExportAndDeleteScopedToModule() = runBlocking {
+        val store = storeWithTempDir()
+        val controller = DevelopmentModulesController(store)
+        assertTrue(controller.createModule("Original Studio", DevelopmentModuleFactory.TEMPLATE_PUBLIC_SPEAKING))
+        val originalId = controller.modules.single().pluginId
+        assertTrue(controller.setLessonDone(originalId, "lesson_1", true)?.isLessonDone("lesson_1") == true)
+
+        assertTrue(controller.renameModule(originalId, "Renamed Studio"))
+        val renamedPkg = store.loadPackage(originalId)!!
+        assertEquals("Renamed Studio", renamedPkg.name)
+        assertEquals("Renamed Studio", renamedPkg.developmentModule!!.name)
+        assertTrue(DevelopmentModuleContract.validate(renamedPkg).valid)
+        // Progress survives the in-place rename (rollback snapshot + state merge).
+        assertTrue(controller.loadProgress(originalId).isLessonDone("lesson_1"))
+
+        val copyId = controller.duplicateModule(originalId)
+        assertNotNull(copyId)
+        assertTrue(copyId!!.startsWith(DevelopmentModuleContract.DEVMOD_ID_PREFIX))
+        assertTrue(copyId != originalId)
+        val copiedPkg = store.loadPackage(copyId)!!
+        assertTrue(copiedPkg.name.contains("Copy"))
+        assertFalse(copiedPkg.developmentModule!!.aiAccess)
+        assertFalse(copiedPkg.developmentModule!!.searchIndexed)
+        assertTrue(DevelopmentModuleContract.validate(copiedPkg).valid)
+        // Duplicate starts fresh: no copied lesson completion.
+        assertFalse(controller.loadProgress(copyId).isLessonDone("lesson_1"))
+
+        val exported = controller.exportModuleJson(originalId)
+        assertNotNull(exported)
+        val importResult = ExtensionPlatformV3Validator.parseAndValidateImportJson(exported!!)
+        assertTrue("exported JSON must pass strict import: ${importResult.exceptionOrNull()}", importResult.isSuccess)
+        assertEquals(originalId, importResult.getOrThrow().first.pluginId)
+
+        assertTrue(controller.createModule("Keep Module", DevelopmentModuleFactory.TEMPLATE_PUBLIC_SPEAKING))
+        val keepId = controller.modules.first { it.name == "Keep Module" }.pluginId
+        controller.setLessonDone(keepId, "lesson_1", true)
+
+        assertTrue(controller.deleteModule(originalId))
+        assertNull(store.loadPackage(originalId))
+        assertNull(controller.entryById(originalId))
+        // Deleting one module leaves other module data intact; canonical records are external and untouched.
+        assertNotNull(store.loadPackage(keepId))
+        assertTrue(controller.loadProgress(keepId).isLessonDone("lesson_1"))
+        assertEquals(2, controller.entries.size)
     }
 }

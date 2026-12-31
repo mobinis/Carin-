@@ -33,8 +33,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -43,7 +45,9 @@ import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleFactory
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import com.selfcarehero.nativeapp.plugins.ExtensionPackageV3
+import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Validator
 import com.selfcarehero.nativeapp.plugins.InstalledExtensionV3
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Json
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -65,8 +69,44 @@ import kotlinx.coroutines.withContext
 class DevelopmentModulesController(
     private val store: ExtensionPlatformV3Store
 ) {
-    var modules by mutableStateOf<List<InstalledExtensionV3>>(emptyList())
+    /**
+     * Installed modules plus their module-owned layout flags (D-PDM-4: layout
+     * lives in the module's namespaced runtime-state variables, not the
+     * registry, so it survives pause/rename/update and stays removable with
+     * the module's data).
+     */
+    var entries by mutableStateOf<List<DevelopmentModuleEntry>>(emptyList())
         private set
+
+    /** Main Develop list: not hidden, not archived; pinned first, then order, then install time. */
+    val visibleEntries: List<DevelopmentModuleEntry>
+        get() = entries
+            .filter { !it.layout.hidden && !it.layout.archived }
+            .sortedWith(
+                compareBy(
+                    { !it.layout.pinned },
+                    { it.layout.order },
+                    { it.installed.installedAtEpochMs },
+                    { it.installed.name.lowercase() }
+                )
+            )
+
+    /** Visible modules only; existing UI/tests use this view. */
+    val modules: List<InstalledExtensionV3>
+        get() = visibleEntries.map { it.installed }
+
+    val hiddenEntries: List<DevelopmentModuleEntry>
+        get() = entries
+            .filter { it.layout.hidden && !it.layout.archived }
+            .sortedBy { it.installed.name.lowercase() }
+
+    val archivedEntries: List<DevelopmentModuleEntry>
+        get() = entries
+            .filter { it.layout.archived }
+            .sortedBy { it.installed.name.lowercase() }
+
+    fun entryById(pluginId: String): DevelopmentModuleEntry? =
+        entries.firstOrNull { it.installed.pluginId == pluginId }
 
     var loading by mutableStateOf(false)
         private set
@@ -81,18 +121,53 @@ class DevelopmentModulesController(
         loading = true
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                store.listInstalled().filter { it.kind == KIND_DEVELOPMENT_MODULE }
+                store.listInstalled()
+                    .filter { it.kind == KIND_DEVELOPMENT_MODULE }
+                    .map { installed ->
+                        DevelopmentModuleEntry(
+                            installed = installed,
+                            layout = readLayout(installed.pluginId)
+                        )
+                    }
             }
         }
         loading = false
         result
             .onSuccess {
-                modules = it
+                entries = it
                 errorMessage = null
             }
             .onFailure {
                 errorMessage = "Could not load development modules."
             }
+    }
+
+    private fun readLayout(pluginId: String): ModuleLayout {
+        val vars = runCatching { store.loadRuntimeState(pluginId).variables }
+            .getOrDefault(emptyMap())
+        return ModuleLayout(
+            pinned = vars[KEY_PINNED] == "1",
+            hidden = vars[KEY_HIDDEN] == "1",
+            archived = vars[KEY_ARCHIVED] == "1",
+            order = vars[KEY_ORDER]?.toIntOrNull() ?: Int.MAX_VALUE
+        )
+    }
+
+    /**
+     * Collision-safe deterministic `devmod_<slug>[_n]` id. Truncates the slug
+     * so the suffix keeps the id inside the 64-char validator limit.
+     */
+    private fun allocatePluginId(displayName: String, existingIds: Set<String>): String {
+        val slug = DevelopmentModuleFactory.slugify(displayName).take(MAX_SLUG_LENGTH)
+        val base = DevelopmentModuleContract.DEVMOD_ID_PREFIX + slug
+        var candidate = base
+        var suffix = 2
+        while (candidate in existingIds) {
+            val tail = "_$suffix"
+            candidate = base.take(MAX_PLUGIN_ID_LENGTH - tail.length) + tail
+            suffix += 1
+        }
+        return candidate
     }
 
     /**
@@ -103,15 +178,8 @@ class DevelopmentModulesController(
         errorMessage = null
         val failure: String? = withContext(Dispatchers.IO) {
             try {
-                val baseId = DevelopmentModuleContract.DEVMOD_ID_PREFIX +
-                    DevelopmentModuleFactory.slugify(displayName)
                 val existingIds = store.listInstalled().map { it.pluginId }.toHashSet()
-                var pluginId = baseId
-                var suffix = 2
-                while (pluginId in existingIds) {
-                    pluginId = "${baseId}_$suffix"
-                    suffix += 1
-                }
+                val pluginId = allocatePluginId(displayName, existingIds)
                 val pkg = DevelopmentModuleFactory.createPackage(displayName, templateId, pluginId)
                 val validationError = DevelopmentModuleFactory.firstValidationError(pkg)
                 if (validationError != null) {
@@ -142,6 +210,170 @@ class DevelopmentModulesController(
             runCatching { store.setEnabled(pluginId, enabled = !paused) }
         }
         refresh()
+    }
+
+    private suspend fun setLayoutFlag(pluginId: String, key: String, enabled: Boolean) {
+        updateVariables(pluginId) { vars -> if (enabled) vars[key] = "1" else vars.remove(key) }
+    }
+
+    suspend fun setPinned(pluginId: String, pinned: Boolean) {
+        setLayoutFlag(pluginId, KEY_PINNED, pinned)
+        refresh()
+    }
+
+    suspend fun setHidden(pluginId: String, hidden: Boolean) {
+        setLayoutFlag(pluginId, KEY_HIDDEN, hidden)
+        refresh()
+    }
+
+    /** Archiving pauses execution but keeps the module package and its progress for restore. */
+    suspend fun setArchived(pluginId: String, archived: Boolean) {
+        if (archived) {
+            withContext(Dispatchers.IO) {
+                runCatching { store.setEnabled(pluginId, enabled = false) }
+            }
+        }
+        setLayoutFlag(pluginId, KEY_ARCHIVED, archived)
+        refresh()
+    }
+
+    /** Moves a visible module one slot up or down and persists the order for all visible modules. */
+    suspend fun moveModule(pluginId: String, up: Boolean): Boolean {
+        val visibleIds = visibleEntries.map { it.installed.pluginId }.toMutableList()
+        val index = visibleIds.indexOf(pluginId)
+        if (index < 0) return false
+        val swapWith = if (up) index - 1 else index + 1
+        if (swapWith !in visibleIds.indices) return false
+        val moved = visibleIds[index]
+        visibleIds[index] = visibleIds[swapWith]
+        visibleIds[swapWith] = moved
+        visibleIds.forEachIndexed { position, id ->
+            updateVariables(id) { vars -> vars[KEY_ORDER] = position.toString() }
+        }
+        refresh()
+        return true
+    }
+
+    /** Renames the module in place (same pluginId, bumped versionCode, progress preserved). */
+    suspend fun renameModule(pluginId: String, newName: String): Boolean {
+        errorMessage = null
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) {
+            errorMessage = "Module name cannot be empty."
+            return false
+        }
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val pkg = store.loadPackage(pluginId)
+                    ?: error("This module's package file is missing.")
+                val installed = store.listInstalled().firstOrNull { it.pluginId == pluginId }
+                val spec = pkg.developmentModule
+                val nextVersionCode = (installed?.versionCode ?: pkg.versionCode) + 1
+                val renamed = pkg.copy(
+                    name = trimmed,
+                    screens = pkg.screens.map { screen ->
+                        if (screen.id == spec?.landingScreenId) screen.copy(title = trimmed) else screen
+                    },
+                    developmentModule = spec?.copy(name = trimmed),
+                    versionCode = nextVersionCode,
+                    packageSha256 = ""
+                ).let { it.copy(packageSha256 = ExtensionPlatformV3Validator.computePackageSha256(it)) }
+                DevelopmentModuleFactory.firstValidationError(renamed)?.let { error(it) }
+                store.installOrUpdate(
+                    pkg = renamed,
+                    approvedCapabilities = installed?.grantedCapabilities ?: renamed.requestedCapabilities,
+                    selectedPlacements = installed?.activePlacements?.takeIf { it.isNotEmpty() } ?: renamed.placements
+                ).getOrThrow()
+                // installOrUpdate activates the module; preserve a paused state.
+                if (installed != null && !installed.enabled) {
+                    store.setEnabled(pluginId, enabled = false).getOrThrow()
+                }
+            }
+        }
+        val failure = result.exceptionOrNull()
+        if (failure != null) {
+            errorMessage = failure.message ?: "Could not rename the module."
+            return false
+        }
+        refresh()
+        return true
+    }
+
+    /**
+     * Duplicates the module package under a fresh id with empty progress.
+     * Privacy flags reset to private/off (`aiAccess = false`, `searchIndexed = false`).
+     */
+    suspend fun duplicateModule(pluginId: String): String? {
+        errorMessage = null
+        val newId: String? = withContext(Dispatchers.IO) {
+            try {
+                val pkg = store.loadPackage(pluginId)
+                    ?: error("This module's package file is missing.")
+                val installed = store.listInstalled().firstOrNull { it.pluginId == pluginId }
+                val copyName = "${pkg.name.take(60)} Copy"
+                val existingIds = store.listInstalled().map { it.pluginId }.toHashSet()
+                val id = allocatePluginId(copyName, existingIds)
+                val spec = pkg.developmentModule
+                val copied = pkg.copy(
+                    pluginId = id,
+                    name = copyName,
+                    version = "1.0.0",
+                    versionCode = 1,
+                    screens = pkg.screens.map { screen ->
+                        if (screen.id == spec?.landingScreenId) screen.copy(title = copyName) else screen
+                    },
+                    developmentModule = spec?.copy(
+                        name = copyName,
+                        aiAccess = false,
+                        searchIndexed = false
+                    ),
+                    packageSha256 = ""
+                ).let { it.copy(packageSha256 = ExtensionPlatformV3Validator.computePackageSha256(it)) }
+                DevelopmentModuleFactory.firstValidationError(copied)?.let { error(it) }
+                store.installOrUpdate(
+                    pkg = copied,
+                    approvedCapabilities = installed?.grantedCapabilities ?: copied.requestedCapabilities,
+                    selectedPlacements = copied.placements
+                ).getOrThrow()
+                id
+            } catch (t: Throwable) {
+                errorMessage = t.message ?: "Could not duplicate the module."
+                null
+            }
+        }
+        if (newId != null) refresh()
+        return newId
+    }
+
+    /** Serializes the module package JSON (same format accepted by the v3 strict importer). */
+    suspend fun exportModuleJson(pluginId: String): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val pkg = store.loadPackage(pluginId)
+                    ?: error("This module's package file is missing.")
+                PluginWorkspaceV2Json.strict.encodeToString(ExtensionPackageV3.serializer(), pkg)
+            }.onFailure {
+                errorMessage = it.message ?: "Could not export the module."
+            }.getOrNull()
+        }
+
+    /**
+     * Deletes the module package and its private progress. Canonical records
+     * live outside the module (journal/evidence stores) and are only unlinked,
+     * never deleted, by this operation.
+     */
+    suspend fun deleteModule(pluginId: String): Boolean {
+        errorMessage = null
+        val deleted = withContext(Dispatchers.IO) {
+            runCatching { store.uninstall(pluginId, keepData = false) }.getOrDefault(false)
+        }
+        if (selectedModuleId == pluginId) selectedModuleId = null
+        if (deleted) {
+            refresh()
+        } else {
+            errorMessage = "Could not delete the module."
+        }
+        return deleted
     }
 
     suspend fun loadPackage(pluginId: String): ExtensionPackageV3? =
@@ -206,8 +438,27 @@ class DevelopmentModulesController(
 
     private companion object {
         const val KIND_DEVELOPMENT_MODULE = "development_module"
+        const val KEY_PINNED = "module_pinned"
+        const val KEY_HIDDEN = "module_hidden"
+        const val KEY_ARCHIVED = "module_archived"
+        const val KEY_ORDER = "module_order"
+        const val MAX_PLUGIN_ID_LENGTH = 64
+        const val MAX_SLUG_LENGTH = 48
     }
 }
+
+/** Module-owned layout flags persisted in the module's runtime-state variables. */
+data class ModuleLayout(
+    val pinned: Boolean = false,
+    val hidden: Boolean = false,
+    val archived: Boolean = false,
+    val order: Int = Int.MAX_VALUE
+)
+
+data class DevelopmentModuleEntry(
+    val installed: InstalledExtensionV3,
+    val layout: ModuleLayout = ModuleLayout()
+)
 
 /**
  * Progress view over the module's namespaced runtime-state variables. All
@@ -259,31 +510,74 @@ fun DevelopmentModulesCard(
     CairnCard(modifier = modifier) {
         CairnSectionTitle(
             title = "Development Modules",
-            subtitle = "Guided skill modules that live on this device. Start from a template, open a module to review its structure, and pause or resume it anytime.",
+            subtitle = "Guided skill modules that live on this device. Start from a template, open a module to work through its activities, and pin, reorder, hide, archive or pause it anytime.",
             icon = CairnIcons.Compass,
-            badgeText = if (activeController.modules.isEmpty()) null else "${activeController.modules.size}"
+            badgeText = if (activeController.entries.isEmpty()) null else "${activeController.entries.size}"
         )
 
-        if (activeController.modules.isEmpty()) {
+        val visibleEntries = activeController.visibleEntries
+        if (visibleEntries.isEmpty()) {
             CairnSunkenBox {
                 Text(
                     text = if (activeController.loading) {
                         "Loading modules…"
+                    } else if (activeController.entries.isEmpty()) {
+                        "No development modules yet. Add one from a template — blank, skill builder, practice tracker, course style, reflection journal, or Public Speaking Studio."
                     } else {
-                        "No development modules yet. Add one from a template — blank, skill builder, practice tracker, course style, or reflection journal."
+                        "All modules are hidden or archived. Open one below to unhide or restore it."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
             }
         } else {
-            activeController.modules.forEach { module ->
+            visibleEntries.forEach { entry ->
+                val module = entry.installed
                 DevelopmentModuleRow(
                     module = module,
+                    pinned = entry.layout.pinned,
                     onOpen = { activeController.selectedModuleId = module.pluginId },
                     onTogglePaused = {
                         scope.launch { activeController.setPaused(module.pluginId, module.enabled) }
                     }
+                )
+            }
+        }
+
+        val hiddenEntries = activeController.hiddenEntries
+        if (hiddenEntries.isNotEmpty()) {
+            Text(
+                text = "Hidden (${hiddenEntries.size})",
+                style = MaterialTheme.typography.titleSmall,
+                color = style.text2
+            )
+            hiddenEntries.forEach { entry ->
+                val module = entry.installed
+                DevelopmentModuleRow(
+                    module = module,
+                    tagText = "Hidden",
+                    onOpen = { activeController.selectedModuleId = module.pluginId },
+                    onTogglePaused = {
+                        scope.launch { activeController.setPaused(module.pluginId, module.enabled) }
+                    }
+                )
+            }
+        }
+
+        val archivedEntries = activeController.archivedEntries
+        if (archivedEntries.isNotEmpty()) {
+            Text(
+                text = "Archived (${archivedEntries.size})",
+                style = MaterialTheme.typography.titleSmall,
+                color = style.text2
+            )
+            archivedEntries.forEach { entry ->
+                val module = entry.installed
+                DevelopmentModuleRow(
+                    module = module,
+                    tagText = "Archived",
+                    onOpen = { activeController.selectedModuleId = module.pluginId },
+                    onTogglePaused = null
                 )
             }
         }
@@ -325,9 +619,13 @@ fun DevelopmentModulesCard(
 private fun DevelopmentModuleRow(
     module: InstalledExtensionV3,
     onOpen: () -> Unit,
-    onTogglePaused: () -> Unit
+    onTogglePaused: (() -> Unit)?,
+    pinned: Boolean = false,
+    tagText: String? = null
 ) {
     val style = LocalSanctuaryStyle.current
+    val badgeText = tagText
+        ?: if (pinned) "Pinned · ${statusLabel(module.lifecycleState)}" else statusLabel(module.lifecycleState)
     CairnSunkenBox(
         modifier = Modifier
             .fillMaxWidth()
@@ -363,13 +661,15 @@ private fun DevelopmentModuleRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            CairnTagBadge(text = statusLabel(module.lifecycleState))
-            IconButton(onClick = onTogglePaused) {
-                Icon(
-                    imageVector = if (module.enabled) CairnIcons.Pause else CairnIcons.Play,
-                    contentDescription = if (module.enabled) "Pause module" else "Resume module",
-                    tint = style.text2
-                )
+            CairnTagBadge(text = badgeText)
+            if (onTogglePaused != null) {
+                IconButton(onClick = onTogglePaused) {
+                    Icon(
+                        imageVector = if (module.enabled) CairnIcons.Pause else CairnIcons.Play,
+                        contentDescription = if (module.enabled) "Pause module" else "Resume module",
+                        tint = style.text2
+                    )
+                }
             }
             Icon(
                 CairnIcons.ChevronRight,
@@ -524,9 +824,14 @@ private fun DevelopmentModuleDetailDialog(
 ) {
     val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var pkg by remember { mutableStateOf<ExtensionPackageV3?>(null) }
     var progress by remember { mutableStateOf<ModuleProgress?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var actionMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(moduleId) {
         val loaded = controller.loadPackage(moduleId)
@@ -538,7 +843,9 @@ private fun DevelopmentModuleDetailDialog(
         }
     }
 
-    val installed = controller.modules.firstOrNull { it.pluginId == moduleId }
+    val entry = controller.entryById(moduleId)
+    val installed = entry?.installed
+    val layout = entry?.layout ?: ModuleLayout()
     val spec = pkg?.developmentModule
 
     Dialog(
@@ -616,6 +923,9 @@ private fun DevelopmentModuleDetailDialog(
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CairnTagBadge(text = statusLabel(installed?.lifecycleState))
+                            if (layout.pinned) CairnTagBadge(text = "Pinned")
+                            if (layout.hidden) CairnTagBadge(text = "Hidden")
+                            if (layout.archived) CairnTagBadge(text = "Archived")
                             CairnTagBadge(text = "Visibility: ${spec?.visibility ?: "active"}")
                             CairnTagBadge(text = "${spec?.skills?.size ?: 0} skills")
                             CairnTagBadge(text = "${spec?.subdomains?.size ?: 0} subdomains")
@@ -791,6 +1101,174 @@ private fun DevelopmentModuleDetailDialog(
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text3
                         )
+                    }
+                }
+
+                if (installed != null) {
+                    val visibleIds = controller.modules.map { it.pluginId }
+                    val visibleIndex = visibleIds.indexOf(moduleId)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SectionHeading("Manage module", style.text)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (visibleIndex >= 0) {
+                                CairnSecondaryButton(
+                                    onClick = { scope.launch { controller.moveModule(moduleId, up = true) } },
+                                    enabled = visibleIndex > 0
+                                ) {
+                                    Text("Move up")
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { scope.launch { controller.moveModule(moduleId, up = false) } },
+                                    enabled = visibleIndex < visibleIds.lastIndex
+                                ) {
+                                    Text("Move down")
+                                }
+                            }
+                            CairnSecondaryButton(
+                                onClick = { scope.launch { controller.setPinned(moduleId, !layout.pinned) } }
+                            ) {
+                                Text(if (layout.pinned) "Unpin" else "Pin")
+                            }
+                            if (!layout.archived) {
+                                CairnSecondaryButton(
+                                    onClick = { scope.launch { controller.setHidden(moduleId, !layout.hidden) } }
+                                ) {
+                                    Text(if (layout.hidden) "Unhide" else "Hide")
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { scope.launch { controller.setArchived(moduleId, true) } }
+                                ) {
+                                    Text("Archive")
+                                }
+                            } else {
+                                CairnSecondaryButton(
+                                    onClick = { scope.launch { controller.setArchived(moduleId, false) } }
+                                ) {
+                                    Text("Restore")
+                                }
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    renaming = !renaming
+                                    renameText = installed.name
+                                }
+                            ) {
+                                Text(if (renaming) "Cancel rename" else "Rename")
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    scope.launch {
+                                        val json = controller.exportModuleJson(moduleId)
+                                        if (json != null) {
+                                            clipboard.setText(AnnotatedString(json))
+                                            actionMessage = "Module package JSON copied to clipboard."
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text("Export JSON")
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    scope.launch {
+                                        val newId = controller.duplicateModule(moduleId)
+                                        if (newId != null) {
+                                            actionMessage = "Duplicated as a new module (${newId.removePrefix(DevelopmentModuleContract.DEVMOD_ID_PREFIX)})."
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text("Duplicate")
+                            }
+                            CairnSecondaryButton(onClick = { confirmDelete = true }) {
+                                Text("Delete")
+                            }
+                        }
+                        if (renaming) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = renameText,
+                                    onValueChange = { renameText = it },
+                                    label = { Text("Module name") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val ok = controller.renameModule(moduleId, renameText)
+                                            if (ok) {
+                                                pkg = controller.loadPackage(moduleId)
+                                                renaming = false
+                                                actionMessage = "Module renamed."
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text("Save")
+                                }
+                            }
+                        }
+                        if (confirmDelete) {
+                            CairnSunkenBox {
+                                Text(
+                                    text = "Delete this module? Its structure and private progress on this device will be removed. Canonical records it references in your journal stay untouched — only the module link is removed. This cannot be undone.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CairnSecondaryButton(
+                                        onClick = { confirmDelete = false },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Cancel")
+                                    }
+                                    CairnPrimaryButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val ok = controller.deleteModule(moduleId)
+                                                if (ok) {
+                                                    confirmDelete = false
+                                                    onDismiss()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Delete module")
+                                    }
+                                }
+                            }
+                        }
+                        actionMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.ok
+                            )
+                        }
+                        controller.errorMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.danger
+                            )
+                        }
                     }
                 }
 
