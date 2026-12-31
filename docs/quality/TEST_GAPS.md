@@ -169,18 +169,37 @@ Remaining verification gaps (require CI or external environment):
 - **Permanent-fix plan (not blocking the push gate):** (a) raise per-test timeout for whole-app flows on nightly runners or add a warm-up/retry step; (b) isolate the timeout-prone test classes so a single timeout cannot cascade (e.g. separate fast-adb invocations per class); (c) re-run nightly on `main` and monitor. Do not skip or weaken these tests.
 - **Status:** OPEN (monitoring; push-gate lanes green on every commit this session).
 
+<<<<<<< Updated upstream
 ---
 ## 12. PDM-T2 8-step Builder Wizard Slice (`2026-12-31`)
 - **Added:** 8-step guided creation wizard in `DevelopmentModulesSection` (Template, Identity, Purpose/Structure, Activities, Tracking, Privacy & AI, Review, Create) backed by `DevelopmentModuleFactory.BuilderConfig` / `createPackage(config)` and controller `createModule(config)`; pure JVM `DevelopmentModuleFactoryConfigTest` covers activity toggles and `aiAccess` capability requirement.
 - **Remaining gaps:** no Robolectric/Compose test for the wizard UI flow itself; no structure/activity editing UI; no instrumentation create-flow test; CI green on `1db0b08`.
+=======
+## 14. EXT-T10 Post-Restore Review card (`2026-12-31`)
+
+- **Added:** `SanctuaryViewModel.extensionRestoreReview` set after a successful staged extension bundle restore; dismissed via `dismissExtensionRestoreReview()`; Plugin Hub Installed tab renders a dismissible "Restore review" card with staged v1/v2/v3/edges file counts and the "disabled until review/enable" note, never auto-activating.
+- **CI:** green on `5d009c0` (Repository Checks, Native Android APK, Visual QA Lab incl. 1397 JVM unit tests + emulator instrumentation).
+- **Remaining gaps:** no dedicated unit test for `summarizeRestoredExtensionBundle` counts; restore path covered only indirectly via `BackupExtensionBundleTest` and existing restore tests.
+
+## 12. PDM-T2 8-step Builder Wizard Slice (`2026-12-31`)
+
+- **Observed:** The nightly-only API 34 (font 1.6) / API 35 (font 0.85) matrix jobs fail with a single 240s `TestTimedOutException` (e.g. `insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly`, `pluginsAndBuilderRapidTabSwitchingLoopNeverCrashes`, `pluginHubAllFourTabsAndStudioCanvasV3ControlsRender`, `pluginsAndBuilderStayOfflineWithoutLegacyAiOrMcpPanels`) which then cascades: every subsequent test in that class fails with `IllegalStateException: Already interrogating!` because the Compose test framework never recovers after a `test timed out` interruption.
+- **Pre-existing evidence:** Identical signature on the Dec 30 nightly (run `52745503719`, commit `bc38c8a4`, before any CAIRN-MMR-002 session commits) and the Dec 31 nightly (run `52965054509`, commit `1db0b08`). The required push-run lanes are green on `1db0b08` (`52964496247`, `52964496339`, `52964496369` all success) — the nightly-only matrix jobs are not part of the push gate.
+- **Root-cause hypothesis:** Slow first-time startup on cold nightly emulators (nightly jobs re-download/allocate fresh runners; the tests that time out are whole-app flows needing full app boot + `waitUntil` polling loops of up to 240s). The single timeout breaks the framework's interrogation lock for the remainder of the class (a known Compose test-main-thread interruption behavior), turning 1 slow test into 10+ failures. No code regression is implicated: same failures occur on `bc38c8a4`, which predates this session.
+- **Permanent-fix plan (not blocking the push gate):** (a) raise per-test timeout for whole-app flows on nightly runners or add a warm-up/retry step; (b) isolate the timeout-prone test classes so a single timeout cannot cascade (e.g. separate fast-adb invocations per class); (c) re-run nightly on `main` and monitor. Do not skip or weaken these tests.
+- **Status:** OPEN (monitoring; push-gate lanes green on every commit this session).
+>>>>>>> Stashed changes
 
 ---
 ## 13. PDM-T4 Cross-Space Edge Store Slice (`2026-12-31`)
 - **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
 - **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor; VM helpers `listCrossSpaceEdgesFor`/`addCrossSpaceEdge`/`removeCrossSpaceEdge`; module-detail dialog "Cross-space links" list/remove section wired through `YouHubScreen` → `YouSectionViews` → `DevelopmentModulesCard` → detail dialog. CI green on `d32ab96` (store) and `6856e01` (edge UI wiring + import fix).
+<<<<<<< Updated upstream
 - **Backup/restore inclusion (CI green on `9048ae3`):** `collectExtensionFilesForBackup` and `restoreExtensionBundleToStaging` allowed roots include `cairn_cross_space_edges/`; restore review counts `edges=`; `BackupExtensionBundleTest.crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips` covers the bundle round-trip.
 - **Add-link creation UI (local, CI pending):** pure `CrossSpaceLinkCandidates.fromState` projects existing canonical records across Plan/Learn/Vault (capped at 12 per kind, blank ids skipped) with `CrossSpaceLinkCandidatesTest`; module-detail "Add link" picker adds a by-id edge with an optional ≤160-char note through the new suspend `addCrossSpaceEdge` helper, refreshes the edge list, and never copies/edits the canonical record.
-- **Remaining gaps:** add-link UI flow on non-module surfaces (Plan/Vault/Learn); no instrumentation test for the picker; the add-link slice itself is CI pending.
+- **Backup/restore inclusion (local, CI pending):** `collectExtensionFilesForBackup` and `restoreExtensionBundleToStaging` allowed roots now include `cairn_cross_space_edges/`; restore review counts `edges=`; `BackupExtensionBundleTest.crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips` covers the bundle round-trip.
+- **Remaining gaps:** no add-link UI flow on non-module surfaces (Plan/Vault/Learn); no instrumentation test; cleanup `064e6ee` (lifting the links section out of the subdomains-only wrapper) was CI-verified green; backup/restore inclusion slice itself was CI-verified green on `9048ae3`.
+>>>>>>> Stashed changes
 
 ---
 ## 14. EXT-T10 Post-Restore Review card (`2026-12-31`)
