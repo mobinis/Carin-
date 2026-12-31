@@ -189,7 +189,8 @@ Remaining verification gaps (require CI or external environment):
 
 - **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
 - **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor; VM helpers `listCrossSpaceEdgesFor`/`addCrossSpaceEdge`/`removeCrossSpaceEdge`; module-detail dialog "Cross-space links" list/remove section wired through `YouHubScreen` → `YouSectionViews` → `DevelopmentModulesCard` → detail dialog. CI green on `d32ab96` (store) and `6856e01` (edge UI wiring + import fix).
-- **Remaining gaps:** no add-link UI flow on non-module surfaces (Plan/Vault/Learn); no backup/restore inclusion for the edge-store file; no instrumentation test; cleanup commit lifting the links section out of the subdomains-only wrapper has not yet been CI-verified.
+- **Backup/restore inclusion (local, CI pending):** `collectExtensionFilesForBackup` and `restoreExtensionBundleToStaging` allowed roots now include `cairn_cross_space_edges/`; restore review counts `edges=`; `BackupExtensionBundleTest.crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips` covers the bundle round-trip.
+- **Remaining gaps:** no add-link UI flow on non-module surfaces (Plan/Vault/Learn); no instrumentation test; cleanup `064e6ee` (lifting the links section out of the subdomains-only wrapper) was CI-verified green; the backup/restore inclusion slice itself is CI pending.
 
 ## 10. Known Flaky Robolectric Test (`N-BUG-53`, opened 2026-12-31)
 

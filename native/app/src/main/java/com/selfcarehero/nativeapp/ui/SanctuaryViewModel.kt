@@ -2172,14 +2172,15 @@ class SanctuaryViewModel(
         val v1 = files.keys.count { it.replace('\\', '/').startsWith("cairn_plugins_v1/") }
         val v2 = files.keys.count { it.replace('\\', '/').startsWith("cairn_plugins_v2/") }
         val v3 = files.keys.count { it.replace('\\', '/').startsWith("cairn_extensions_v3/") }
-        return "Restored extension files staged (disabled for safety): v1=$v1, v2=$v2, v3=$v3. Review installed extensions before enabling."
+        val edges = files.keys.count { it.replace('\\', '/').startsWith("cairn_cross_space_edges/") }
+        return "Restored extension files staged (disabled for safety): v1=$v1, v2=$v2, v3=$v3, edges=$edges. Review installed extensions before enabling."
     }
 
     private fun restoreExtensionBundleToStaging(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): Result<Unit> = runCatching {
         val files = com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle)
         if (files.isEmpty()) return@runCatching
         val base = getApplication<Application>().filesDir
-        val allowedRoots = listOf("cairn_plugins_v1/", "cairn_plugins_v2/", "cairn_extensions_v3/")
+        val allowedRoots = listOf("cairn_plugins_v1/", "cairn_plugins_v2/", "cairn_extensions_v3/", "cairn_cross_space_edges/")
         files.forEach { (rel, bytes) ->
             val clean = rel.replace('\\', '/').trim().trimStart('/')
             if (clean.isBlank() || clean.contains("..")) return@forEach
@@ -2248,7 +2249,7 @@ class SanctuaryViewModel(
     }
 
     private fun collectExtensionFilesForBackup(): Map<String, ByteArray> {
-        val roots = listOf("cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3")
+        val roots = listOf("cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3", "cairn_cross_space_edges")
         val out = linkedMapOf<String, ByteArray>()
         val base = getApplication<Application>().filesDir
         roots.forEach { rootName ->

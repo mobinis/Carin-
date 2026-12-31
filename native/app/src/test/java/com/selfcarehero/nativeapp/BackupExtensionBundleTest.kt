@@ -42,6 +42,22 @@ class BackupExtensionBundleTest {
     }
 
     @Test
+    fun crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips() {
+        val files = mapOf(
+            "cairn_cross_space_edges/edges.json" to
+                "{\"version\":1,\"edges\":[{\"edgeId\":\"xse_task_a_dev_module_m1\",\"sourceKind\":\"task\",\"sourceId\":\"a\",\"targetKind\":\"dev_module\",\"targetId\":\"m1\",\"createdAtEpochMs\":1,\"note\":\"\"}]}"
+                    .toByteArray()
+        )
+        val bundle = BackupEngine.collectExtensionBundle(files)
+        assertTrue(bundle.included)
+        val decoded = BackupEngine.decodeExtensionBundle(bundle)
+        assertEquals(
+            files.getValue("cairn_cross_space_edges/edges.json").toString(Charsets.UTF_8),
+            decoded.getValue("cairn_cross_space_edges/edges.json").toString(Charsets.UTF_8)
+        )
+    }
+
+    @Test
     fun exportPayloadCarriesExtensionBundleAndDecodeRejectsTraversal() {
         val state = AppState()
         val bundle = ExportedExtensionBundle(
