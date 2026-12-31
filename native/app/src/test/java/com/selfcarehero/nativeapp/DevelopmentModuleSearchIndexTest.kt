@@ -79,7 +79,7 @@ class DevelopmentModuleSearchIndexTest {
         assertFalse(speaking.hidden)
         assertFalse(speaking.archived)
         assertTrue(speaking.enabled)
-        assertTrue(speaking.keywords.contains("Pace") || speaking.keywords.isNotBlank())
+        assertTrue(speaking.keywords.contains("Pace"))
 
         val quiet = catalog.first { it.id == "devmod_quiet_notes" }
         assertFalse(quiet.searchIndexed)

@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.domain
 
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleLayout
 import com.selfcarehero.nativeapp.plugins.ExtensionPackageV3
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
@@ -25,13 +26,17 @@ object DevelopmentModuleSearchIndex {
     ): List<GlobalSearchDevelopmentModule> = installed
         .filter { it.kind == DevelopmentModuleLayout.KIND }
         .mapNotNull { inst ->
-            val spec = packageByPlugin[inst.pluginId]?.developmentModule ?: return@mapNotNull null
+            val pkg = packageByPlugin[inst.pluginId] ?: return@mapNotNull null
+            // Defense in depth: both the registry record and manifest must be modules.
+            if (pkg.kind != DevelopmentModuleLayout.KIND) return@mapNotNull null
+            val spec = pkg.developmentModule ?: return@mapNotNull null
             val vars = variablesByPlugin[inst.pluginId].orEmpty()
             val hidden = vars[DevelopmentModuleLayout.KEY_HIDDEN] == "1"
             val archived = vars[DevelopmentModuleLayout.KEY_ARCHIVED] == "1"
             val keywords = buildList {
-                add(spec.skills.joinToString(" ") { it.name })
+                add(spec.skills.joinToString(" ") { "${it.name} ${it.description}".trim() })
                 add(spec.subdomains.joinToString(" ") { it.name })
+                add(spec.milestones.joinToString(" ") { it.name })
             }.joinToString(" ").trim()
             GlobalSearchDevelopmentModule(
                 id = inst.pluginId,
@@ -73,7 +78,9 @@ object DevelopmentModuleSearchIndex {
      */
     fun deepLinkFor(pluginId: String): String? {
         val clean = pluginId.trim()
-        if (!clean.startsWith("devmod_")) return null
+        val prefix = DevelopmentModuleContract.DEVMOD_ID_PREFIX
+        if (!clean.startsWith(prefix)) return null
+        if (clean.removePrefix(prefix).isBlank()) return null
         if (clean.length > 64 || !SAFE_ID.matches(clean)) return null
         return "${DevelopmentModuleLayout.DEEP_LINK_PREFIX}$clean/"
     }

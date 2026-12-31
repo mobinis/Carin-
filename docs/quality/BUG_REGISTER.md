@@ -274,3 +274,8 @@
 | ID | Severity | Status | Component | Root Cause, Fix & Verification Evidence |
 |---|---|---|---|---|
 | `CI-11D7133-ROBO-RACE-01` | Medium | **PARTIALLY VERIFIED** *(fix pushed; CI pending)* | `test/.../DevelopmentModulesSectionRobolectricTest.kt:80` | `cardShowsInstalledModuleAndPauseToggles` awaited the store record becoming disabled before asserting the "Resume module" label; the store write lands before `setPaused`'s `refresh()` updates Compose state, so the label assertion raced (1339 tests, 1 failed; emulator instrumentation + Visual QA + APK compile all green on `11d7133`). Fix: await `controller.modules` enabled=false (UI state) then `waitForIdle()`. `EL-090`. |
+
+### CI JVM/APK Failure at `c8b72b8` (`DevelopmentModuleSearchIndexTest`) — 2026-12-31
+| ID | Severity | Status | Component | Root Cause, Fix & Verification Evidence |
+|---|---|---|---|---|
+| `CI-C8B72B8-DEVMOD-SEARCH-01` | Medium | **PARTIALLY VERIFIED** *(fix pushed; CI pending)* | `domain/DevelopmentModuleSearchIndex.kt`, `test/.../DevelopmentModuleSearchIndexTest.kt` | Three opt-in search defects surfaced on the first CI run of the slice: (1) catalog indexed a registry-record module whose package manifest `kind` was `workspace`; (2) `deepLinkFor("devmod_")` accepted an empty slug suffix because the regex allowed `devmod_`; (3) searchable keywords omitted skill descriptions, so `Pace` (declared in `DevelopmentModuleSkill.description`) found no module. Fixes: require both registry `kind` and manifest `kind` to be `development_module`; reject blank suffix after `devmod_`; include skill descriptions and milestone names in keywords. Tightened keyword assertion to require `Pace`. `EL-091`. |
