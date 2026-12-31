@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.approveAiGatewayProposal
 import com.selfcarehero.nativeapp.ui.rejectAiGatewayProposal
+import com.selfcarehero.nativeapp.ui.refreshAiGatewayDevelopmentModules
 import com.selfcarehero.nativeapp.ui.requestAiGatewayAssistance
 import com.selfcarehero.nativeapp.ui.setAiGatewayCredential
 import com.selfcarehero.nativeapp.ui.setAiGatewayEnabled
@@ -61,6 +63,11 @@ fun AiGatewaySection(
     val error by viewModel.aiGatewayError.collectAsState()
     val offlinePrompt by viewModel.aiGatewayOfflinePrompt.collectAsState()
     val proposal by viewModel.aiGatewayProposal.collectAsState()
+    val developmentModuleSources by viewModel.aiGatewayDevelopmentModules.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshAiGatewayDevelopmentModules()
+    }
 
     var taskId by rememberSaveable { mutableStateOf("TutorExplanation") }
     var prompt by rememberSaveable { mutableStateOf("") }
@@ -75,10 +82,19 @@ fun AiGatewaySection(
     val activeProposal = localProposal ?: proposal
     val selectedTask = AiGatewayEngine.taskById(taskId) ?: AiGatewayEngine.TASKS.firstOrNull()
         ?: return
-    val pool = remember(appState, taskId) { AiGatewayEngine.contextPool(appState) }
+    val pool = remember(appState, taskId, developmentModuleSources) {
+        AiGatewayEngine.contextPool(appState, developmentModuleSources)
+    }
     val visibleItems = pool.filter { it.scope in selectedTask.allowedScopes }
-    val payload = remember(appState, config, taskId, prompt) {
-        AiGatewayEngine.buildScopedPayload(appState, config, taskId, prompt, selectedContextIds)
+    val payload = remember(appState, config, taskId, prompt, selectedContextIds, developmentModuleSources) {
+        AiGatewayEngine.buildScopedPayload(
+            appState,
+            config,
+            taskId,
+            prompt,
+            selectedContextIds,
+            developmentModuleSources
+        )
     }
     val provider = AiGatewayEngine.providerById(config.providerId) ?: AiGatewayEngine.PROVIDERS.firstOrNull()
         ?: return

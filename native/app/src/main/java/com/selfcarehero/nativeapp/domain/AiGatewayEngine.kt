@@ -225,6 +225,11 @@ object AiGatewayEngine {
         AiGatewayScopeSpec("recordings", "Voice & speaking recordings", excludedByDefault = true),
         AiGatewayScopeSpec("finance", "Finance & money data", excludedByDefault = true),
         AiGatewayScopeSpec("private_people", "Private People contacts", excludedByDefault = true),
+        AiGatewayScopeSpec(
+            DevelopmentModuleAiContext.SCOPE_ID,
+            "Development module summaries (declared structure & counts only)",
+            excludedByDefault = true
+        ),
         AiGatewayScopeSpec("security_secrets", "Security secrets (never sent)", excludedByDefault = true, alwaysBlocked = true)
     )
 
@@ -236,7 +241,7 @@ object AiGatewayEngine {
             id = "TutorExplanation",
             label = "Tutor & Simpler Explanation",
             description = "Explain a concept simply with a tiny example.",
-            allowedScopes = setOf("learning_notes"),
+            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -247,7 +252,7 @@ object AiGatewayEngine {
             id = "PrerequisiteHelp",
             label = "Prerequisites & Foundations",
             description = "List the foundation ideas to learn first.",
-            allowedScopes = setOf("learning_notes"),
+            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -258,7 +263,7 @@ object AiGatewayEngine {
             id = "SocraticQuestions",
             label = "Socratic Questions",
             description = "Ask guiding questions instead of giving answers.",
-            allowedScopes = setOf("learning_notes"),
+            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -269,7 +274,7 @@ object AiGatewayEngine {
             id = "PracticeScenario",
             label = "Practice & Scenarios",
             description = "Generate a safe practice scenario or drill.",
-            allowedScopes = setOf("learning_notes", "planning"),
+            allowedScopes = setOf("learning_notes", "planning", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -280,7 +285,7 @@ object AiGatewayEngine {
             id = "FeedbackOnWork",
             label = "Feedback on Submitted Work",
             description = "Give structured feedback on work you explicitly submit.",
-            allowedScopes = setOf("learning_notes"),
+            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -291,7 +296,7 @@ object AiGatewayEngine {
             id = "ResearchWithSources",
             label = "Resources & Research",
             description = "Suggest research steps and sources to verify yourself.",
-            allowedScopes = setOf("learning_notes"),
+            allowedScopes = setOf("learning_notes", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = false,
             requiresExplicitRecordConsent = false,
             requiresSources = true,
@@ -324,7 +329,7 @@ object AiGatewayEngine {
             id = "PatternHypotheses",
             label = "Pattern Hypotheses",
             description = "Offer tentative patterns with explicit uncertainty labels.",
-            allowedScopes = setOf("learning_notes", "planning"),
+            allowedScopes = setOf("learning_notes", "planning", DevelopmentModuleAiContext.SCOPE_ID),
             nonClinicalNotice = true,
             requiresExplicitRecordConsent = false,
             requiresSources = false,
@@ -411,7 +416,8 @@ object AiGatewayEngine {
             "recording" to "recordings",
             "finance" to "finance",
             "people" to "private_people",
-            "security" to "security_secrets"
+            "security" to "security_secrets",
+            "devmod" to DevelopmentModuleAiContext.SCOPE_ID
         )
         if (payload.includedIds.any { id ->
                 val prefix = id.substringBefore(':')
@@ -610,7 +616,10 @@ object AiGatewayEngine {
         sanitizeConfig(decoded)
     }
 
-    fun contextPool(state: AppState): List<AiGatewayContextItem> {
+    fun contextPool(
+        state: AppState,
+        developmentModuleContext: List<AiDevelopmentModuleSource> = emptyList()
+    ): List<AiGatewayContextItem> {
         val out = mutableListOf<AiGatewayContextItem>()
 
         state.learnedItems.orEmpty().takeLast(8).forEach { item ->
@@ -706,6 +715,7 @@ object AiGatewayEngine {
                 text = SensitiveDataSanitizer.redactSensitiveText(body).take(240)
             )
         }
+        out += DevelopmentModuleAiContext.items(developmentModuleContext)
         return out
     }
 
@@ -714,7 +724,8 @@ object AiGatewayEngine {
         config: AiGatewayConfig,
         taskId: String,
         userPrompt: String,
-        selectedContextIds: Set<String> = emptySet()
+        selectedContextIds: Set<String> = emptySet(),
+        developmentModuleContext: List<AiDevelopmentModuleSource> = emptyList()
     ): AiGatewayScopedPayload {
         val spec = taskById(taskId) ?: TASKS.firstOrNull() ?: return AiGatewayScopedPayload(
             taskId = taskId,
@@ -727,7 +738,7 @@ object AiGatewayEngine {
             blockedNotice = "No AI tasks are available."
         )
         val granted = config.grantedScopes.toSet()
-        val pool = contextPool(state)
+        val pool = contextPool(state, developmentModuleContext)
         val eligibleScopes = spec.allowedScopes.filter { it in granted && it !in ALWAYS_BLOCKED_SCOPES }
         val selected = pool.filter { item ->
             item.id in selectedContextIds &&
@@ -829,8 +840,11 @@ object AiGatewayEngine {
         config: AiGatewayConfig,
         taskId: String,
         userPrompt: String,
-        selectedContextIds: Set<String> = emptySet()
-    ): String = exportOfflinePrompt(buildScopedPayload(state, config, taskId, userPrompt, selectedContextIds))
+        selectedContextIds: Set<String> = emptySet(),
+        developmentModuleContext: List<AiDevelopmentModuleSource> = emptyList()
+    ): String = exportOfflinePrompt(
+        buildScopedPayload(state, config, taskId, userPrompt, selectedContextIds, developmentModuleContext)
+    )
 
     private fun stringField(obj: JsonObject, key: String, maxLen: Int): String? =
         (obj[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.take(maxLen)
@@ -960,6 +974,7 @@ object AiGatewayEngine {
         userPrompt: String,
         targetRecordId: String? = null,
         selectedContextIds: Set<String> = emptySet(),
+        developmentModuleContext: List<AiDevelopmentModuleSource> = emptyList(),
         cancelFlag: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false),
         transport: (AiGatewayTransportRequest, java.util.concurrent.atomic.AtomicBoolean) -> AiGatewayTransportResult = { request, flag ->
             AiGatewayTransport.dispatch(request, flag)
@@ -975,7 +990,14 @@ object AiGatewayEngine {
                 payload = null
             )
         }
-        val payload = buildScopedPayload(state, sanitizedConfig, taskId, userPrompt, selectedContextIds)
+        val payload = buildScopedPayload(
+            state,
+            sanitizedConfig,
+            taskId,
+            userPrompt,
+            selectedContextIds,
+            developmentModuleContext
+        )
         val offline = exportOfflinePrompt(payload)
         val sendDecision = canSendPayload(sanitizedConfig, payload)
         if (!sendDecision.allowed) {

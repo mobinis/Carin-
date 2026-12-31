@@ -1,8 +1,12 @@
 package com.selfcarehero.nativeapp.ui
 
+import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.domain.AiGatewayEngine
 import com.selfcarehero.nativeapp.domain.AiGatewayOutcome
+import com.selfcarehero.nativeapp.domain.AiDevelopmentModuleSource
+import com.selfcarehero.nativeapp.domain.DevelopmentModuleAiContext
+import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,6 +31,12 @@ fun SanctuaryViewModel.requestAiGatewayAssistance(
     val stateSnapshot = appState.value
     activeAiGatewayJob = viewModelScope.launch(Dispatchers.IO) {
         try {
+            val moduleSources = runCatching {
+                DevelopmentModuleAiContext.loadSources(
+                    ExtensionPlatformV3Store(getApplication<Application>().filesDir)
+                )
+            }.getOrDefault(_aiGatewayDevelopmentModules.value)
+            _aiGatewayDevelopmentModules.value = moduleSources
             val result = withContext(Dispatchers.Default) {
                 withTimeoutOrNull(configSnapshot.timeoutSeconds.coerceIn(5, 120) * 1_000L + 1_000L) {
                     AiGatewayEngine.requestAssistance(
@@ -36,6 +46,7 @@ fun SanctuaryViewModel.requestAiGatewayAssistance(
                         userPrompt = prompt,
                         targetRecordId = targetRecordId,
                         selectedContextIds = selectedContextIds,
+                        developmentModuleContext = moduleSources,
                         cancelFlag = flag
                     )
                 }
@@ -43,7 +54,14 @@ fun SanctuaryViewModel.requestAiGatewayAssistance(
             if (flag.get()) return@launch
             if (result == null) {
                 _aiGatewayError.value = "AI request timed out. Your prompt package remains available offline."
-                _aiGatewayOfflinePrompt.value = AiGatewayEngine.offlinePrompt(stateSnapshot, configSnapshot, taskId, prompt)
+                _aiGatewayOfflinePrompt.value = AiGatewayEngine.offlinePrompt(
+                    stateSnapshot,
+                    configSnapshot,
+                    taskId,
+                    prompt,
+                    selectedContextIds,
+                    moduleSources
+                )
                 return@launch
             }
             when (result) {
@@ -54,7 +72,14 @@ fun SanctuaryViewModel.requestAiGatewayAssistance(
                 is AiGatewayOutcome.ProposalReady -> {
                     // Revalidate the latest task/scope/record grants immediately before exposing the draft.
                     val latest = _aiGatewayConfig.value
-                    val latestPayload = AiGatewayEngine.buildScopedPayload(stateSnapshot, latest, taskId, prompt, selectedContextIds)
+                    val latestPayload = AiGatewayEngine.buildScopedPayload(
+                        stateSnapshot,
+                        latest,
+                        taskId,
+                        prompt,
+                        selectedContextIds,
+                        moduleSources
+                    )
                     val permission = AiGatewayEngine.canSendPayload(latest, latestPayload)
                     if (!permission.allowed) {
                         _aiGatewayError.value = permission.reason ?: "Permission was revoked while the request was running."
@@ -199,4 +224,25 @@ fun SanctuaryViewModel.setAiGatewayOfflineFallback(enabled: Boolean) {
 }
 
 fun SanctuaryViewModel.previewAiGatewayPayload(taskId: String, prompt: String): String =
-    AiGatewayEngine.buildScopedPayload(appState.value, _aiGatewayConfig.value, taskId, prompt).dataToBeSentPreview
+    AiGatewayEngine.buildScopedPayload(
+        appState.value,
+        _aiGatewayConfig.value,
+        taskId,
+        prompt,
+        developmentModuleContext = _aiGatewayDevelopmentModules.value
+    ).dataToBeSentPreview
+
+/**
+ * Refreshes the development-module AI context projection from disk. Private
+ * module notes are never loaded into this projection.
+ */
+fun SanctuaryViewModel.refreshAiGatewayDevelopmentModules() {
+    viewModelScope.launch(Dispatchers.IO) {
+        val sources = runCatching {
+            DevelopmentModuleAiContext.loadSources(
+                ExtensionPlatformV3Store(getApplication<Application>().filesDir)
+            )
+        }.getOrNull() ?: return@launch
+        _aiGatewayDevelopmentModules.value = sources
+    }
+}

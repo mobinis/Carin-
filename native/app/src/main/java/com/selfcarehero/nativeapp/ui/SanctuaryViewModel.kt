@@ -31,6 +31,7 @@ import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
 import com.selfcarehero.nativeapp.domain.AiGatewayConfig
 import com.selfcarehero.nativeapp.domain.AiGatewayEngine
 import com.selfcarehero.nativeapp.domain.AiGatewayProposalDiff
+import com.selfcarehero.nativeapp.domain.AiDevelopmentModuleSource
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AntiGoalItem
@@ -288,6 +289,9 @@ class SanctuaryViewModel(
 
     internal val _aiGatewayProposal = MutableStateFlow<AiGatewayProposalDiff?>(null)
     val aiGatewayProposal: StateFlow<AiGatewayProposalDiff?> = _aiGatewayProposal.asStateFlow()
+
+    internal val _aiGatewayDevelopmentModules = MutableStateFlow<List<AiDevelopmentModuleSource>>(emptyList())
+    val aiGatewayDevelopmentModules: StateFlow<List<AiDevelopmentModuleSource>> = _aiGatewayDevelopmentModules.asStateFlow()
 
     internal var activeAiGatewayCancelFlag = AtomicBoolean(false)
     internal var activeAiGatewayJob: Job? = null
@@ -3929,6 +3933,7 @@ class SanctuaryViewModel(
                     activeAiGatewayJob?.cancel()
                     activeAiGatewayJob = null
                     _aiGatewayConfig.value = AiGatewayEngine.defaultConfig()
+                    _aiGatewayDevelopmentModules.value = emptyList()
                     _aiGatewayProposal.value = null
                     _aiGatewayError.value = null
                     _aiGatewayBusy.value = false
