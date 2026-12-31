@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.ui
 
+import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DevelopmentModuleApprovalCommit
 import com.selfcarehero.nativeapp.domain.DevelopmentModuleApprovals
