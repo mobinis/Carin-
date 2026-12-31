@@ -268,3 +268,9 @@
 | ID | Severity | Status | Component | Root Cause, Fix & Verification Evidence |
 |---|---|---|---|---|
 | `CI-C5C52B8-STALE-IMPORT-01` | Critical | **VERIFIED** *(fixed from CI run for `c5c52b8`; re-run green at `b383640`)* | `native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt:97` | Removing the unreferenced `SanctuaryQuickAddFab` composable from `AppShellChrome.kt` left its import in `MainActivity.kt`, failing `compileDebugKotlin`, instrumentation test compilation, and the native APK build (`Unresolved reference 'SanctuaryQuickAddFab'`). Fix: removed the stale import line (commit `b383640`). Verified: `Verify Instrumentation Test Compilation`, `Build App Debug APK`, `Build Instrumentation Test APK`, `build-native-apk` all **success** on `b383640`. `EL-087`. |
+
+
+### CI Unit Failure at `11d7133` (Native APK unit step + JVM lane) — 2026-12-31
+| ID | Severity | Status | Component | Root Cause, Fix & Verification Evidence |
+|---|---|---|---|---|
+| `CI-11D7133-ROBO-RACE-01` | Medium | **PARTIALLY VERIFIED** *(fix pushed; CI pending)* | `test/.../DevelopmentModulesSectionRobolectricTest.kt:80` | `cardShowsInstalledModuleAndPauseToggles` awaited the store record becoming disabled before asserting the "Resume module" label; the store write lands before `setPaused`'s `refresh()` updates Compose state, so the label assertion raced (1339 tests, 1 failed; emulator instrumentation + Visual QA + APK compile all green on `11d7133`). Fix: await `controller.modules` enabled=false (UI state) then `waitForIdle()`. `EL-090`. |

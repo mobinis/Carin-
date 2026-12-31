@@ -73,8 +73,11 @@ class DevelopmentModulesSectionRobolectricTest {
 
         composeRule.onNodeWithContentDescription("Pause module").performClick()
 
-        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "module paused in store") {
-            store.listInstalled().first { it.pluginId == pkg.pluginId }.enabled.not()
+        // Wait on the UI-facing controller state, not just the store: the store
+        // write completes before setPaused's refresh() reassigns modules, so a
+        // store-only condition races the recomposition that swaps the label.
+        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "controller state shows module paused") {
+            controller.modules.firstOrNull { it.pluginId == pkg.pluginId }?.enabled == false
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Resume module").assertIsDisplayed()
