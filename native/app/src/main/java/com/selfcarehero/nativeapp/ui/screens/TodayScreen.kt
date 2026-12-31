@@ -3156,6 +3156,16 @@ fun TodayScreen(
                 }
             }
         }
+
+        // PDM-T4/EXT-T9: pinned development modules projection (renders nothing when none pinned).
+        item(key = "today-pinned-development-modules") {
+            com.selfcarehero.nativeapp.ui.screens.studio.DevelopmentModuleHomePinCard(
+                onOpenModule = {
+                    viewModel.requestYouSection("development")
+                    onNavigate(SanctuaryRoute.YOU)
+                }
+            )
+        }
         }
 
         // 7. More for Today (Horizons, Mode/Mood, Practices, Growth & Ritual)

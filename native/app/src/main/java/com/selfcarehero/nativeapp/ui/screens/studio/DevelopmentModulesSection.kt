@@ -1460,6 +1460,95 @@ private fun DevelopmentModuleDetailDialog(
     }
 }
 
+private data class PinnedModuleHomeSummary(
+    val pluginId: String,
+    val name: String,
+    val spec: com.selfcarehero.nativeapp.plugins.DevelopmentModuleSpec,
+    val progress: ModuleProgress
+)
+
+/**
+ * Home `home.card` projection summary for pinned modules: counts and one next
+ * action only, never notes or invented scores. Renders nothing when no module
+ * is pinned (inactive modules stay invisible on Today).
+ */
+@Composable
+fun DevelopmentModuleHomePinCard(
+    modifier: Modifier = Modifier,
+    /** Test/preview injection point; production callers leave this null. */
+    controller: DevelopmentModulesController? = null,
+    onOpenModule: (String) -> Unit = {}
+) {
+    val rememberedController = rememberDevelopmentModulesController()
+    val activeController = controller ?: rememberedController
+    val style = LocalSanctuaryStyle.current
+    var loaded by remember { mutableStateOf(false) }
+    var summaries by remember { mutableStateOf<List<PinnedModuleHomeSummary>>(emptyList()) }
+
+    LaunchedEffect(activeController) {
+        activeController.refresh()
+        val pinned = activeController.visibleEntries.filter { it.layout.pinned }
+        summaries = pinned.mapNotNull { entry ->
+            val pkg = activeController.loadPackage(entry.installed.pluginId) ?: return@mapNotNull null
+            val spec = pkg.developmentModule ?: return@mapNotNull null
+            PinnedModuleHomeSummary(
+                pluginId = entry.installed.pluginId,
+                name = spec.name,
+                spec = spec,
+                progress = activeController.loadProgress(entry.installed.pluginId)
+            )
+        }
+        loaded = true
+    }
+
+    if (!loaded || summaries.isEmpty()) return
+
+    CairnCard(modifier = modifier.fillMaxWidth()) {
+        CairnSectionTitle(
+            title = "Pinned Development Modules",
+            subtitle = "A quick look at what you chose to keep close. No streaks or scores — pick up whenever you like.",
+            icon = CairnIcons.Target,
+            badgeText = "${summaries.size}"
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            summaries.forEach { item ->
+                val summary = DevelopmentModuleProgress.summarize(item.spec, item.progress.variables)
+                val nextLabel = DevelopmentModuleProgress.nextActionLabel(item.spec, item.progress.variables)
+                CairnSunkenBox(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onOpenModule(item.pluginId) }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = style.text,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (summary.lessonsTotal > 0) {
+                                CairnTagBadge(text = "Lessons ${summary.lessonsDone}/${summary.lessonsTotal}")
+                            }
+                        }
+                        Text(
+                            text = nextLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionHeading(text: String, color: androidx.compose.ui.graphics.Color) {
     Text(

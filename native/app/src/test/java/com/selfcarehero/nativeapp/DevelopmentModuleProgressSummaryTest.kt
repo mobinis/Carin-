@@ -123,6 +123,48 @@ class DevelopmentModuleProgressSummaryTest {
     }
 
     @Test
+    fun nextActionLabelPointsAtNextIncompleteStepWithoutScores() {
+        val spec = DevelopmentModuleFactory.createPackage(
+            "Public Speaking Studio",
+            DevelopmentModuleFactory.TEMPLATE_PUBLIC_SPEAKING
+        ).developmentModule!!
+        assertEquals(
+            "Next lesson: ${spec.lessons.first().title}",
+            DevelopmentModuleProgress.nextActionLabel(spec, emptyMap())
+        )
+        val allButFirst = spec.lessons.drop(1).associate {
+            DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + it.id to "1"
+        }
+        assertEquals(
+            "Next lesson: ${spec.lessons.first().title}",
+            DevelopmentModuleProgress.nextActionLabel(spec, allButFirst)
+        )
+        val allLessons = spec.lessons.associate {
+            DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + it.id to "1"
+        }
+        assertEquals(
+            "Next: ${spec.assessments.first().title}",
+            DevelopmentModuleProgress.nextActionLabel(spec, allLessons)
+        )
+        val allAssessed = spec.assessments.associate {
+            DevelopmentModuleProgress.KEY_ASSESSMENT_PREFIX + it.id to "s1:4"
+        }
+        assertEquals(
+            "Next: log a practice session",
+            DevelopmentModuleProgress.nextActionLabel(spec, allLessons + allAssessed)
+        )
+        val bare = minimalSpec(lessons = listOf(DevelopmentModuleLesson(id = "l1", title = "One")))
+        assertEquals(
+            "Next lesson: One",
+            DevelopmentModuleProgress.nextActionLabel(bare, emptyMap())
+        )
+        assertEquals(
+            "Review module",
+            DevelopmentModuleProgress.nextActionLabel(bare, mapOf(DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + "l1" to "1"))
+        )
+    }
+
+    @Test
     fun summaryWithoutDeclaredActivitiesStaysZero() {
         val spec = minimalSpec()
         val summary = DevelopmentModuleProgress.summarize(

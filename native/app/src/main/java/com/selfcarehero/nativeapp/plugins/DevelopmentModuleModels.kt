@@ -251,4 +251,21 @@ object DevelopmentModuleProgress {
             hasAnyProgress = hasAny
         )
     }
+
+    /**
+     * Single concrete next step for projections (Home pin card). Inactivity is
+     * never framed as failure and no invented score is produced.
+     */
+    fun nextActionLabel(spec: DevelopmentModuleSpec, variables: Map<String, String>): String {
+        val nextLesson = spec.lessons.firstOrNull {
+            variables[KEY_LESSON_DONE_PREFIX + it.id] != "1"
+        }
+        if (nextLesson != null) return "Next lesson: ${nextLesson.title}"
+        val nextAssessment = spec.assessments.firstOrNull {
+            variables[KEY_ASSESSMENT_PREFIX + it.id].isNullOrBlank()
+        }
+        if (nextAssessment != null) return "Next: ${nextAssessment.title}"
+        if (spec.routines.isNotEmpty()) return "Next: log a practice session"
+        return "Review module"
+    }
 }
