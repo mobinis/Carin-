@@ -109,6 +109,7 @@ fun PluginHubV3Screen(
     val exportJsonPreview by viewModel.pluginV2ExportJsonPreview.collectAsState()
     val orphanedData by viewModel.pluginV2OrphanedData.collectAsState()
     val appState by viewModel.appState.collectAsState()
+    val restoreReview by viewModel.extensionRestoreReview.collectAsState()
     val clipboard = LocalClipboardManager.current
 
     var activeTab by rememberSaveable { mutableStateOf(PluginHubTab.INSTALLED.id) }
@@ -235,6 +236,25 @@ fun PluginHubV3Screen(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    restoreReview?.let { review ->
+                        item("restore_review") {
+                            CairnCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Restore review", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                        CairnTagBadge("Staged", isEmber = true)
+                                    }
+                                    Text(review, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    Text("Restored extensions stay disabled until you review and enable them. No extension is auto-activated.", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CairnSecondaryButton(onClick = { viewModel.dismissExtensionRestoreReview() }) {
+                                            Text("Dismiss")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (v1Registry.isNotEmpty()) {
                         item { Text("Installed V1 Extensions", style = MaterialTheme.typography.titleSmall, color = style.text) }
                         items(v1Registry, key = { "v1_${it.pluginId}_${it.installationId}" }) { v1 ->

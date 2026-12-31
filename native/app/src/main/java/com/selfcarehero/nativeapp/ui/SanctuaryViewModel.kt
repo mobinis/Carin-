@@ -682,6 +682,9 @@ class SanctuaryViewModel(
     val studioV3Drafts:
         StateFlow<List<com.selfcarehero.nativeapp.plugins.studio.StudioDraftSummary>> = _studioV3Drafts.asStateFlow()
 
+    internal val _extensionRestoreReview = MutableStateFlow<String?>(null)
+    val extensionRestoreReview: StateFlow<String?> = _extensionRestoreReview.asStateFlow()
+
     internal val _pluginV2OrphanedData = MutableStateFlow<List<PluginWorkspaceOrphanedData>>(emptyList())
     val pluginV2OrphanedData: StateFlow<List<PluginWorkspaceOrphanedData>> = _pluginV2OrphanedData.asStateFlow()
 
@@ -2158,6 +2161,18 @@ class SanctuaryViewModel(
             journalStore = _journalCompanionStore.value,
             videoProgressMap = _videoProgressMap.value
         )
+    }
+
+    fun dismissExtensionRestoreReview() {
+        _extensionRestoreReview.value = null
+    }
+
+    private fun summarizeRestoredExtensionBundle(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): String {
+        val files = runCatching { com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle) }.getOrDefault(emptyMap())
+        val v1 = files.keys.count { it.replace('\\', '/').startsWith("cairn_plugins_v1/") }
+        val v2 = files.keys.count { it.replace('\\', '/').startsWith("cairn_plugins_v2/") }
+        val v3 = files.keys.count { it.replace('\\', '/').startsWith("cairn_extensions_v3/") }
+        return "Restored extension files staged (disabled for safety): v1=$v1, v2=$v2, v3=$v3. Review installed extensions before enabling."
     }
 
     private fun restoreExtensionBundleToStaging(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): Result<Unit> = runCatching {
@@ -4176,7 +4191,13 @@ class SanctuaryViewModel(
                     val extMsg = if (ext != null && ext.included) {
                         val extRestore = restoreExtensionBundleToStaging(ext)
                         refreshPluginWorkspacesV2Internal()
-                        if (extRestore.isSuccess) " Extensions restored (disabled until you re-activate)." else " Extensions restore warning: ${extRestore.exceptionOrNull()?.message ?: "unknown"}"
+                        if (extRestore.isSuccess) {
+                            val counts = summarizeRestoredExtensionBundle(ext)
+                            _extensionRestoreReview.value = counts
+                            " Extensions restored (disabled until you re-activate)."
+                        } else {
+                            " Extensions restore warning: ${extRestore.exceptionOrNull()?.message ?: "unknown"}"
+                        }
                     } else {
                         ext?.warning?.let { " $it" } ?: ""
                     }
