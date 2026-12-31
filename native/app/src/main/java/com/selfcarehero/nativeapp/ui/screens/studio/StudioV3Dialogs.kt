@@ -29,6 +29,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.confirmInstallPluginV3
+import com.selfcarehero.nativeapp.ui.deleteStudioV3Draft
 import com.selfcarehero.nativeapp.ui.dismissPendingPluginV3Import
 import com.selfcarehero.nativeapp.ui.loadStudioV3Draft
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle

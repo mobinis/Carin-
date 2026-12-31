@@ -52,6 +52,7 @@ import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Store
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.clearPluginV2ExportPreview
+import com.selfcarehero.nativeapp.ui.refreshPluginV3
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
 import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
