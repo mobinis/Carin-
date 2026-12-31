@@ -21,6 +21,10 @@ data class ExtensionDependency(
 data class ExtensionPackageV3(
     val formatVersion: Int = 3,
     /** workspace | trigger | development_module | appearance_pack (PDM profile lands in PDM-T1). */
+    /** Off by default; set to true to opt-in to global search and AI context projection. */
+    val searchIndexed: Boolean = false,
+    /** Off by default; set to true to opt-in to AI gateway assistance (development module parity). */
+    val aiAccess: Boolean = false,
     val kind: String = "workspace",
     val pluginId: String,
     val name: String,

@@ -574,6 +574,87 @@ fun LazyListScope.youDevelopmentSection(
             onAddCrossSpaceEdge = onAddCrossSpaceEdge
         )
     }
+
+    item(key = "you_dev_cross_space_links") {
+        val style = LocalSanctuaryStyle.current
+        val crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", "") ?: emptyList()
+        val linkCandidates = CrossSpaceLinkCandidates.fromState(appState)
+        var showLinkPicker by remember { mutableStateOf(false) }
+
+        CairnCard(borderColor = style.line) {
+            CairnSectionTitle(
+                title = "Cross-space links",
+                subtitle = "${crossSpaceEdges.size} active link(s)",
+                categoryKey = "systems",
+                icon = CairnIcons.Link2
+            )
+
+            if (crossSpaceEdges.isEmpty()) {
+                Text(
+                    text = "No cross-space links yet. Links connect development modules to Plan/Learn/Vault records by id (never by copied payload).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            } else {
+                crossSpaceEdges.forEach { edge ->
+                    CairnSunkenBox {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("${edge.sourceKind}:${edge.sourceId} → ${edge.targetKind}:${edge.targetId}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                                if (edge.note.isNotBlank()) Text(edge.note, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                            }
+                            if (onRemoveCrossSpaceEdge != null) {
+                                CairnSecondaryButton(onClick = {
+                                    onRemoveCrossSpaceEdge(edge.edgeId)
+                                }) { Text("Remove") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            CairnSecondaryButton(onClick = { showLinkPicker = !showLinkPicker }) {
+                Text(if (showLinkPicker) "Cancel add link" else "Add link")
+            }
+            if (showLinkPicker) {
+                if (linkCandidates.isEmpty()) {
+                    CairnSunkenBox {
+                        Text("No linkable records found in Plan, Learn or Vault yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    }
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        linkCandidates.forEach { candidate ->
+                            CairnSecondaryButton(onClick = {
+                                scope.launch {
+                                    val saved = onAddCrossSpaceEdge(
+                                        "dev_module",
+                                        "",
+                                        candidate.kind.id,
+                                        candidate.id,
+                                        ""
+                                    )
+                                    if (saved) {
+                                        crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", "") ?: emptyList()
+                                        showLinkPicker = false
+                                    }
+                                }
+                            }) {
+                                Text("${candidate.kind.label}: ${candidate.title.take(24)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Text(
+                        "Picking a record adds a by-id link only. The canonical record is never copied or changed.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text3
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
