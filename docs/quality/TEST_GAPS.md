@@ -183,13 +183,13 @@ Remaining verification gaps (require CI or external environment):
 ## 12. PDM-T2 8-step Builder Wizard Slice (`2026-12-31`)
 
 - **Added:** 8-step guided creation wizard in `DevelopmentModulesSection` (Template, Identity, Purpose/Structure, Activities, Tracking, Privacy & AI, Review, Create) backed by `DevelopmentModuleFactory.BuilderConfig` / `createPackage(config)` and controller `createModule(config)`; pure JVM `DevelopmentModuleFactoryConfigTest` covers activity toggles and `aiAccess` capability requirement.
-- **Remaining gaps:** no Robolectric/Compose test for the wizard UI flow itself; no structure/activity editing UI; no instrumentation create-flow test; CI verification pending for this slice.
+- **Remaining gaps:** no Robolectric/Compose test for the wizard UI flow itself; no structure/activity editing UI; no instrumentation create-flow test; CI green on `1db0b08`.
 
 ## 11. PDM-T4 Cross-Space Edge Store Slice (`2026-12-31`)
 
 - **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
-- **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor only (no UI flow/behavior change yet).
-- **Remaining gaps:** no UI flow to create/delete/list edges from Plan/Vault/Learn/Module surfaces; no backup/restore inclusion for the edge-store file; no instrumentation test; CI verification pending for this slice.
+- **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor; VM helpers `listCrossSpaceEdgesFor`/`addCrossSpaceEdge`/`removeCrossSpaceEdge`; module-detail dialog "Cross-space links" list/remove section wired through `YouHubScreen` → `YouSectionViews` → `DevelopmentModulesCard` → detail dialog. CI green on `d32ab96` (store) and `6856e01` (edge UI wiring + import fix).
+- **Remaining gaps:** no add-link UI flow on non-module surfaces (Plan/Vault/Learn); no backup/restore inclusion for the edge-store file; no instrumentation test; cleanup commit lifting the links section out of the subdomains-only wrapper has not yet been CI-verified.
 
 ## 10. Known Flaky Robolectric Test (`N-BUG-53`, opened 2026-12-31)
 

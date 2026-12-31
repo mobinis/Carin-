@@ -1087,7 +1087,6 @@ private fun DevelopmentModuleDetailDialog(
     var renameText by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
-    var detailSection by remember { mutableStateOf("overview") }
 
     LaunchedEffect(moduleId) {
         val loaded = controller.loadPackage(moduleId)
@@ -1345,8 +1344,7 @@ private fun DevelopmentModuleDetailDialog(
                                 }
                             }
 
-                            if (spec.subdomains.isNotEmpty()) {
-                                if (crossSpaceEdges.isNotEmpty() || onRemoveCrossSpaceEdge != null) {
+                            if (crossSpaceEdges.isNotEmpty() || onRemoveCrossSpaceEdge != null) {
                                     SectionHeading("Cross-space links", style.text)
                                     if (crossSpaceEdges.isEmpty()) {
                                         CairnSunkenBox {
@@ -1370,8 +1368,9 @@ private fun DevelopmentModuleDetailDialog(
                                             }
                                         }
                                     }
-                                }
+                            }
 
+                            if (spec.subdomains.isNotEmpty()) {
                                 SectionHeading("Structure", style.text)
                                 spec.subdomains.forEach { sub ->
                                     CairnSunkenBox {
