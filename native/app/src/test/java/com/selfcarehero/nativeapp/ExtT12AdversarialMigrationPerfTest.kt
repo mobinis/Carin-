@@ -45,22 +45,13 @@ class ExtT12AdversarialMigrationPerfTest {
     @Test
     fun permissionGrantMatrixAndRevoke() {
         // Deny by default.
-        val denied = PluginWorkspacePermissionBroker.isAuthorized(
-            grantedCapabilities = emptySet(),
-            requiredCapability = "cairn.storage"
-        )
+        val denied = PluginWorkspacePermissionBroker.isAuthorized(emptySet(), "cairn.storage")
         assertFalse(denied.first)
         // Hard-denied capabilities are always blocked.
-        val hardDenied = PluginWorkspacePermissionBroker.isAuthorized(
-            grantedCapabilities = setOf("host.password"),
-            requiredCapability = "host.password"
-        )
+        val hardDenied = PluginWorkspacePermissionBroker.isAuthorized(setOf("host.password"), "host.password")
         assertFalse(hardDenied.first)
         // Grant authorizes.
-        val allowed = PluginWorkspacePermissionBroker.isAuthorized(
-            grantedCapabilities = setOf("cairn.storage"),
-            requiredCapability = "cairn.storage"
-        )
+        val allowed = PluginWorkspacePermissionBroker.isAuthorized(setOf("cairn.storage"), "cairn.storage")
         assertTrue(allowed.first)
         // Revoke: a capability removed from the package's requested list no
         // longer authorizes even if a stale grant set is passed.
@@ -69,18 +60,10 @@ class ExtT12AdversarialMigrationPerfTest {
             name = "Revoke",
             requestedCapabilities = listOf("plugin.storage")
         )
-        val beforeRevoke = PluginWorkspacePermissionBroker.isAuthorized(
-            pkg = pkg,
-            grantedCapabilities = setOf("plugin.storage"),
-            requiredCapability = "plugin.storage"
-        )
+        val beforeRevoke = PluginWorkspacePermissionBroker.isAuthorized(pkg, setOf("plugin.storage"), "plugin.storage")
         assertTrue(beforeRevoke)
         val revokedPkg = pkg.copy(requestedCapabilities = emptyList())
-        val afterRevoke = PluginWorkspacePermissionBroker.isAuthorized(
-            pkg = revokedPkg,
-            grantedCapabilities = setOf("plugin.storage"),
-            requiredCapability = "plugin.storage"
-        )
+        val afterRevoke = PluginWorkspacePermissionBroker.isAuthorized(revokedPkg, setOf("plugin.storage"), "plugin.storage")
         assertFalse(afterRevoke)
     }
 
