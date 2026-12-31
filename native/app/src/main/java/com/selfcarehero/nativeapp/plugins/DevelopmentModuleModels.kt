@@ -176,3 +176,65 @@ data class DevelopmentModulePrerequisite(
     val skillId: String? = null,
     val milestoneId: String? = null
 )
+
+/**
+ * PDM-T3: read-only progress summary derived from the module's namespaced
+ * runtime-state variables. Only activities declared in the manifest are
+ * counted, so stale or unknown keys can never inflate progress.
+ */
+data class DevelopmentModuleProgressSummary(
+    val lessonsTotal: Int = 0,
+    val lessonsDone: Int = 0,
+    val reflectionsSaved: Int = 0,
+    val assessmentsTotal: Int = 0,
+    val assessmentsCompleted: Int = 0,
+    val practiceReps: Int = 0,
+    val hasAnyProgress: Boolean = false
+) {
+    val lessonFraction: Float
+        get() = if (lessonsTotal <= 0) 0f else lessonsDone.toFloat() / lessonsTotal.toFloat()
+}
+
+object DevelopmentModuleProgress {
+    const val KEY_LESSON_DONE_PREFIX = "lesson_done_"
+    const val KEY_REFLECTION_PREFIX = "reflection_"
+    const val KEY_ASSESSMENT_PREFIX = "assessment_"
+    const val KEY_ASSESSMENT_HISTORY = "assessment_history"
+    const val KEY_PRACTICE_REPS_TOTAL = "practice_reps_total"
+    const val KEY_PRACTICE_LOG = "practice_log"
+
+    fun summarize(
+        spec: DevelopmentModuleSpec,
+        variables: Map<String, String>
+    ): DevelopmentModuleProgressSummary {
+        val lessonsDone = spec.lessons.count {
+            variables[KEY_LESSON_DONE_PREFIX + it.id] == "1"
+        }.coerceAtMost(spec.lessons.size)
+        val reflectionsSaved = spec.exercises.count { exercise ->
+            exercise.kind == "open_reflection" &&
+                !variables[KEY_REFLECTION_PREFIX + exercise.id].isNullOrBlank()
+        }
+        val assessmentsCompleted = spec.assessments.count { assessment ->
+            val raw = variables[KEY_ASSESSMENT_PREFIX + assessment.id].orEmpty()
+            raw.isNotBlank() && assessment.scales.isNotEmpty()
+        }
+        val hasRoutines = spec.routines.isNotEmpty()
+        val reps = if (hasRoutines) {
+            variables[KEY_PRACTICE_REPS_TOTAL]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        } else {
+            0
+        }
+        val hasPracticeLog = hasRoutines && !variables[KEY_PRACTICE_LOG].isNullOrBlank()
+        val hasAny = lessonsDone > 0 || reflectionsSaved > 0 ||
+            assessmentsCompleted > 0 || reps > 0 || hasPracticeLog
+        return DevelopmentModuleProgressSummary(
+            lessonsTotal = spec.lessons.size,
+            lessonsDone = lessonsDone,
+            reflectionsSaved = reflectionsSaved,
+            assessmentsTotal = spec.assessments.size,
+            assessmentsCompleted = assessmentsCompleted,
+            practiceReps = reps,
+            hasAnyProgress = hasAny
+        )
+    }
+}

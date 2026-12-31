@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleFactory
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleProgress
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import com.selfcarehero.nativeapp.plugins.ExtensionPackageV3
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Validator
@@ -412,28 +413,34 @@ class DevelopmentModulesController(
 
     suspend fun setLessonDone(pluginId: String, lessonId: String, done: Boolean): ModuleProgress? =
         updateVariables(pluginId) { vars ->
-            if (done) vars["lesson_done_$lessonId"] = "1" else vars.remove("lesson_done_$lessonId")
+            val key = DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + lessonId
+            if (done) vars[key] = "1" else vars.remove(key)
         }
 
     suspend fun saveReflection(pluginId: String, exerciseId: String, text: String): ModuleProgress? =
-        updateVariables(pluginId) { vars -> vars["reflection_$exerciseId"] = text }
+        updateVariables(pluginId) { vars ->
+            vars[DevelopmentModuleProgress.KEY_REFLECTION_PREFIX + exerciseId] = text
+        }
 
     suspend fun saveAssessment(
         pluginId: String,
         assessmentId: String,
         values: Map<String, Int>
     ): ModuleProgress? = updateVariables(pluginId) { vars ->
-        vars["assessment_$assessmentId"] = values.entries.joinToString(",") { "${it.key}:${it.value}" }
-        vars["assessment_history"] =
-            vars["assessment_history"].orEmpty() + "${System.currentTimeMillis()}|$assessmentId;"
+        vars[DevelopmentModuleProgress.KEY_ASSESSMENT_PREFIX + assessmentId] =
+            values.entries.joinToString(",") { "${it.key}:${it.value}" }
+        vars[DevelopmentModuleProgress.KEY_ASSESSMENT_HISTORY] =
+            vars[DevelopmentModuleProgress.KEY_ASSESSMENT_HISTORY].orEmpty() +
+                "${System.currentTimeMillis()}|$assessmentId;"
     }
 
     suspend fun logPracticeReps(pluginId: String, reps: Int): ModuleProgress? =
         updateVariables(pluginId) { vars ->
-            val total = (vars["practice_reps_total"]?.toIntOrNull() ?: 0) + reps
-            vars["practice_reps_total"] = total.coerceAtLeast(0).toString()
-            vars["practice_log"] =
-                vars["practice_log"].orEmpty() + "${System.currentTimeMillis()}:$reps;"
+            val total = (vars[DevelopmentModuleProgress.KEY_PRACTICE_REPS_TOTAL]?.toIntOrNull() ?: 0) + reps
+            vars[DevelopmentModuleProgress.KEY_PRACTICE_REPS_TOTAL] = total.coerceAtLeast(0).toString()
+            vars[DevelopmentModuleProgress.KEY_PRACTICE_LOG] =
+                vars[DevelopmentModuleProgress.KEY_PRACTICE_LOG].orEmpty() +
+                    "${System.currentTimeMillis()}:$reps;"
         }
 
     private companion object {
@@ -465,10 +472,12 @@ data class DevelopmentModuleEntry(
  * progress is module-owned (D-PDM-4); unassessed evidence stays absent.
  */
 data class ModuleProgress(val variables: Map<String, String> = emptyMap()) {
-    fun isLessonDone(lessonId: String): Boolean = variables["lesson_done_$lessonId"] == "1"
-    fun reflection(exerciseId: String): String = variables["reflection_$exerciseId"].orEmpty()
+    fun isLessonDone(lessonId: String): Boolean =
+        variables[DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + lessonId] == "1"
+    fun reflection(exerciseId: String): String =
+        variables[DevelopmentModuleProgress.KEY_REFLECTION_PREFIX + exerciseId].orEmpty()
     fun assessmentValues(assessmentId: String): Map<String, Int> =
-        variables["assessment_$assessmentId"]
+        variables[DevelopmentModuleProgress.KEY_ASSESSMENT_PREFIX + assessmentId]
             .orEmpty()
             .split(",")
             .filter { it.contains(":") }
@@ -476,7 +485,8 @@ data class ModuleProgress(val variables: Map<String, String> = emptyMap()) {
                 val parts = entry.split(":", limit = 2)
                 parts[0] to (parts.getOrNull(1)?.toIntOrNull() ?: 0)
             }
-    val practiceReps: Int get() = variables["practice_reps_total"]?.toIntOrNull() ?: 0
+    val practiceReps: Int
+        get() = variables[DevelopmentModuleProgress.KEY_PRACTICE_REPS_TOTAL]?.toIntOrNull() ?: 0
 }
 
 @Composable
@@ -1055,6 +1065,47 @@ private fun DevelopmentModuleDetailDialog(
                             }
                             val milestoneName: (String) -> String = { id ->
                                 spec.milestones.firstOrNull { it.id == id }?.name ?: id
+                            }
+
+                            progress?.let { currentProgress ->
+                                val summary = DevelopmentModuleProgress.summarize(spec, currentProgress.variables)
+                                CairnSunkenBox {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(
+                                            text = "Progress",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = style.text
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (summary.lessonsTotal > 0) {
+                                                CairnTagBadge(text = "Lessons ${summary.lessonsDone}/${summary.lessonsTotal}")
+                                            }
+                                            if (spec.exercises.any { it.kind == "open_reflection" }) {
+                                                CairnTagBadge(text = "Reflections ${summary.reflectionsSaved}")
+                                            }
+                                            if (summary.assessmentsTotal > 0) {
+                                                CairnTagBadge(
+                                                    text = "Assessments ${summary.assessmentsCompleted}/${summary.assessmentsTotal}"
+                                                )
+                                            }
+                                            if (spec.routines.isNotEmpty()) {
+                                                CairnTagBadge(text = "${summary.practiceReps} practice reps")
+                                            }
+                                        }
+                                        Text(
+                                            text = if (summary.hasAnyProgress) {
+                                                "Progress is saved privately in this module's state on this device."
+                                            } else {
+                                                "No progress logged yet. Work through the activities below — each step is saved automatically on this device."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text2
+                                        )
+                                    }
+                                }
                             }
 
                             if (spec.subdomains.isNotEmpty()) {
