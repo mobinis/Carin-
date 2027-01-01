@@ -13,7 +13,11 @@ import com.selfcarehero.nativeapp.domain.CrossSpaceDevelopmentModule
 import com.selfcarehero.nativeapp.domain.CrossSpaceEdgeStore
 import com.selfcarehero.nativeapp.ui.screens.studio.CrossSpaceLinksPanel
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,8 +49,11 @@ class CrossSpaceLinksInstrumentationTest {
         File(targetContext.cacheDir, "xse_instr_${System.nanoTime()}").apply { mkdirs() }
     }
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @After
     fun cleanUp() {
+        ioScope.cancel()
         runCatching { baseDir.deleteRecursively() }
     }
 
@@ -67,7 +74,9 @@ class CrossSpaceLinksInstrumentationTest {
                     sourceId = "g_instr",
                     appState = appState,
                     modules = modules,
-                    onListEdges = { kind, id -> store.edgesForEndpoint(kind, id) },
+                    onListEdges = { kind, id ->
+                        withContext(Dispatchers.IO) { store.edgesForEndpoint(kind, id) }
+                    },
                     onAddEdge = { sourceKind, sourceId, targetKind, targetId, note ->
                         withContext(Dispatchers.IO) {
                             store.addEdge(
@@ -80,9 +89,9 @@ class CrossSpaceLinksInstrumentationTest {
                         }
                     },
                     onRemoveEdge = { edgeId ->
-                        // Tiny atomic read/write on a single edge; run inline.
-                        store.removeEdge(edgeId)
-                        Unit
+                        // Mirror the production VM helper: disk writes happen
+                        // on IO, never on the main thread.
+                        ioScope.launch { store.removeEdge(edgeId) }
                     }
                 )
             }

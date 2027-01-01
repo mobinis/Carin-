@@ -44,7 +44,7 @@ class CrossSpaceLinksPanelRobolectricTest {
         val added = mutableListOf<List<String>>()
         val removed = mutableListOf<String>()
 
-        fun list(kind: String, id: String): List<CrossSpaceEdgeRecord> =
+        suspend fun list(kind: String, id: String): List<CrossSpaceEdgeRecord> =
             edges.filter {
                 (it.sourceKind == kind && it.sourceId == id) ||
                     (it.targetKind == kind && it.targetId == id)

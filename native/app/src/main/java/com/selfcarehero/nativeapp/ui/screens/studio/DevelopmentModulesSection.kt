@@ -533,7 +533,7 @@ fun DevelopmentModulesCard(
     onApproveAction: ((String) -> Unit)? = null,
     onRejectAction: ((String) -> Unit)? = null,
     onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)? = null,
-    onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
+    onListCrossSpaceEdges: (suspend (String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
     onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
     onAddCrossSpaceEdge: (suspend (String, String, String, String, String) -> Boolean)? = null
 ) {
@@ -1075,7 +1075,7 @@ private fun DevelopmentModuleDetailDialog(
     onApproveAction: ((String) -> Unit)?,
     onRejectAction: ((String) -> Unit)?,
     onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)?,
-    onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
+    onListCrossSpaceEdges: (suspend (String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
     onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
     onAddCrossSpaceEdge: (suspend (String, String, String, String, String) -> Boolean)? = null,
     onDismiss: () -> Unit

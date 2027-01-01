@@ -458,7 +458,7 @@ fun LazyListScope.youDevelopmentSection(
     onApproveModuleAction: ((String) -> Unit)? = null,
     onRejectModuleAction: ((String) -> Unit)? = null,
     onRegisterModuleEvidence: ((List<com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef>) -> Unit)? = null,
-    onListCrossSpaceEdges: ((String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
+    onListCrossSpaceEdges: (suspend (String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
     onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
     onAddCrossSpaceEdge: (suspend (String, String, String, String, String) -> Boolean)? = null
 ) {

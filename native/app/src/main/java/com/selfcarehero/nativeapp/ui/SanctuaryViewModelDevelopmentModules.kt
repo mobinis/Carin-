@@ -140,8 +140,10 @@ fun SanctuaryViewModel.registerDevelopmentModuleEvidence(refs: List<GrowthEviden
     }
 }
 
-fun SanctuaryViewModel.listCrossSpaceEdgesFor(kind: String, id: String): List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord> =
-    runCatching { crossSpaceEdgeStore.edgesForEndpoint(kind, id) }.getOrDefault(emptyList())
+suspend fun SanctuaryViewModel.listCrossSpaceEdgesFor(kind: String, id: String): List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord> =
+    withContext(pluginIoDispatcher) {
+        runCatching { crossSpaceEdgeStore.edgesForEndpoint(kind, id) }.getOrDefault(emptyList())
+    }
 
 suspend fun SanctuaryViewModel.addCrossSpaceEdge(
     sourceKind: String,

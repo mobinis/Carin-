@@ -68,7 +68,7 @@ fun CrossSpaceLinksPanel(
     sourceId: String,
     appState: AppState?,
     modules: List<CrossSpaceDevelopmentModule>,
-    onListEdges: (String, String) -> List<CrossSpaceEdgeRecord>,
+    onListEdges: suspend (String, String) -> List<CrossSpaceEdgeRecord>,
     onAddEdge: suspend (sourceKind: String, sourceId: String, targetKind: String, targetId: String, note: String) -> Boolean,
     onRemoveEdge: (edgeId: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -84,6 +84,8 @@ fun CrossSpaceLinksPanel(
     var showPicker by remember(sourceKind, sourceId) { mutableStateOf(false) }
     var note by remember(sourceKind, sourceId) { mutableStateOf("") }
 
+    // onListEdges is suspend so hosts can read the file-backed store off the
+    // main thread (the ViewModel helper dispatches to its IO dispatcher).
     LaunchedEffect(sourceKind, sourceId) {
         edges = runCatching { onListEdges(sourceKind, sourceId) }.getOrDefault(emptyList())
     }
