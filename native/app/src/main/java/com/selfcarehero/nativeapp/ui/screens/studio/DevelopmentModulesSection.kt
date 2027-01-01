@@ -79,6 +79,7 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * PDM-T2/T3 vertical slice controller. Owns the v3 extension store instance
@@ -521,7 +522,11 @@ data class ModuleProgress(val variables: Map<String, String> = emptyMap()) {
 fun rememberDevelopmentModulesController(): DevelopmentModulesController {
     val context = LocalContext.current
     return remember {
-        DevelopmentModulesController(ExtensionPlatformV3Store(context.filesDir))
+        // Derive the CE files directory from ApplicationInfo.dataDir instead of
+        // calling Context.filesDir, whose first resolution performs a
+        // File.exists() disk stat on the main thread (StrictMode DiskReadViolation).
+        val filesDir = File(context.applicationInfo.dataDir, "files")
+        DevelopmentModulesController(ExtensionPlatformV3Store(filesDir))
     }
 }
 

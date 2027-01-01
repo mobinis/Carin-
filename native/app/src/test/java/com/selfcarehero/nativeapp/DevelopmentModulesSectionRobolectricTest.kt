@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.DevelopmentModuleApprovals
 import com.selfcarehero.nativeapp.domain.DevelopmentModuleCanonicalLinks
@@ -248,7 +249,7 @@ class DevelopmentModulesSectionRobolectricTest {
         composeRule.onNodeWithText("Evidence by tier").assertExists()
         composeRule.onNodeWithText("Exposure 1").assertExists()
         composeRule.onNodeWithText("Mastery 0").assertExists()
-        composeRule.onNodeWithText("Sync to Growth Evidence").performClick()
+        composeRule.onNodeWithText("Sync to Growth Evidence").performScrollTo().performClick()
         assertTrue("evidence bridge callback must receive typed refs", registeredEvidenceCount > 0)
     }
 
