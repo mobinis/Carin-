@@ -278,6 +278,7 @@ fun PlanHubScreen(
             PlanSection.TASKS_ROUTINES -> planTasksAndRoutinesSection(
                 snapshot = snapshot,
                 viewModel = viewModel,
+                appState = appState,
                 subTab = tasksSubTab,
                 onSelectSubTab = { tasksSubTab = it },
                 selectedBucket = selectedTaskBucket,

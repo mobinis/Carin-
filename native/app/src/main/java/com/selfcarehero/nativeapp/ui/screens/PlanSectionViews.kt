@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTask
@@ -62,6 +63,7 @@ import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
 import com.selfcarehero.nativeapp.domain.WeeklyReviewEntry
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addCrossSpaceEdge
 import com.selfcarehero.nativeapp.ui.addPlanGoalMilestone
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -78,12 +80,16 @@ import com.selfcarehero.nativeapp.ui.createPlanGoal
 import com.selfcarehero.nativeapp.ui.createPlanTask
 import com.selfcarehero.nativeapp.ui.deleteConnectedGoal
 import com.selfcarehero.nativeapp.ui.deletePlanTask
+import com.selfcarehero.nativeapp.ui.listCrossSpaceEdgesFor
 import com.selfcarehero.nativeapp.ui.openEveningShutdown
 import com.selfcarehero.nativeapp.ui.openFocusSession
 import com.selfcarehero.nativeapp.ui.performDailyShutdown
+import com.selfcarehero.nativeapp.ui.removeCrossSpaceEdge
 import com.selfcarehero.nativeapp.ui.reschedulePlanTask
 import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
 import com.selfcarehero.nativeapp.ui.schedulePlanTaskAsTimeBlock
+import com.selfcarehero.nativeapp.ui.screens.studio.CrossSpaceLinksPanel
+import com.selfcarehero.nativeapp.ui.screens.studio.rememberCrossSpaceModuleCatalog
 import com.selfcarehero.nativeapp.ui.startTimeBlock
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
@@ -654,6 +660,7 @@ internal fun LazyListScope.planGoalsAndProjectsSection(
 internal fun LazyListScope.planTasksAndRoutinesSection(
     snapshot: PlanWorkspaceSnapshot,
     viewModel: SanctuaryViewModel,
+    appState: AppState,
     subTab: String,
     onSelectSubTab: (String) -> Unit,
     selectedBucket: PlanTaskBucket,
@@ -754,7 +761,24 @@ internal fun LazyListScope.planTasksAndRoutinesSection(
                         viewModel.schedulePlanTaskAsTimeBlock(task.id, snapshot.todayStr)
                         onOpenCalendar()
                     },
-                    onDelete = { viewModel.deletePlanTask(task.id) }
+                    onDelete = { viewModel.deletePlanTask(task.id) },
+                    linksSection = {
+                        CrossSpaceLinksPanel(
+                            sourceKind = "task",
+                            sourceId = task.id,
+                            appState = appState,
+                            modules = rememberCrossSpaceModuleCatalog(),
+                            onListEdges = { kind, id ->
+                                viewModel.listCrossSpaceEdgesFor(kind, id)
+                            },
+                            onAddEdge = { sourceKind, sourceId, targetKind, targetId, note ->
+                                viewModel.addCrossSpaceEdge(
+                                    sourceKind, sourceId, targetKind, targetId, note
+                                )
+                            },
+                            onRemoveEdge = { edgeId -> viewModel.removeCrossSpaceEdge(edgeId) }
+                        )
+                    }
                 )
             }
         }
@@ -1954,11 +1978,13 @@ private fun EditablePlanTaskCard(
     onSaveEdit: (title: String, priority: String, date: String?, durationMinutes: Int, notes: String?, goalId: String?) -> Boolean,
     onReschedule: (String?) -> Unit,
     onScheduleBlock: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    linksSection: (@Composable () -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val done = PlanWorkspaceEngine.isTaskCompleted(task)
     var editing by rememberSaveable(task.id) { mutableStateOf(false) }
+    var showLinks by rememberSaveable(task.id) { mutableStateOf(false) }
     var editTitle by rememberSaveable(task.id) { mutableStateOf(task.title) }
     var editPriority by rememberSaveable(task.id) { mutableStateOf(task.priority) }
     var editDuration by rememberSaveable(task.id) { mutableStateOf(task.estimatedDurationMinutes.toString()) }
@@ -2001,6 +2027,23 @@ private fun EditablePlanTaskCard(
                     if (!task.timeBlockId.isNullOrBlank()) {
                         CairnTagBadge(text = "Scheduled Block")
                     }
+                }
+            }
+            if (linksSection != null) {
+                IconButton(
+                    onClick = { showLinks = !showLinks },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = CairnIcons.Link2,
+                        contentDescription = if (showLinks) {
+                            "Hide cross-space links for ${task.title}"
+                        } else {
+                            "Manage cross-space links for ${task.title}"
+                        },
+                        tint = if (showLinks) style.primary else style.text2,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
             IconButton(onClick = { editing = !editing }, modifier = Modifier.size(48.dp)) {
@@ -2090,6 +2133,11 @@ private fun EditablePlanTaskCard(
                     Icon(CairnIcons.Trash2, contentDescription = "Delete ${task.title}", tint = style.danger)
                 }
             }
+        }
+
+        if (showLinks && linksSection != null) {
+            HorizontalDivider(color = style.line)
+            linksSection()
         }
     }
 }
