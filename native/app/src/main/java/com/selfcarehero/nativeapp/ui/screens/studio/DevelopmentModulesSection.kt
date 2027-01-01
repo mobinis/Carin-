@@ -1123,6 +1123,7 @@ private fun DevelopmentModuleDetailDialog(
     }
     var crossSpaceEdges by remember { mutableStateOf<List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>>(emptyList()) }
     var showLinkPicker by remember { mutableStateOf(false) }
+    var linkNote by remember { mutableStateOf("") }
     val linkCandidates = if (appState != null) {
         com.selfcarehero.nativeapp.domain.CrossSpaceLinkCandidates.fromState(appState)
     } else {
@@ -1378,7 +1379,10 @@ private fun DevelopmentModuleDetailDialog(
                                         }
                                     }
                                     if (onAddCrossSpaceEdge != null) {
-                                        CairnSecondaryButton(onClick = { showLinkPicker = !showLinkPicker }) {
+                                        CairnSecondaryButton(onClick = {
+                                            showLinkPicker = !showLinkPicker
+                                            if (!showLinkPicker) linkNote = ""
+                                        }) {
                                             Text(if (showLinkPicker) "Cancel add link" else "Add link")
                                         }
                                         if (showLinkPicker) {
@@ -1387,6 +1391,13 @@ private fun DevelopmentModuleDetailDialog(
                                                     Text("No linkable records found in Plan, Learn or Vault yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                                 }
                                             } else {
+                                                OutlinedTextField(
+                                                    value = linkNote,
+                                                    onValueChange = { linkNote = it.take(160) },
+                                                    label = { Text("Note (optional)") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
                                                 FlowRow(
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1399,10 +1410,11 @@ private fun DevelopmentModuleDetailDialog(
                                                                     moduleId,
                                                                     candidate.kind.id,
                                                                     candidate.id,
-                                                                    ""
+                                                                    linkNote.trim()
                                                                 )
                                                                 if (saved) {
                                                                     crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", moduleId) ?: crossSpaceEdges
+                                                                    linkNote = ""
                                                                     showLinkPicker = false
                                                                 }
                                                             }
