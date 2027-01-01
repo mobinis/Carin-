@@ -3,6 +3,8 @@ package com.selfcarehero.nativeapp
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTask
+import com.selfcarehero.nativeapp.domain.CrossSpaceDevelopmentModule
+import com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord
 import com.selfcarehero.nativeapp.domain.CrossSpaceLinkCandidates
 import com.selfcarehero.nativeapp.domain.CrossSpaceTargetKind
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
@@ -11,6 +13,7 @@ import com.selfcarehero.nativeapp.domain.FieldbookGuide
 import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,5 +64,111 @@ class CrossSpaceLinkCandidatesTest {
         )
         val tasks = CrossSpaceLinkCandidates.fromState(state).filter { it.kind == CrossSpaceTargetKind.TASK }
         assertEquals(12, tasks.size)
+    }
+
+    @Test
+    fun developmentModulesProjectAsCandidatesAndHideArchivedOrHidden() {
+        val modules = listOf(
+            CrossSpaceDevelopmentModule(id = "m1", name = "Speak Studio", enabled = true),
+            CrossSpaceDevelopmentModule(id = "m2", name = "Paused One", enabled = false),
+            CrossSpaceDevelopmentModule(id = "m3", name = "Archived", archived = true),
+            CrossSpaceDevelopmentModule(id = "m4", name = "Hidden", hidden = true),
+            CrossSpaceDevelopmentModule(id = "  ", name = "Blank id")
+        )
+        val candidates = CrossSpaceLinkCandidates.fromDevelopmentModules(modules)
+        assertEquals(listOf("m1", "m2"), candidates.map { it.id })
+        assertEquals(CrossSpaceTargetKind.DEV_MODULE, candidates.first().kind)
+        assertEquals("Development module", candidates.first { it.id == "m1" }.subtitle)
+        assertEquals("Paused module", candidates.first { it.id == "m2" }.subtitle)
+    }
+
+    @Test
+    fun connectedEndpointKeysCollectOtherSideInBothDirections() {
+        val edges = listOf(
+            CrossSpaceEdgeRecord(
+                edgeId = "e1", sourceKind = "dev_module", sourceId = "m1",
+                targetKind = "task", targetId = "t1", createdAtEpochMs = 1L
+            ),
+            CrossSpaceEdgeRecord(
+                edgeId = "e2", sourceKind = "task", sourceId = "t1",
+                targetKind = "task", targetId = "t2", createdAtEpochMs = 2L
+            )
+        )
+        val keys = CrossSpaceLinkCandidates.connectedEndpointKeys("task", "t1", edges)
+        assertEquals(setOf("dev_module:m1", "task:t2"), keys)
+        assertTrue(CrossSpaceLinkCandidates.connectedEndpointKeys("task", "  ", edges).isEmpty())
+    }
+
+    @Test
+    fun otherEndpointReturnsOppositeSideOrNullForUnrelatedEdge() {
+        val edge = CrossSpaceEdgeRecord(
+            edgeId = "e1", sourceKind = "dev_module", sourceId = "m1",
+            targetKind = "task", targetId = "t1", createdAtEpochMs = 1L
+        )
+        assertEquals("dev_module" to "m1", CrossSpaceLinkCandidates.otherEndpoint(edge, "task", "t1"))
+        assertEquals("task" to "t1", CrossSpaceLinkCandidates.otherEndpoint(edge, "dev_module", "m1"))
+        assertNull(CrossSpaceLinkCandidates.otherEndpoint(edge, "goal", "g9"))
+    }
+
+    @Test
+    fun forSourceExcludesSelfAndAlreadyConnectedEndpoints() {
+        val state = AppState(
+            connectedTasks = listOf(
+                ConnectedTask(id = "t1", title = "Self task"),
+                ConnectedTask(id = "t2", title = "Connected task"),
+                ConnectedTask(id = "t3", title = "Free task")
+            )
+        )
+        val modules = listOf(CrossSpaceDevelopmentModule(id = "m1", name = "Studio"))
+        // m1 -> t1 (module initiated) and t1 -> t2 (task initiated). Both must
+        // make their other endpoint unavailable to a new picker on t1.
+        val edges = listOf(
+            CrossSpaceEdgeRecord(
+                edgeId = "e1", sourceKind = "dev_module", sourceId = "m1",
+                targetKind = "task", targetId = "t1", createdAtEpochMs = 1L
+            ),
+            CrossSpaceEdgeRecord(
+                edgeId = "e2", sourceKind = "task", sourceId = "t1",
+                targetKind = "task", targetId = "t2", createdAtEpochMs = 2L
+            )
+        )
+
+        val candidates = CrossSpaceLinkCandidates.forSource(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.TASK,
+            sourceId = "t1",
+            modules = modules,
+            existingEdges = edges
+        )
+        val keys = candidates.map { CrossSpaceLinkCandidates.endpointKey(it.kind.id, it.id) }.toSet()
+
+        assertTrue("self must be excluded", "task:t1" !in keys)
+        assertTrue("reverse-connected module must be excluded", "dev_module:m1" !in keys)
+        assertTrue("connected task must be excluded", "task:t2" !in keys)
+        assertTrue("unrelated task remains linkable", "task:t3" in keys)
+    }
+
+    @Test
+    fun forSourceBlankIdReturnsEmpty() {
+        assertTrue(
+            CrossSpaceLinkCandidates.forSource(
+                state = AppState(),
+                sourceKind = CrossSpaceTargetKind.TASK,
+                sourceId = "   "
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun endpointTitlesResolveKnownKeysAndOmitUnknown() {
+        val titles = CrossSpaceLinkCandidates.endpointTitles(
+            state = AppState(
+                connectedTasks = listOf(ConnectedTask(id = "t9", title = "Ninth task"))
+            ),
+            modules = listOf(CrossSpaceDevelopmentModule(id = "m9", name = "Mod Nine"))
+        )
+        assertEquals("Ninth task", titles["task:t9"])
+        assertEquals("Mod Nine", titles["dev_module:m9"])
+        assertNull(titles["task:missing"])
     }
 }

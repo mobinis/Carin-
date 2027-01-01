@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp.domain
 
+import java.util.Locale
+
 /**
  * PDM-T4: read-only candidate projection for the user-facing "Link a record"
  * picker. Candidates are existing canonical items across spaces; selecting
@@ -95,4 +97,105 @@ object CrossSpaceLinkCandidates {
 
         return out
     }
+
+    /**
+     * PDM-T4: active (non-archived, non-hidden) development modules projected
+     * as link candidates so Plan/Learn/Vault records can link to a module.
+     * Paused modules stay linkable and are labelled honestly.
+     */
+    fun fromDevelopmentModules(
+        modules: List<CrossSpaceDevelopmentModule>
+    ): List<CrossSpaceLinkCandidate> =
+        modules
+            .filter { it.id.isNotBlank() && !it.archived && !it.hidden }
+            .map { module ->
+                CrossSpaceLinkCandidate(
+                    kind = CrossSpaceTargetKind.DEV_MODULE,
+                    id = module.id,
+                    title = module.name.ifBlank { "Untitled module" },
+                    subtitle = if (module.enabled) "Development module" else "Paused module"
+                )
+            }
+
+    /** Stable lowercase key for an endpoint pair, used for de-duplication. */
+    fun endpointKey(kind: String, id: String): String =
+        "${kind.trim().lowercase(Locale.US)}:${id.trim()}"
+
+    /**
+     * Keys of the "other" endpoint of every edge incident to ([kind],[id]),
+     * regardless of which side stored the source. This catches both a direct
+     * edge and its accidental reverse duplicate (the store's own duplicate
+     * check is directional, so a reversed edge would otherwise be accepted).
+     */
+    fun connectedEndpointKeys(
+        kind: String,
+        id: String,
+        edges: List<CrossSpaceEdgeRecord>
+    ): Set<String> {
+        val cleanKind = kind.trim().lowercase(Locale.US)
+        val cleanId = id.trim()
+        if (cleanId.isBlank()) return emptySet()
+        val keys = mutableSetOf<String>()
+        edges.forEach { edge ->
+            when {
+                edge.sourceKind.equals(cleanKind, ignoreCase = true) && edge.sourceId == cleanId ->
+                    keys += endpointKey(edge.targetKind, edge.targetId)
+                edge.targetKind.equals(cleanKind, ignoreCase = true) && edge.targetId == cleanId ->
+                    keys += endpointKey(edge.sourceKind, edge.sourceId)
+            }
+        }
+        return keys
+    }
+
+    /** The endpoint opposite ([sourceKind],[sourceId]) for an incident edge, or null. */
+    fun otherEndpoint(
+        edge: CrossSpaceEdgeRecord,
+        sourceKind: String,
+        sourceId: String
+    ): Pair<String, String>? {
+        val cleanKind = sourceKind.trim().lowercase(Locale.US)
+        val cleanId = sourceId.trim()
+        return when {
+            edge.sourceKind.equals(cleanKind, ignoreCase = true) && edge.sourceId == cleanId ->
+                edge.targetKind to edge.targetId
+            edge.targetKind.equals(cleanKind, ignoreCase = true) && edge.targetId == cleanId ->
+                edge.sourceKind to edge.sourceId
+            else -> null
+        }
+    }
+
+    /**
+     * Candidates a record of ([sourceKind],[sourceId]) may newly link to:
+     * every canonical item plus active modules, excluding the record itself and
+     * any endpoint already connected in either direction.
+     */
+    fun forSource(
+        state: AppState?,
+        sourceKind: CrossSpaceTargetKind,
+        sourceId: String,
+        modules: List<CrossSpaceDevelopmentModule> = emptyList(),
+        existingEdges: List<CrossSpaceEdgeRecord> = emptyList()
+    ): List<CrossSpaceLinkCandidate> {
+        val cleanId = sourceId.trim()
+        if (cleanId.isBlank()) return emptyList()
+        val selfKey = endpointKey(sourceKind.id, cleanId)
+        val connected = connectedEndpointKeys(sourceKind.id, cleanId, existingEdges)
+        return (fromState(state) + fromDevelopmentModules(modules))
+            .filter { candidate ->
+                val key = endpointKey(candidate.kind.id, candidate.id)
+                key != selfKey && key !in connected
+            }
+    }
+
+    /**
+     * Best-effort endpoint title lookup (key = [endpointKey]) from the same
+     * capped candidate projection the picker uses. Unknown keys are absent and
+     * the UI falls back to the raw kind:id; this never throws.
+     */
+    fun endpointTitles(
+        state: AppState?,
+        modules: List<CrossSpaceDevelopmentModule> = emptyList()
+    ): Map<String, String> =
+        (fromState(state) + fromDevelopmentModules(modules))
+            .associate { endpointKey(it.kind.id, it.id) to it.title }
 }
