@@ -1541,6 +1541,26 @@ private fun DevelopmentModuleDetailDialog(
                                                 CairnTagBadge(text = "${summary.practiceReps} practice reps")
                                             }
                                         }
+                                        val tiers = DevelopmentModuleProgress.evidenceTiers(spec, currentProgress.variables)
+                                        Text(
+                                            text = "Evidence by tier",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = style.text
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            CairnTagBadge(text = "Exposure ${tiers.exposure}")
+                                            CairnTagBadge(text = "Practice ${tiers.practice}")
+                                            CairnTagBadge(text = "Proficiency ${tiers.proficiency}")
+                                            CairnTagBadge(text = "Mastery ${tiers.mastery}")
+                                        }
+                                        Text(
+                                            text = "Lessons count as exposure; saved reflections and practice count as practice; completed self-assessments count as proficiency. Mastery is never inferred automatically from passive activity.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text3
+                                        )
                                         Text(
                                             text = if (summary.hasAnyProgress) {
                                                 "Progress is saved privately in this module's state on this device."

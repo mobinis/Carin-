@@ -209,6 +209,20 @@ data class DevelopmentModuleProgressSummary(
         get() = if (lessonsTotal <= 0) 0f else lessonsDone.toFloat() / lessonsTotal.toFloat()
 }
 
+/**
+ * PDM-T3 evidence-by-tier view: counts recorded evidence by honest tier.
+ * Lessons are exposure, saved reflections/practice logs are practice,
+ * completed self-assessments are proficiency, and mastery is never inferred
+ * automatically from passive activity (product precedent: completion is not
+ * competence). Unknown or stale variables never contribute.
+ */
+data class DevelopmentModuleEvidenceTiers(
+    val exposure: Int = 0,
+    val practice: Int = 0,
+    val proficiency: Int = 0,
+    val mastery: Int = 0
+)
+
 object DevelopmentModuleProgress {
     const val KEY_LESSON_DONE_PREFIX = "lesson_done_"
     const val KEY_REFLECTION_PREFIX = "reflection_"
@@ -249,6 +263,24 @@ object DevelopmentModuleProgress {
             assessmentsCompleted = assessmentsCompleted,
             practiceReps = reps,
             hasAnyProgress = hasAny
+        )
+    }
+
+    /** PDM-T3: evidence recorded so far grouped by tier (mastery stays 0). */
+    fun evidenceTiers(
+        spec: DevelopmentModuleSpec,
+        variables: Map<String, String>
+    ): DevelopmentModuleEvidenceTiers {
+        val summary = summarize(spec, variables)
+        val hasRoutines = spec.routines.isNotEmpty()
+        val hasPracticeLog = hasRoutines && !variables[KEY_PRACTICE_LOG].isNullOrBlank()
+        val practiceEvidence = summary.reflectionsSaved +
+            if (summary.practiceReps > 0 || hasPracticeLog) 1 else 0
+        return DevelopmentModuleEvidenceTiers(
+            exposure = summary.lessonsDone,
+            practice = practiceEvidence,
+            proficiency = summary.assessmentsCompleted,
+            mastery = 0
         )
     }
 

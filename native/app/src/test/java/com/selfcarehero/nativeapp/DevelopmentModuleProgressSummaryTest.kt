@@ -165,6 +165,62 @@ class DevelopmentModuleProgressSummaryTest {
     }
 
     @Test
+    fun evidenceTiersSeparateExposurePracticeProficiencyAndNeverInferMastery() {
+        val spec = minimalSpec(
+            lessons = listOf(
+                DevelopmentModuleLesson(id = "l1", title = "One"),
+                DevelopmentModuleLesson(id = "l2", title = "Two")
+            ),
+            exercises = listOf(
+                DevelopmentModuleExercise(id = "r1", title = "Reflect", kind = "open_reflection")
+            ),
+            assessments = listOf(
+                DevelopmentModuleAssessment(
+                    id = "a1",
+                    title = "Check-in",
+                    scales = listOf(DevelopmentModuleAssessmentScale(id = "s1", label = "Confidence"))
+                )
+            ),
+            routines = listOf(DevelopmentModuleRoutine(id = "p1", title = "Practice"))
+        )
+        val empty = DevelopmentModuleProgress.evidenceTiers(spec, emptyMap())
+        assertEquals(0, empty.exposure)
+        assertEquals(0, empty.practice)
+        assertEquals(0, empty.proficiency)
+        assertEquals(0, empty.mastery)
+
+        // One lesson done, one reflection saved, practice reps logged, assessment done.
+        val vars = mapOf(
+            DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + "l1" to "1",
+            DevelopmentModuleProgress.KEY_REFLECTION_PREFIX + "r1" to "I noticed a pattern.",
+            DevelopmentModuleProgress.KEY_ASSESSMENT_PREFIX + "a1" to "s1:4",
+            DevelopmentModuleProgress.KEY_PRACTICE_REPS_TOTAL to "9",
+            // Stale keys must not inflate any tier.
+            DevelopmentModuleProgress.KEY_LESSON_DONE_PREFIX + "ghost" to "1",
+            DevelopmentModuleProgress.KEY_ASSESSMENT_PREFIX + "ghost" to "s1:5",
+            "evidence_mastery" to "true"
+        )
+        val tiers = DevelopmentModuleProgress.evidenceTiers(spec, vars)
+        assertEquals(1, tiers.exposure)
+        assertEquals(2, tiers.practice)
+        assertEquals(1, tiers.proficiency)
+        assertEquals(0, tiers.mastery)
+
+        val noRoutineSpec = minimalSpec(
+            lessons = listOf(DevelopmentModuleLesson(id = "l1", title = "One"))
+        )
+        val logOnly = DevelopmentModuleProgress.evidenceTiers(
+            noRoutineSpec,
+            mapOf(
+                DevelopmentModuleProgress.KEY_PRACTICE_LOG to "1:3;",
+                DevelopmentModuleProgress.KEY_PRACTICE_REPS_TOTAL to "4"
+            )
+        )
+        assertEquals(0, logOnly.practice)
+        assertEquals(0, logOnly.exposure)
+    }
+
+    @Test
     fun summaryWithoutDeclaredActivitiesStaysZero() {
         val spec = minimalSpec()
         val summary = DevelopmentModuleProgress.summarize(

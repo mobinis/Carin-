@@ -245,6 +245,9 @@ class DevelopmentModulesSectionRobolectricTest {
         }
         composeRule.onNodeWithText("Linked records").assertIsDisplayed()
         composeRule.onNodeWithText("Rule of three").assertIsDisplayed()
+        composeRule.onNodeWithText("Evidence by tier").assertExists()
+        composeRule.onNodeWithText("Exposure 1").assertExists()
+        composeRule.onNodeWithText("Mastery 0").assertExists()
         composeRule.onNodeWithText("Sync to Growth Evidence").performClick()
         assertTrue("evidence bridge callback must receive typed refs", registeredEvidenceCount > 0)
     }
