@@ -121,6 +121,20 @@ class MoneyPillarUiRobolectricTest {
         composeTestRule.waitForIdle()
     }
 
+    /**
+     * N-BUG-53: state can update one frame before Compose collects the new
+     * StateFlow value under Robolectric; wait for the recomposed node before
+     * asserting it is displayed instead of asserting against the old tree.
+     */
+    private fun waitForTextDisplayed(text: String, substring: Boolean = false) {
+        composeTestRule.waitUntil(5_000L) {
+            composeTestRule.onAllNodesWithText(text, substring = substring)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(text, substring = substring).assertIsDisplayed()
+    }
+
     @Test
     fun growthLibrarySurfacesMoneyPillarCardWithoutChangingFourteenHubs() {
         assertEquals(14, GrowthHub.entries.size)
@@ -194,7 +208,7 @@ class MoneyPillarUiRobolectricTest {
             vm.appState.value.moneyPillar?.activeTab == "ventures"
         }
         assertEquals("ventures", vm.appState.value.moneyPillar?.activeTab)
-        composeTestRule.onNodeWithText("Ventures & Models").assertIsDisplayed()
+        waitForTextDisplayed("Ventures & Models")
         scrollHorizontalIfPresent("Business Models")
         composeTestRule.onNodeWithText("Business Models").performClick()
         awaitMoneyState(vm, "Models tab active") {
@@ -208,7 +222,7 @@ class MoneyPillarUiRobolectricTest {
             vm.appState.value.moneyPillar?.activeTab == "learn"
         }
         assertEquals("learn", vm.appState.value.moneyPillar?.activeTab)
-        composeTestRule.onNodeWithText("Education & Planning", substring = true).assertIsDisplayed()
+        waitForTextDisplayed("Education & Planning", substring = true)
         scrollHorizontalIfPresent("Programmes")
         composeTestRule.onNodeWithText("Programmes").performClick()
         awaitMoneyState(vm, "Programmes tab active") {
