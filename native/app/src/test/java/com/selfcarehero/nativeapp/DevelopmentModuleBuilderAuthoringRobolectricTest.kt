@@ -48,6 +48,12 @@ class DevelopmentModuleBuilderAuthoringRobolectricTest {
         composeRule.waitForIdle()
     }
 
+    private fun scrollAndAssertVisible(text: String) {
+        val node = composeRule.onNodeWithText(text)
+        runCatching { node.performScrollTo() }
+        node.assertIsDisplayed()
+    }
+
     @Test
     fun wizardAuthorsStructureAndActivitiesAndPersistsValidModule() {
         val dir = Files.createTempDirectory("cairn_devmod_author_").toFile()
@@ -69,27 +75,28 @@ class DevelopmentModuleBuilderAuthoringRobolectricTest {
 
         // Step 2 Purpose/Structure: add a skill and a milestone.
         scrollAndClick("Add skill")
-        composeRule.onNodeWithText("New skill").assertIsDisplayed()
+        scrollAndAssertVisible("New skill")
         scrollAndClick("Add milestone")
-        composeRule.onNodeWithText("New milestone").assertIsDisplayed()
+        scrollAndAssertVisible("New milestone")
         scrollAndClick("Next")
 
         // Step 3 Activities: add one item of each type and rename the lesson.
         scrollAndClick("Add lesson")
-        composeRule.onNodeWithText("New lesson").performTextReplacement("Authored Lesson")
+        val lessonField = composeRule.onNodeWithText("New lesson")
+        runCatching { lessonField.performScrollTo() }
+        lessonField.performTextReplacement("Authored Lesson")
         composeRule.waitForIdle()
         scrollAndClick("Add exercise")
-        composeRule.onNodeWithText("New reflection exercise").assertIsDisplayed()
+        scrollAndAssertVisible("New reflection exercise")
         scrollAndClick("Add scenario")
-        composeRule.onNodeWithText("New scenario").assertIsDisplayed()
+        scrollAndAssertVisible("New scenario")
         scrollAndClick("Add self-assessment")
-        composeRule.onNodeWithText("New self-assessment").assertIsDisplayed()
+        scrollAndAssertVisible("New self-assessment")
         scrollAndClick("Add practice routine")
-        composeRule.onNodeWithText("New practice routine").assertIsDisplayed()
+        scrollAndAssertVisible("New practice routine")
         scrollAndClick("Next")
 
         // Steps 4 Tracking -> 5 Privacy -> 6 Review -> 7 Create.
-        scrollAndClick("Next")
         scrollAndClick("Next")
         scrollAndClick("Next")
         // Step 6's primary button is labelled "Continue", not "Next".
