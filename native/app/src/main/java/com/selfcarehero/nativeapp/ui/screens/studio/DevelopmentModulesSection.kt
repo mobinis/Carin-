@@ -48,9 +48,19 @@ import com.selfcarehero.nativeapp.domain.DevelopmentModuleCanonicalLinks
 import com.selfcarehero.nativeapp.domain.DevelopmentModuleEvidenceBridge
 import com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef
 import com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleActivityOption
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleAssessment
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleAssessmentScale
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleContract
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleExercise
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleFactory
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleLesson
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleMilestone
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleProgress
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleRoutine
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleScenario
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleScenarioTurn
+import com.selfcarehero.nativeapp.plugins.DevelopmentModuleSkill
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import com.selfcarehero.nativeapp.plugins.ExtensionPackageV3
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Validator
@@ -801,6 +811,39 @@ private fun DevelopmentModuleRow(
     }
 }
 
+/** Deterministic unique id for a newly authored item (`prefix_1`, `prefix_2`, ...). */
+private fun nextAuthoringId(prefix: String, used: Collection<String>): String {
+    val usedSet = used.toSet()
+    var n = 1
+    while ("${prefix}_$n" in usedSet) n += 1
+    return "${prefix}_$n"
+}
+
+@Composable
+private fun AuthoringItemEditor(
+    value: String,
+    label: String,
+    onChange: (String) -> Unit,
+    onRemove: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onChange(it.take(80)) },
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        CairnSecondaryButton(onClick = onRemove) {
+            Text("Remove")
+        }
+    }
+}
+
 @Composable
 private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesController) {
     val style = LocalSanctuaryStyle.current
@@ -820,6 +863,17 @@ private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesControll
     var aiAccess by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
 
+    // PDM-T2 authoring: seed editable structure/activities from the selected
+    // template; switching template resets edits back to that template's content.
+    val templateDefaults = remember(templateId) { DevelopmentModuleFactory.defaultContent(templateId) }
+    var skills by remember(templateId) { mutableStateOf(templateDefaults.skills) }
+    var milestones by remember(templateId) { mutableStateOf(templateDefaults.milestones) }
+    var lessons by remember(templateId) { mutableStateOf(templateDefaults.lessons) }
+    var exercises by remember(templateId) { mutableStateOf(templateDefaults.exercises) }
+    var scenarios by remember(templateId) { mutableStateOf(templateDefaults.scenarios) }
+    var assessments by remember(templateId) { mutableStateOf(templateDefaults.assessments) }
+    var routines by remember(templateId) { mutableStateOf(templateDefaults.routines) }
+
     val totalSteps = 8
     val stepLabels = listOf(
         "Template", "Identity", "Purpose", "Activities", "Tracking", "Privacy & AI", "Review", "Create"
@@ -837,7 +891,14 @@ private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesControll
         includeRoutines = includeRoutines,
         includePracticeLog = includePracticeLog,
         searchIndexed = searchIndexed,
-        aiAccess = aiAccess
+        aiAccess = aiAccess,
+        customSkills = skills,
+        customMilestones = milestones,
+        customLessons = lessons,
+        customExercises = exercises,
+        customScenarios = scenarios,
+        customAssessments = assessments,
+        customRoutines = routines
     )
 
     Dialog(
@@ -894,23 +955,177 @@ private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesControll
                     2 -> {
                         Text("Describe the purpose. This stays on-device and is shown on the module landing.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                         OutlinedTextField(value = purpose, onValueChange = { purpose = it.take(160) }, label = { Text("Purpose (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                        val structure = DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview")).developmentModule
-                        if (structure != null) {
+                        Text("Shape the structure. Add or remove skills and milestones; template links to removed skills are dropped automatically.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        Text("Skills (${skills.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                        skills.forEachIndexed { index, skill ->
+                            AuthoringItemEditor(
+                                value = skill.name,
+                                label = "Skill name",
+                                onChange = { newName ->
+                                    skills = skills.mapIndexed { i, s -> if (i == index) s.copy(name = newName) else s }
+                                },
+                                onRemove = { skills = skills.filterIndexed { i, _ -> i != index } }
+                            )
+                        }
+                        CairnSecondaryButton(onClick = {
+                            skills = skills + DevelopmentModuleSkill(
+                                id = nextAuthoringId("skill_custom", skills.map { it.id }),
+                                name = "New skill"
+                            )
+                        }) { Text("Add skill") }
+                        Text("Milestones (${milestones.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                        milestones.forEachIndexed { index, milestone ->
+                            AuthoringItemEditor(
+                                value = milestone.name,
+                                label = "Milestone name",
+                                onChange = { newName ->
+                                    milestones = milestones.mapIndexed { i, m -> if (i == index) m.copy(name = newName) else m }
+                                },
+                                onRemove = { milestones = milestones.filterIndexed { i, _ -> i != index } }
+                            )
+                        }
+                        CairnSecondaryButton(onClick = {
+                            milestones = milestones + DevelopmentModuleMilestone(
+                                id = nextAuthoringId("milestone_custom", milestones.map { it.id }),
+                                name = "New milestone"
+                            )
+                        }) { Text("Add milestone") }
+                        val previewSpec = DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview")).developmentModule
+                        if (previewSpec != null) {
                             CairnSunkenBox {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Structure from template", style = MaterialTheme.typography.labelLarge, color = style.text)
-                                    Text("${structure.subdomains.size} subdomains · ${structure.skills.size} skills · ${structure.milestones.size} milestones", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    Text("Module structure", style = MaterialTheme.typography.labelLarge, color = style.text)
+                                    Text("${previewSpec.subdomains.size} subdomains · ${previewSpec.skills.size} skills · ${previewSpec.milestones.size} milestones", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                 }
                             }
                         }
                     }
                     3 -> {
-                        Text("Choose which activity types to include. You can keep the template defaults.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        Text("Choose which activity types to include and shape the starter items. You can keep the template defaults.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                         ModuleToggleRow("Lessons", "Reading/teaching blocks with completion.", includeLessons) { includeLessons = it }
+                        if (includeLessons) {
+                            Text("Lessons (${lessons.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                            lessons.forEachIndexed { index, lesson ->
+                                AuthoringItemEditor(
+                                    value = lesson.title,
+                                    label = "Lesson title",
+                                    onChange = { newTitle ->
+                                        lessons = lessons.mapIndexed { i, l -> if (i == index) l.copy(title = newTitle) else l }
+                                    },
+                                    onRemove = { lessons = lessons.filterIndexed { i, _ -> i != index } }
+                                )
+                            }
+                            CairnSecondaryButton(onClick = {
+                                lessons = lessons + DevelopmentModuleLesson(
+                                    id = nextAuthoringId("lesson_custom", lessons.map { it.id }),
+                                    title = "New lesson"
+                                )
+                            }) { Text("Add lesson") }
+                        }
                         ModuleToggleRow("Exercises", "Practice prompts and checks.", includeExercises) { includeExercises = it }
+                        if (includeExercises) {
+                            Text("Exercises (${exercises.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                            exercises.forEachIndexed { index, exercise ->
+                                AuthoringItemEditor(
+                                    value = exercise.title,
+                                    label = "Exercise title",
+                                    onChange = { newTitle ->
+                                        exercises = exercises.mapIndexed { i, e -> if (i == index) e.copy(title = newTitle) else e }
+                                    },
+                                    onRemove = { exercises = exercises.filterIndexed { i, _ -> i != index } }
+                                )
+                            }
+                            CairnSecondaryButton(onClick = {
+                                exercises = exercises + DevelopmentModuleExercise(
+                                    id = nextAuthoringId("exercise_custom", exercises.map { it.id }),
+                                    title = "New reflection exercise",
+                                    kind = "open_reflection",
+                                    prompt = "What did you notice?"
+                                )
+                            }) { Text("Add exercise") }
+                        }
                         ModuleToggleRow("Scenarios", "Situational choices and feedback.", includeScenarios) { includeScenarios = it }
+                        if (includeScenarios) {
+                            Text("Scenarios (${scenarios.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                            scenarios.forEachIndexed { index, scenario ->
+                                AuthoringItemEditor(
+                                    value = scenario.title,
+                                    label = "Scenario title",
+                                    onChange = { newTitle ->
+                                        scenarios = scenarios.mapIndexed { i, s -> if (i == index) s.copy(title = newTitle) else s }
+                                    },
+                                    onRemove = { scenarios = scenarios.filterIndexed { i, _ -> i != index } }
+                                )
+                            }
+                            CairnSecondaryButton(onClick = {
+                                scenarios = scenarios + DevelopmentModuleScenario(
+                                    id = nextAuthoringId("scenario_custom", scenarios.map { it.id }),
+                                    title = "New scenario",
+                                    turns = listOf(
+                                        DevelopmentModuleScenarioTurn(
+                                            id = "turn_1",
+                                            prompt = "What would you do next?",
+                                            options = listOf(
+                                                DevelopmentModuleActivityOption(
+                                                    id = "option_1",
+                                                    text = "Pause and respond calmly",
+                                                    qualityLabel = "strong"
+                                                ),
+                                                DevelopmentModuleActivityOption(
+                                                    id = "option_2",
+                                                    text = "Try a different approach",
+                                                    qualityLabel = "okay"
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            }) { Text("Add scenario") }
+                        }
                         ModuleToggleRow("Self-assessments", "Reflective rating/check-in items.", includeAssessments) { includeAssessments = it }
+                        if (includeAssessments) {
+                            Text("Self-assessments (${assessments.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                            assessments.forEachIndexed { index, assessment ->
+                                AuthoringItemEditor(
+                                    value = assessment.title,
+                                    label = "Assessment title",
+                                    onChange = { newTitle ->
+                                        assessments = assessments.mapIndexed { i, a -> if (i == index) a.copy(title = newTitle) else a }
+                                    },
+                                    onRemove = { assessments = assessments.filterIndexed { i, _ -> i != index } }
+                                )
+                            }
+                            CairnSecondaryButton(onClick = {
+                                assessments = assessments + DevelopmentModuleAssessment(
+                                    id = nextAuthoringId("assessment_custom", assessments.map { it.id }),
+                                    title = "New self-assessment",
+                                    kind = "periodic",
+                                    scales = listOf(
+                                        DevelopmentModuleAssessmentScale(id = "scale_1", label = "Confidence")
+                                    )
+                                )
+                            }) { Text("Add self-assessment") }
+                        }
                         ModuleToggleRow("Practice routines", "Repeatable routines you can schedule.", includeRoutines) { includeRoutines = it }
+                        if (includeRoutines) {
+                            Text("Practice routines (${routines.size})", style = MaterialTheme.typography.titleSmall, color = style.text)
+                            routines.forEachIndexed { index, routine ->
+                                AuthoringItemEditor(
+                                    value = routine.title,
+                                    label = "Routine title",
+                                    onChange = { newTitle ->
+                                        routines = routines.mapIndexed { i, r -> if (i == index) r.copy(title = newTitle) else r }
+                                    },
+                                    onRemove = { routines = routines.filterIndexed { i, _ -> i != index } }
+                                )
+                            }
+                            CairnSecondaryButton(onClick = {
+                                routines = routines + DevelopmentModuleRoutine(
+                                    id = nextAuthoringId("routine_custom", routines.map { it.id }),
+                                    title = "New practice routine"
+                                )
+                            }) { Text("Add practice routine") }
+                        }
                     }
                     4 -> {
                         Text("Tracking is private and local. No streak pressure or fake scores.", style = MaterialTheme.typography.bodySmall, color = style.text2)
@@ -931,7 +1146,7 @@ private fun CreateDevelopmentModuleDialog(controller: DevelopmentModulesControll
                         }
                     }
                     6 -> {
-                        val preview = remember(name, templateId, purpose, focusArea, includeLessons, includeExercises, includeScenarios, includeAssessments, includeRoutines, includePracticeLog, searchIndexed, aiAccess) {
+                        val preview = remember(name, templateId, purpose, focusArea, includeLessons, includeExercises, includeScenarios, includeAssessments, includeRoutines, includePracticeLog, searchIndexed, aiAccess, skills, milestones, lessons, exercises, scenarios, assessments, routines) {
                             DevelopmentModuleFactory.createPackage(config().copy(pluginId = "devmod_preview"))
                         }
                         val spec = preview.developmentModule

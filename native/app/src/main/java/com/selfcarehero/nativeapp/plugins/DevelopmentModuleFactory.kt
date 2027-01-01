@@ -131,6 +131,39 @@ object DevelopmentModuleFactory {
         return unstamped.copy(packageSha256 = ExtensionPlatformV3Validator.computePackageSha256(unstamped))
     }
 
+    /**
+     * PDM-T2: editable starter content for a template. The builder wizard seeds
+     * its authoring state from this and passes the edited lists back through
+     * [BuilderConfig.custom*] fields.
+     */
+    data class TemplateContent(
+        val subdomains: List<DevelopmentModuleSubdomain> = emptyList(),
+        val skills: List<DevelopmentModuleSkill> = emptyList(),
+        val milestones: List<DevelopmentModuleMilestone> = emptyList(),
+        val lessons: List<DevelopmentModuleLesson> = emptyList(),
+        val exercises: List<DevelopmentModuleExercise> = emptyList(),
+        val scenarios: List<DevelopmentModuleScenario> = emptyList(),
+        val assessments: List<DevelopmentModuleAssessment> = emptyList(),
+        val routines: List<DevelopmentModuleRoutine> = emptyList()
+    )
+
+    /** Editable defaults for [templateId] (unknown ids fall back to blank). */
+    fun defaultContent(templateId: String): TemplateContent {
+        val id = templateById(templateId).id
+        val structure = structureFor(id)
+        val activities = activitiesFor(id)
+        return TemplateContent(
+            subdomains = structure.subdomains,
+            skills = structure.skills,
+            milestones = structure.milestones,
+            lessons = activities.lessons,
+            exercises = activities.exercises,
+            scenarios = activities.scenarios,
+            assessments = activities.assessments,
+            routines = activities.routines
+        )
+    }
+
     data class BuilderConfig(
         val displayName: String,
         val templateId: String = TEMPLATE_BLANK,
@@ -145,7 +178,15 @@ object DevelopmentModuleFactory {
         val searchIndexed: Boolean = false,
         val aiAccess: Boolean = false,
         val pluginId: String? = null,
-        val versionCode: Int = 1
+        val versionCode: Int = 1,
+        /** PDM-T2 authoring overrides; null keeps the template defaults. */
+        val customSkills: List<DevelopmentModuleSkill>? = null,
+        val customMilestones: List<DevelopmentModuleMilestone>? = null,
+        val customLessons: List<DevelopmentModuleLesson>? = null,
+        val customExercises: List<DevelopmentModuleExercise>? = null,
+        val customScenarios: List<DevelopmentModuleScenario>? = null,
+        val customAssessments: List<DevelopmentModuleAssessment>? = null,
+        val customRoutines: List<DevelopmentModuleRoutine>? = null
     )
 
     fun createPackage(config: BuilderConfig): ExtensionPackageV3 {
@@ -154,13 +195,24 @@ object DevelopmentModuleFactory {
         val resolvedPluginId = config.pluginId?.takeIf { it.isNotBlank() }
             ?: DevelopmentModuleContract.DEVMOD_ID_PREFIX + slugify(name)
 
-        val structure = structureFor(template.id)
+        val templateStructure = structureFor(template.id)
         val activities = activitiesFor(template.id)
-        val lessons = if (config.includeLessons) activities.lessons else emptyList()
-        val exercises = if (config.includeExercises) activities.exercises else emptyList()
-        val scenarios = if (config.includeScenarios) activities.scenarios else emptyList()
-        val assessments = if (config.includeAssessments) activities.assessments else emptyList()
-        val routines = if (config.includeRoutines) activities.routines else emptyList()
+        val skills = config.customSkills ?: templateStructure.skills
+        val skillIdSet = skills.map { it.id }.toSet()
+        // Authoring can remove skills; keep template subdomain/milestone links
+        // valid by dropping references to removed skill ids instead of leaving
+        // a package that fails contract validation.
+        val subdomains = templateStructure.subdomains.map { sub ->
+            sub.copy(skillIds = sub.skillIds.filter { it in skillIdSet })
+        }
+        val milestones = (config.customMilestones ?: templateStructure.milestones).map { milestone ->
+            milestone.copy(requiredSkillIds = milestone.requiredSkillIds.filter { it in skillIdSet })
+        }
+        val lessons = if (config.includeLessons) config.customLessons ?: activities.lessons else emptyList()
+        val exercises = if (config.includeExercises) config.customExercises ?: activities.exercises else emptyList()
+        val scenarios = if (config.includeScenarios) config.customScenarios ?: activities.scenarios else emptyList()
+        val assessments = if (config.includeAssessments) config.customAssessments ?: activities.assessments else emptyList()
+        val routines = if (config.includeRoutines) config.customRoutines ?: activities.routines else emptyList()
         val collections = if (config.includePracticeLog && (template.id == TEMPLATE_PRACTICE_TRACKER || template.id == TEMPLATE_PUBLIC_SPEAKING || routines.isNotEmpty())) {
             listOf(WorkspaceCollectionSchema(id = "practice_log", name = "Practice Log"))
         } else {
@@ -185,9 +237,9 @@ object DevelopmentModuleFactory {
             visibility = "active",
             aiAccess = config.aiAccess,
             searchIndexed = config.searchIndexed,
-            subdomains = structure.subdomains,
-            skills = structure.skills,
-            milestones = structure.milestones,
+            subdomains = subdomains,
+            skills = skills,
+            milestones = milestones,
             prerequisites = emptyList(),
             lessons = lessons,
             exercises = exercises,
