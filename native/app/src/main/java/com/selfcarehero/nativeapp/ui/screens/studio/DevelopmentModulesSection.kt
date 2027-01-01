@@ -4,8 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,19 +30,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.selfcarehero.nativeapp.domain.AppState
-import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.DevelopmentModuleApprovals
-import com.selfcarehero.nativeapp.domain.DevelopmentModuleCanonicalLinks
-import com.selfcarehero.nativeapp.domain.DevelopmentModuleEvidenceBridge
 import com.selfcarehero.nativeapp.domain.GrowthEvidenceSourceRef
 import com.selfcarehero.nativeapp.domain.PendingDevelopmentModuleAction
 import com.selfcarehero.nativeapp.plugins.DevelopmentModuleActivityOption
@@ -78,6 +69,8 @@ import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -90,6 +83,8 @@ import java.io.File
 class DevelopmentModulesController(
     private val store: ExtensionPlatformV3Store
 ) {
+    /** Serializes read-modify-write progress updates so rapid activity saves cannot drop each other. */
+    private val updateMutex = Mutex()
     /**
      * Installed modules plus their module-owned layout flags (D-PDM-4: layout
      * lives in the module's namespaced runtime-state variables, not the
@@ -426,18 +421,20 @@ class DevelopmentModulesController(
     private suspend fun updateVariables(
         pluginId: String,
         block: (MutableMap<String, String>) -> Unit
-    ): ModuleProgress? = withContext(Dispatchers.IO) {
-        val pkg = store.loadPackage(pluginId) ?: return@withContext null
-        val state = runCatching { store.loadRuntimeState(pluginId, pkg) }.getOrNull()
-            ?: return@withContext null
-        val vars = state.variables.toMutableMap()
-        block(vars)
-        runCatching {
-            store.saveRuntimeState(
-                state.copy(variables = vars, updatedAtEpochMs = System.currentTimeMillis())
-            )
-        }.getOrNull() ?: return@withContext null
-        ModuleProgress(vars)
+    ): ModuleProgress? = updateMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val pkg = store.loadPackage(pluginId) ?: return@withContext null
+            val state = runCatching { store.loadRuntimeState(pluginId, pkg) }.getOrNull()
+                ?: return@withContext null
+            val vars = state.variables.toMutableMap()
+            block(vars)
+            runCatching {
+                store.saveRuntimeState(
+                    state.copy(variables = vars, updatedAtEpochMs = System.currentTimeMillis())
+                )
+            }.getOrNull() ?: return@withContext null
+            ModuleProgress(vars)
+        }
     }
 
     suspend fun setLessonDone(pluginId: String, lessonId: String, done: Boolean): ModuleProgress? =
@@ -669,7 +666,7 @@ fun DevelopmentModulesCard(
         CreateDevelopmentModuleDialog(controller = activeController)
     }
     activeController.selectedModuleId?.let { moduleId ->
-        DevelopmentModuleDetailDialog(
+        DevelopmentModuleScreen(
             moduleId = moduleId,
             controller = activeController,
             appState = appState,
@@ -687,7 +684,7 @@ fun DevelopmentModulesCard(
 }
 
 @Composable
-private fun DevelopmentModulePendingActionsPanel(
+internal fun DevelopmentModulePendingActionsPanel(
     actions: List<PendingDevelopmentModuleAction>,
     onApprove: ((String) -> Unit)?,
     onReject: ((String) -> Unit)?
@@ -1284,801 +1281,6 @@ private fun TemplateOptionRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DevelopmentModuleDetailDialog(
-    moduleId: String,
-    controller: DevelopmentModulesController,
-    appState: AppState?,
-    pendingActions: List<PendingDevelopmentModuleAction>,
-    onProposeAction: ((PendingDevelopmentModuleAction) -> Unit)?,
-    onApproveAction: ((String) -> Unit)?,
-    onRejectAction: ((String) -> Unit)?,
-    onRegisterEvidence: ((List<GrowthEvidenceSourceRef>) -> Unit)?,
-    onListCrossSpaceEdges: (suspend (String, String) -> List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>)? = null,
-    onRemoveCrossSpaceEdge: ((String) -> Unit)? = null,
-    onAddCrossSpaceEdge: (suspend (String, String, String, String, String) -> Boolean)? = null,
-    onDismiss: () -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
-    var pkg by remember { mutableStateOf<ExtensionPackageV3?>(null) }
-    var progress by remember { mutableStateOf<ModuleProgress?>(null) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
-    var renameText by remember { mutableStateOf("") }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var actionMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(moduleId) {
-        val loaded = controller.loadPackage(moduleId)
-        if (loaded == null) {
-            loadFailed = true
-        } else {
-            pkg = loaded
-            progress = controller.loadProgress(moduleId)
-        }
-    }
-
-    LaunchedEffect(pendingActions.map { it.actionId }) {
-        if (pkg != null) {
-            progress = controller.loadProgress(moduleId)
-        }
-    }
-
-    val entry = controller.entryById(moduleId)
-    val installed = entry?.installed
-    val layout = entry?.layout ?: ModuleLayout()
-    val currentPkg = pkg
-    val spec = currentPkg?.developmentModule
-    val linkedRefs = if (appState != null && currentPkg != null) {
-        DevelopmentModuleCanonicalLinks.resolveAll(
-            pkg = currentPkg,
-            variables = progress?.variables.orEmpty(),
-            state = appState
-        )
-    } else {
-        emptyList()
-    }
-    var crossSpaceEdges by remember { mutableStateOf<List<com.selfcarehero.nativeapp.domain.CrossSpaceEdgeRecord>>(emptyList()) }
-    var showLinkPicker by remember { mutableStateOf(false) }
-    var linkNote by remember { mutableStateOf("") }
-    val linkCandidates = if (appState != null) {
-        com.selfcarehero.nativeapp.domain.CrossSpaceLinkCandidates.fromState(appState)
-    } else {
-        emptyList()
-    }
-    LaunchedEffect(moduleId, pendingActions.size, actionMessage) {
-        crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", moduleId) ?: emptyList()
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 680.dp)
-                .padding(horizontal = 10.dp, vertical = 14.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = style.surface,
-            border = BorderStroke(1.dp, style.lineStrong)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 6.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        CairnIcons.Compass,
-                        contentDescription = null,
-                        tint = style.emberText,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = pkg?.name ?: installed?.name ?: "Development Module",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = style.text
-                        )
-                        Text(
-                            text = pkg?.description ?: installed?.description.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                HorizontalDivider(color = style.line)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (loadFailed) {
-                        CairnSunkenBox {
-                            Text(
-                                "This module's package file is missing. Its registry entry can be removed from Plugin Manager.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.danger
-                            )
-                        }
-                    } else if (pkg == null) {
-                        Text(
-                            "Loading module…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
-                        )
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CairnTagBadge(text = statusLabel(installed?.lifecycleState))
-                            if (layout.pinned) CairnTagBadge(text = "Pinned")
-                            if (layout.hidden) CairnTagBadge(text = "Hidden")
-                            if (layout.archived) CairnTagBadge(text = "Archived")
-                            CairnTagBadge(text = "Visibility: ${spec?.visibility ?: "active"}")
-                            CairnTagBadge(text = "${spec?.skills?.size ?: 0} skills")
-                            CairnTagBadge(text = "${spec?.subdomains?.size ?: 0} subdomains")
-                            CairnTagBadge(text = "${spec?.milestones?.size ?: 0} milestones")
-                        }
-
-                        if (pendingActions.isNotEmpty()) {
-                            DevelopmentModulePendingActionsPanel(
-                                actions = pendingActions,
-                                onApprove = onApproveAction,
-                                onReject = onRejectAction
-                            )
-                        }
-
-                        if (linkedRefs.isNotEmpty()) {
-                            SectionHeading("Linked records", style.text)
-                            linkedRefs.forEach { linked ->
-                                CairnSunkenBox {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = linked.title,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = if (linked.exists) style.text else style.text3,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = linked.subtitle,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = style.text2,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        CairnTagBadge(
-                                            text = when {
-                                                !linked.exists -> "Unavailable"
-                                                linked.archived -> "Archived"
-                                                linked.ref.fromRuntime -> "Linked"
-                                                else -> "Referenced"
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = "Links point to canonical Cairn records by id — deleting this module never deletes them.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text3
-                            )
-                        }
-
-                        if (spec == null) {
-                            CairnSunkenBox {
-                                Text(
-                                    "This package does not include a structured developmentModule block, so only its package details are shown.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                            }
-                        } else {
-                            val skillName: (String) -> String = { id ->
-                                spec.skills.firstOrNull { it.id == id }?.name ?: id
-                            }
-                            val milestoneName: (String) -> String = { id ->
-                                spec.milestones.firstOrNull { it.id == id }?.name ?: id
-                            }
-
-                            progress?.let { currentProgress ->
-                                val summary = DevelopmentModuleProgress.summarize(spec, currentProgress.variables)
-                                val evidenceRefs = if (onRegisterEvidence != null) {
-                                    DevelopmentModuleEvidenceBridge.proposedRefs(
-                                        moduleId = moduleId,
-                                        moduleName = spec.name,
-                                        spec = spec,
-                                        variables = currentProgress.variables,
-                                        todayStr = DateTimeUtils.todayStr()
-                                    )
-                                } else {
-                                    emptyList()
-                                }
-                                CairnSunkenBox {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            text = "Progress",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = style.text
-                                        )
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            if (summary.lessonsTotal > 0) {
-                                                CairnTagBadge(text = "Lessons ${summary.lessonsDone}/${summary.lessonsTotal}")
-                                            }
-                                            if (spec.exercises.any { it.kind == "open_reflection" }) {
-                                                CairnTagBadge(text = "Reflections ${summary.reflectionsSaved}")
-                                            }
-                                            if (summary.assessmentsTotal > 0) {
-                                                CairnTagBadge(
-                                                    text = "Assessments ${summary.assessmentsCompleted}/${summary.assessmentsTotal}"
-                                                )
-                                            }
-                                            if (spec.routines.isNotEmpty()) {
-                                                CairnTagBadge(text = "${summary.practiceReps} practice reps")
-                                            }
-                                        }
-                                        val tiers = DevelopmentModuleProgress.evidenceTiers(spec, currentProgress.variables)
-                                        Text(
-                                            text = "Evidence by tier",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = style.text
-                                        )
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            CairnTagBadge(text = "Exposure ${tiers.exposure}")
-                                            CairnTagBadge(text = "Practice ${tiers.practice}")
-                                            CairnTagBadge(text = "Proficiency ${tiers.proficiency}")
-                                            CairnTagBadge(text = "Mastery ${tiers.mastery}")
-                                        }
-                                        Text(
-                                            text = "Lessons count as exposure; saved reflections and practice count as practice; completed self-assessments count as proficiency. Mastery is never inferred automatically from passive activity.",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = style.text3
-                                        )
-                                        Text(
-                                            text = if (summary.hasAnyProgress) {
-                                                "Progress is saved privately in this module's state on this device."
-                                            } else {
-                                                "No progress logged yet. Work through the activities below — each step is saved automatically on this device."
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = style.text2
-                                        )
-                                        if (onRegisterEvidence != null && evidenceRefs.isNotEmpty()) {
-                                            CairnSecondaryButton(
-                                                onClick = {
-                                                    onRegisterEvidence(evidenceRefs)
-                                                    actionMessage = "Synced ${evidenceRefs.size} progress item(s) to Growth Evidence."
-                                                }
-                                            ) {
-                                                Text("Sync to Growth Evidence")
-                                            }
-                                            Text(
-                                                text = "Creates typed Growth Evidence references from completed lessons and logged practice. Module notes stay private.",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = style.text3
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (crossSpaceEdges.isNotEmpty() || onRemoveCrossSpaceEdge != null || onAddCrossSpaceEdge != null) {
-                                    SectionHeading("Cross-space links", style.text)
-                                    if (crossSpaceEdges.isEmpty()) {
-                                        CairnSunkenBox {
-                                            Text("No cross-space links yet. Links connect this module to Plan/Learn/Vault records by id (never by copied payload).", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                        }
-                                    } else {
-                                        crossSpaceEdges.forEach { edge ->
-                                            CairnSunkenBox {
-                                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text("${edge.sourceKind}:${edge.sourceId} → ${edge.targetKind}:${edge.targetId}", style = MaterialTheme.typography.bodySmall, color = style.text)
-                                                        if (edge.note.isNotBlank()) Text(edge.note, style = MaterialTheme.typography.labelSmall, color = style.text2)
-                                                    }
-                                                    if (onRemoveCrossSpaceEdge != null) {
-                                                        CairnSecondaryButton(onClick = {
-                                                            onRemoveCrossSpaceEdge(edge.edgeId)
-                                                            crossSpaceEdges = crossSpaceEdges.filterNot { it.edgeId == edge.edgeId }
-                                                        }) { Text("Remove") }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (onAddCrossSpaceEdge != null) {
-                                        CairnSecondaryButton(onClick = {
-                                            showLinkPicker = !showLinkPicker
-                                            if (!showLinkPicker) linkNote = ""
-                                        }) {
-                                            Text(if (showLinkPicker) "Cancel add link" else "Add link")
-                                        }
-                                        if (showLinkPicker) {
-                                            if (linkCandidates.isEmpty()) {
-                                                CairnSunkenBox {
-                                                    Text("No linkable records found in Plan, Learn or Vault yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                                }
-                                            } else {
-                                                OutlinedTextField(
-                                                    value = linkNote,
-                                                    onValueChange = { linkNote = it.take(160) },
-                                                    label = { Text("Note (optional)") },
-                                                    singleLine = true,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    linkCandidates.forEach { candidate ->
-                                                        CairnSecondaryButton(onClick = {
-                                                            scope.launch {
-                                                                val saved = onAddCrossSpaceEdge(
-                                                                    "dev_module",
-                                                                    moduleId,
-                                                                    candidate.kind.id,
-                                                                    candidate.id,
-                                                                    linkNote.trim()
-                                                                )
-                                                                if (saved) {
-                                                                    crossSpaceEdges = onListCrossSpaceEdges?.invoke("dev_module", moduleId) ?: crossSpaceEdges
-                                                                    linkNote = ""
-                                                                    showLinkPicker = false
-                                                                }
-                                                            }
-                                                        }) {
-                                                            Text("${candidate.kind.label}: ${candidate.title.take(24)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        }
-                                                    }
-                                                }
-                                                Text(
-                                                    "Picking a record adds a by-id link only. The canonical record is never copied or changed.",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = style.text3
-                                                )
-                                            }
-                                        }
-                                    }
-                            }
-
-                            if (spec.subdomains.isNotEmpty()) {
-                                SectionHeading("Structure", style.text)
-                                spec.subdomains.forEach { sub ->
-                                    CairnSunkenBox {
-                                        Text(sub.name, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                        if (sub.skillIds.isEmpty()) {
-                                            Text(
-                                                "No skills listed in this subdomain yet.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = style.text3
-                                            )
-                                        } else {
-                                            sub.skillIds.forEach { skillId ->
-                                                Text(
-                                                    "• ${skillName(skillId)}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = style.text2
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (spec.skills.isNotEmpty()) {
-                                SectionHeading("Skills", style.text)
-                                spec.skills.forEach { skill ->
-                                    CairnSunkenBox {
-                                        Text(skill.name, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                        if (skill.description.isNotBlank()) {
-                                            Text(
-                                                skill.description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = style.text2
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (spec.milestones.isNotEmpty()) {
-                                SectionHeading("Milestones", style.text)
-                                spec.milestones.forEach { milestone ->
-                                    CairnSunkenBox {
-                                        Text(milestone.name, style = MaterialTheme.typography.titleSmall, color = style.text)
-                                        if (milestone.requiredSkillIds.isNotEmpty()) {
-                                            Text(
-                                                "Requires: ${milestone.requiredSkillIds.joinToString(", ") { skillName(it) }}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = style.text2
-                                            )
-                                        }
-                                        Text(
-                                            "Evidence needed: ${milestone.requiredEvidenceCount}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = style.text3
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (spec.prerequisites.isNotEmpty()) {
-                                SectionHeading("Prerequisites", style.text)
-                                CairnSunkenBox {
-                                    spec.prerequisites.forEach { prereq ->
-                                        val label = when {
-                                            prereq.skillId != null -> skillName(prereq.skillId)
-                                            prereq.milestoneId != null -> milestoneName(prereq.milestoneId)
-                                            else -> "Unspecified prerequisite"
-                                        }
-                                        Text("• $label", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                }
-                            }
-
-                            if (spec.lessons.isNotEmpty()) {
-                                SectionHeading("Lessons (${spec.lessons.size})", style.text)
-                                spec.lessons.forEach { lesson ->
-                                    val proposeRecall: (() -> Unit)? = if (onProposeAction != null) {
-                                        {
-                                            DevelopmentModuleApprovals.proposeLessonLearning(
-                                                pluginId = moduleId,
-                                                pluginName = spec.name,
-                                                lesson = lesson
-                                            )?.let(onProposeAction)
-                                        }
-                                    } else {
-                                        null
-                                    }
-                                    LessonCard(
-                                        lesson = lesson,
-                                        done = progress?.isLessonDone(lesson.id) == true,
-                                        onToggleDone = {
-                                            val next = progress?.isLessonDone(lesson.id) != true
-                                            scope.launch {
-                                                controller.setLessonDone(moduleId, lesson.id, next)
-                                                    ?.let { progress = it }
-                                            }
-                                        },
-                                        onSaveToRecall = proposeRecall,
-                                        savedToRecall = DevelopmentModuleApprovals.isLessonAlreadySaved(
-                                            pluginId = moduleId,
-                                            lesson = lesson,
-                                            variables = progress?.variables.orEmpty()
-                                        )
-                                    )
-                                }
-                            }
-
-                            if (spec.exercises.isNotEmpty()) {
-                                SectionHeading("Exercises (${spec.exercises.size})", style.text)
-                                spec.exercises.forEach { exercise ->
-                                    val proposeVaultCapture: ((String) -> Unit)? =
-                                        if (exercise.kind == "open_reflection" && onProposeAction != null) {
-                                            { text ->
-                                                DevelopmentModuleApprovals.proposeVaultCapture(
-                                                    pluginId = moduleId,
-                                                    pluginName = spec.name,
-                                                    sourceId = exercise.id,
-                                                    title = exercise.title,
-                                                    text = text
-                                                )?.let(onProposeAction)
-                                            }
-                                        } else {
-                                            null
-                                        }
-                                    ExerciseCard(
-                                        exercise = exercise,
-                                        savedReflection = progress?.reflection(exercise.id).orEmpty(),
-                                        onSaveReflection = { text ->
-                                            scope.launch {
-                                                controller.saveReflection(moduleId, exercise.id, text)
-                                                    ?.let { progress = it }
-                                            }
-                                        },
-                                        onProposeVaultCapture = proposeVaultCapture,
-                                        savedToVault = DevelopmentModuleApprovals.isNoteAlreadyCaptured(
-                                            pluginId = moduleId,
-                                            sourceId = exercise.id,
-                                            variables = progress?.variables.orEmpty()
-                                        )
-                                    )
-                                }
-                            }
-
-                            if (spec.scenarios.isNotEmpty()) {
-                                SectionHeading("Scenarios", style.text)
-                                spec.scenarios.forEach { scenario ->
-                                    ScenarioCard(scenario = scenario)
-                                }
-                            }
-
-                            if (spec.assessments.isNotEmpty()) {
-                                SectionHeading("Self-Assessment", style.text)
-                                spec.assessments.forEach { assessment ->
-                                    AssessmentCard(
-                                        assessment = assessment,
-                                        savedValues = progress?.assessmentValues(assessment.id).orEmpty(),
-                                        onSave = { values ->
-                                            scope.launch {
-                                                controller.saveAssessment(moduleId, assessment.id, values)
-                                                    ?.let { progress = it }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-
-                            if (spec.routines.isNotEmpty()) {
-                                SectionHeading("Practice Routine", style.text)
-                                spec.routines.forEach { routine ->
-                                    val proposeBlock: (() -> Unit)? = if (onProposeAction != null) {
-                                        {
-                                            DevelopmentModuleApprovals.proposeRoutineTimeBlock(
-                                                pluginId = moduleId,
-                                                pluginName = spec.name,
-                                                routine = routine
-                                            )?.let(onProposeAction)
-                                        }
-                                    } else {
-                                        null
-                                    }
-                                    RoutineCard(
-                                        routine = routine,
-                                        totalReps = progress?.practiceReps ?: 0,
-                                        onLogReps = { reps ->
-                                            scope.launch {
-                                                controller.logPracticeReps(moduleId, reps)
-                                                    ?.let { progress = it }
-                                            }
-                                        },
-                                        onProposeTimeBlock = proposeBlock,
-                                        scheduledToPlan = DevelopmentModuleApprovals.isRoutineAlreadyScheduled(
-                                            pluginId = moduleId,
-                                            routine = routine,
-                                            variables = progress?.variables.orEmpty()
-                                        )
-                                    )
-                                }
-                            }
-                        }
-
-                        Text(
-                            "Lesson completion, reflections, self-ratings and practice reps are stored privately in this module's state on this device. Pausing preserves all module data.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text3
-                        )
-                    }
-                }
-
-                if (installed != null) {
-                    val visibleIds = controller.modules.map { it.pluginId }
-                    val visibleIndex = visibleIds.indexOf(moduleId)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        SectionHeading("Manage module", style.text)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (visibleIndex >= 0) {
-                                CairnSecondaryButton(
-                                    onClick = { scope.launch { controller.moveModule(moduleId, up = true) } },
-                                    enabled = visibleIndex > 0
-                                ) {
-                                    Text("Move up")
-                                }
-                                CairnSecondaryButton(
-                                    onClick = { scope.launch { controller.moveModule(moduleId, up = false) } },
-                                    enabled = visibleIndex < visibleIds.lastIndex
-                                ) {
-                                    Text("Move down")
-                                }
-                            }
-                            CairnSecondaryButton(
-                                onClick = { scope.launch { controller.setPinned(moduleId, !layout.pinned) } }
-                            ) {
-                                Text(if (layout.pinned) "Unpin" else "Pin")
-                            }
-                            if (!layout.archived) {
-                                CairnSecondaryButton(
-                                    onClick = { scope.launch { controller.setHidden(moduleId, !layout.hidden) } }
-                                ) {
-                                    Text(if (layout.hidden) "Unhide" else "Hide")
-                                }
-                                CairnSecondaryButton(
-                                    onClick = { scope.launch { controller.setArchived(moduleId, true) } }
-                                ) {
-                                    Text("Archive")
-                                }
-                            } else {
-                                CairnSecondaryButton(
-                                    onClick = { scope.launch { controller.setArchived(moduleId, false) } }
-                                ) {
-                                    Text("Restore")
-                                }
-                            }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    renaming = !renaming
-                                    renameText = installed.name
-                                }
-                            ) {
-                                Text(if (renaming) "Cancel rename" else "Rename")
-                            }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    scope.launch {
-                                        val json = controller.exportModuleJson(moduleId)
-                                        if (json != null) {
-                                            clipboard.setText(AnnotatedString(json))
-                                            actionMessage = "Module package JSON copied to clipboard."
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text("Export JSON")
-                            }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    scope.launch {
-                                        val newId = controller.duplicateModule(moduleId)
-                                        if (newId != null) {
-                                            actionMessage = "Duplicated as a new module (${newId.removePrefix(DevelopmentModuleContract.DEVMOD_ID_PREFIX)})."
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text("Duplicate")
-                            }
-                            CairnSecondaryButton(onClick = { confirmDelete = true }) {
-                                Text("Delete")
-                            }
-                        }
-                        if (renaming) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = renameText,
-                                    onValueChange = { renameText = it },
-                                    label = { Text("Module name") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                CairnPrimaryButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val ok = controller.renameModule(moduleId, renameText)
-                                            if (ok) {
-                                                pkg = controller.loadPackage(moduleId)
-                                                renaming = false
-                                                actionMessage = "Module renamed."
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Text("Save")
-                                }
-                            }
-                        }
-                        if (confirmDelete) {
-                            CairnSunkenBox {
-                                Text(
-                                    text = "Delete this module? Its structure and private progress on this device will be removed. Canonical records it references in your journal stay untouched — only the module link is removed. This cannot be undone.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    CairnSecondaryButton(
-                                        onClick = { confirmDelete = false },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Cancel")
-                                    }
-                                    CairnPrimaryButton(
-                                        onClick = {
-                                            scope.launch {
-                                                val ok = controller.deleteModule(moduleId)
-                                                if (ok) {
-                                                    confirmDelete = false
-                                                    onDismiss()
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Delete module")
-                                    }
-                                }
-                            }
-                        }
-                        actionMessage?.let { message ->
-                            Text(
-                                text = message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.ok
-                            )
-                        }
-                        controller.errorMessage?.let { message ->
-                            Text(
-                                text = message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.danger
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = style.line)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (installed != null) {
-                        CairnSecondaryButton(
-                            onClick = {
-                                scope.launch {
-                                    controller.setPaused(moduleId, installed.enabled)
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (installed.enabled) "Pause module" else "Resume module")
-                        }
-                    }
-                    CairnPrimaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                        Text("Done")
-                    }
-                }
-            }
-        }
-    }
-}
-
 private data class PinnedModuleHomeSummary(
     val pluginId: String,
     val name: String,
@@ -2169,7 +1371,7 @@ fun DevelopmentModuleHomePinCard(
 }
 
 @Composable
-private fun SectionHeading(text: String, color: androidx.compose.ui.graphics.Color) {
+internal fun SectionHeading(text: String, color: androidx.compose.ui.graphics.Color) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
@@ -2177,7 +1379,7 @@ private fun SectionHeading(text: String, color: androidx.compose.ui.graphics.Col
     )
 }
 
-private fun statusLabel(state: String?): String = when (state) {
+internal fun statusLabel(state: String?): String = when (state) {
     ExtensionPlatformV3Store.STATE_ENABLED -> "Active"
     ExtensionPlatformV3Store.STATE_DISABLED -> "Paused"
     ExtensionPlatformV3Store.STATE_STAGED -> "Staged"

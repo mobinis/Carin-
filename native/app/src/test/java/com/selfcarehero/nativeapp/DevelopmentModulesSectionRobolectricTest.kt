@@ -242,10 +242,22 @@ class DevelopmentModulesSectionRobolectricTest {
 
         composeRule.onNodeWithText("Linked Studio").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000L) {
+            composeRule.onAllNodesWithText("Open links").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Dedicated landing routes into a Links section screen.
+        composeRule.onNodeWithText("Open links").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             composeRule.onAllNodesWithText("Linked records").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Linked records").assertIsDisplayed()
         composeRule.onNodeWithText("Rule of three").assertIsDisplayed()
+
+        // Back to the overview, then into the progress/evidence section.
+        composeRule.onNodeWithText("Back to overview").performClick()
+        composeRule.onNodeWithText("Open progress & evidence").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            composeRule.onAllNodesWithText("Evidence by tier").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Evidence by tier").assertExists()
         composeRule.onNodeWithText("Exposure 1").assertExists()
         composeRule.onNodeWithText("Mastery 0").assertExists()

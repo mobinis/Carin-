@@ -124,12 +124,103 @@ class DevelopmentModuleUiInstrumentationTest {
         }
         scrollAndClick("Dark Studio")
 
-        // Manifest-driven detail + evidence-tier progress must compose at 150% font scale.
+        // Dedicated landing must compose at 150% font scale and route into the
+        // progress/evidence section screen.
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            composeRule.onAllNodesWithText("Open progress & evidence").fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollAndClick("Open progress & evidence")
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             composeRule.onAllNodesWithText("Evidence by tier").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(timeoutMillis = 10_000L) {
             composeRule.onAllNodesWithText("Mastery 0").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun dedicatedScreensCompleteLessonExerciseAndPracticeUnderReducedMotion() {
+        val store = ExtensionPlatformV3Store(baseDir)
+        val controller = DevelopmentModulesController(store)
+        val pkg = DevelopmentModuleFactory.createPackage(
+            DevelopmentModuleFactory.BuilderConfig(
+                displayName = "Screen Flow Studio",
+                templateId = DevelopmentModuleFactory.TEMPLATE_SKILL_BUILDER,
+                customLessons = listOf(
+                    com.selfcarehero.nativeapp.plugins.DevelopmentModuleLesson(
+                        id = "lesson_1",
+                        title = "First lesson",
+                        body = "Read this once.",
+                        durationMinutes = 5
+                    )
+                ),
+                customExercises = listOf(
+                    com.selfcarehero.nativeapp.plugins.DevelopmentModuleExercise(
+                        id = "exercise_1",
+                        title = "Private reflection",
+                        kind = "open_reflection",
+                        prompt = "What did you notice?"
+                    )
+                ),
+                customRoutines = listOf(
+                    com.selfcarehero.nativeapp.plugins.DevelopmentModuleRoutine(
+                        id = "routine_1",
+                        title = "Daily drill",
+                        cue = "Practice slowly",
+                        timesPerWeek = 3,
+                        durationMinutes = 10
+                    )
+                )
+            )
+        )
+        assertTrue(store.installOrUpdate(pkg, pkg.requestedCapabilities, pkg.placements).isSuccess)
+
+        composeRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false, tier4ReducedMotion = true) {
+                DevelopmentModulesCard(controller = controller)
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            controller.modules.any { it.name == "Screen Flow Studio" }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Screen Flow Studio").fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollAndClick("Screen Flow Studio")
+
+        // Landing renders section destinations built from the manifest.
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Open lessons").fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollAndClick("Open lessons")
+        scrollAndClick("Mark done")
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Completed").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        scrollAndClick("Back to overview")
+        scrollAndClick("Open exercises")
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Your reflection").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Your reflection").performTextInput("I noticed pacing matters.")
+        composeRule.waitForIdle()
+        scrollAndClick("Save reflection")
+
+        scrollAndClick("Back to overview")
+        scrollAndClick("Open practice")
+        scrollAndClick("Log practice (+1)")
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Total reps: 1").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        scrollAndClick("Back to overview")
+        scrollAndClick("Open progress & evidence")
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Exposure 1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Practice 2").assertExists()
+        composeRule.onNodeWithText("Mastery 0").assertExists()
     }
 }
