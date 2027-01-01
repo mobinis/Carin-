@@ -1,6 +1,5 @@
 package com.selfcarehero.nativeapp
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -165,6 +164,11 @@ class CrossSpaceLinksPanelRobolectricTest {
                 )
             }
         }
+
+        // Flush the LaunchedEffect that loads incident edges before asserting.
+        composeRule.waitForIdle()
+        AsyncTestAwait.drainMainLooper()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Development Module · Interview Prep").assertIsDisplayed()
         composeRule.onNodeWithText("Practice this before Friday").assertIsDisplayed()
