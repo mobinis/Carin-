@@ -331,7 +331,9 @@ fun LearnHubScreen(
                 snapshot = snapshot,
                 expandedDomainId = expandedDomainId,
                 onToggleExpand = { id -> expandedDomainId = if (expandedDomainId == id) null else id },
-                onOpenPersonalDev = openPersonalDev
+                onOpenPersonalDev = openPersonalDev,
+                appState = appState,
+                viewModel = viewModel
             )
 
             LearnSection.PRACTICE -> learnPracticeSection(

@@ -160,6 +160,33 @@ class CrossSpaceLinkCandidatesTest {
     }
 
     @Test
+    fun curatedResourceSourceExcludesItselfButKeepsOtherResourcesAndModules() {
+        // PDM-T4 Vault surface: CuratedResourceDetailDialog links with
+        // sourceKind=curated_resource and the raw CuratedResourceRecord.id,
+        // which is the same id projected by fromState — so self must match.
+        val state = AppState(
+            curatedLibrary = CuratedLibraryState(
+                resources = listOf(
+                    CuratedResourceRecord(id = "cr1", title = "Current resource", status = "saved"),
+                    CuratedResourceRecord(id = "cr2", title = "Other resource", status = "saved")
+                )
+            )
+        )
+        val modules = listOf(CrossSpaceDevelopmentModule(id = "m1", name = "Speak Studio"))
+
+        val keys = CrossSpaceLinkCandidates.forSource(
+            state = state,
+            sourceKind = CrossSpaceTargetKind.CURATED_RESOURCE,
+            sourceId = "cr1",
+            modules = modules
+        ).map { CrossSpaceLinkCandidates.endpointKey(it.kind.id, it.id) }.toSet()
+
+        assertTrue("the open resource itself must be hidden", "curated_resource:cr1" !in keys)
+        assertTrue("sibling resources remain linkable", "curated_resource:cr2" in keys)
+        assertTrue("modules remain linkable", "dev_module:m1" in keys)
+    }
+
+    @Test
     fun endpointTitlesResolveKnownKeysAndOmitUnknown() {
         val titles = CrossSpaceLinkCandidates.endpointTitles(
             state = AppState(

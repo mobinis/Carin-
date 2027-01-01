@@ -45,6 +45,7 @@ import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.domain.WholeLifeDomainCatalog
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.acceptCuratedClassification
+import com.selfcarehero.nativeapp.ui.addCrossSpaceEdge
 import com.selfcarehero.nativeapp.ui.addCuratedPackOpenQuestion
 import com.selfcarehero.nativeapp.ui.addCuratedResourceToPack
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -53,11 +54,15 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.linkCuratedEntityToResource
+import com.selfcarehero.nativeapp.ui.listCrossSpaceEdgesFor
 import com.selfcarehero.nativeapp.ui.markCuratedSourceStatus
 import com.selfcarehero.nativeapp.ui.openCuratedResourceDetail
 import com.selfcarehero.nativeapp.ui.openResearchPackDetail
 import com.selfcarehero.nativeapp.ui.rejectCuratedClassification
+import com.selfcarehero.nativeapp.ui.removeCrossSpaceEdge
 import com.selfcarehero.nativeapp.ui.removeCuratedResourceFromPack
+import com.selfcarehero.nativeapp.ui.screens.studio.CrossSpaceLinksPanel
+import com.selfcarehero.nativeapp.ui.screens.studio.rememberCrossSpaceModuleCatalog
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.unlinkCuratedEntity
 import com.selfcarehero.nativeapp.ui.updateCuratedPackClaimStatus
@@ -529,6 +534,24 @@ fun CuratedResourceDetailDialog(
                             Text("Copy Citation")
                         }
                     }
+                }
+
+                item(key = "cross_space_links") {
+                    CrossSpaceLinksPanel(
+                        sourceKind = "curated_resource",
+                        sourceId = resource.id,
+                        appState = appState,
+                        modules = rememberCrossSpaceModuleCatalog(),
+                        onListEdges = { kind, id ->
+                            viewModel.listCrossSpaceEdgesFor(kind, id)
+                        },
+                        onAddEdge = { sourceKind, sourceId, targetKind, targetId, note ->
+                            viewModel.addCrossSpaceEdge(
+                                sourceKind, sourceId, targetKind, targetId, note
+                            )
+                        },
+                        onRemoveEdge = { edgeId -> viewModel.removeCrossSpaceEdge(edgeId) }
+                    )
                 }
             }
         }

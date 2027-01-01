@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
 import com.selfcarehero.nativeapp.domain.LearnCategoryEntry
 import com.selfcarehero.nativeapp.domain.LearnCompletionFilter
@@ -52,8 +54,13 @@ import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addCrossSpaceEdge
+import com.selfcarehero.nativeapp.ui.listCrossSpaceEdgesFor
 import com.selfcarehero.nativeapp.ui.openCuratedResourceDetail
 import com.selfcarehero.nativeapp.ui.openResearchPackDetail
+import com.selfcarehero.nativeapp.ui.removeCrossSpaceEdge
+import com.selfcarehero.nativeapp.ui.screens.studio.CrossSpaceLinksPanel
+import com.selfcarehero.nativeapp.ui.screens.studio.rememberCrossSpaceModuleCatalog
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -475,7 +482,9 @@ fun LazyListScope.learnDomainsSection(
     snapshot: LearnWorkspaceSnapshot,
     expandedDomainId: String?,
     onToggleExpand: (String) -> Unit,
-    onOpenPersonalDev: (mode: String?, domainId: String?, lessonId: String?, scenarioId: String?) -> Unit
+    onOpenPersonalDev: (mode: String?, domainId: String?, lessonId: String?, scenarioId: String?) -> Unit,
+    appState: AppState,
+    viewModel: SanctuaryViewModel
 ) {
     item(key = "learn_domains_depth_banner") {
         val style = LocalSanctuaryStyle.current
@@ -501,7 +510,24 @@ fun LazyListScope.learnDomainsSection(
             detail = detail,
             expanded = expandedDomainId == detail.snapshot.domain.id,
             onToggleExpand = { onToggleExpand(detail.snapshot.domain.id) },
-            onOpenPersonalDev = onOpenPersonalDev
+            onOpenPersonalDev = onOpenPersonalDev,
+            linksSection = {
+                CrossSpaceLinksPanel(
+                    sourceKind = "learn_domain",
+                    sourceId = detail.snapshot.domain.id,
+                    appState = appState,
+                    modules = rememberCrossSpaceModuleCatalog(),
+                    onListEdges = { kind, id ->
+                        viewModel.listCrossSpaceEdgesFor(kind, id)
+                    },
+                    onAddEdge = { sourceKind, sourceId, targetKind, targetId, note ->
+                        viewModel.addCrossSpaceEdge(
+                            sourceKind, sourceId, targetKind, targetId, note
+                        )
+                    },
+                    onRemoveEdge = { edgeId -> viewModel.removeCrossSpaceEdge(edgeId) }
+                )
+            }
         )
     }
 }
@@ -1250,7 +1276,8 @@ private fun LearnDomainDetailCard(
     detail: LearnDomainDetail,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
-    onOpenPersonalDev: (mode: String?, domainId: String?, lessonId: String?, scenarioId: String?) -> Unit
+    onOpenPersonalDev: (mode: String?, domainId: String?, lessonId: String?, scenarioId: String?) -> Unit,
+    linksSection: (@Composable () -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val snap = detail.snapshot
@@ -1393,6 +1420,11 @@ private fun LearnDomainDetailCard(
             ) {
                 Text("Scenarios (${ev.scenariosCompleted}/${ev.scenariosTotal})")
             }
+        }
+
+        if (expanded && linksSection != null) {
+            HorizontalDivider(color = style.line)
+            linksSection()
         }
     }
 }
