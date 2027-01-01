@@ -156,10 +156,10 @@ Remaining verification gaps (require CI or external environment):
 - **CI status (2026-12-31):** EXT-T12 slice verified green on commit `148f2d5` (Repository Checks `52933949568`; Native Android APK `52933949625`; Visual QA `52933949564` incl. 1390 JVM unit tests + Android Lint, debug APK, instrumentation test APK, Visual QA Lab, API 31 Emulator Instrumentation). Earlier `079cce3` failed one unrelated flaky Robolectric assertion (`MoneyPillarUiRobolectricTest.kt:197`, `N-BUG-53`), which passed on `5669bc7` and `148f2d5`.
 
 ---
-## 10. EXT-T9 Extension Search Indexing Test Coverage (`2026-12-31`)
-- **Added:** `ExtensionSearchIndex` pure-JVM catalog projection for installed v3 extensions, returning `GlobalSearchDevelopmentModule` entries carrying `searchIndexed` flags; `ExtensionSearchIndexTest` covers opt-in filtering, cross-kind carry-through, disabled/archived exclusion, and hidden/archived variable propagation.
-- **CI:** green on `9048ae3` (Repository Checks, Native Android APK, Visual QA Lab incl. 1404 JVM unit tests + lint + API 31 emulator instrumentation).
-- **Remaining gaps:** no dedicated UI-side search presentation layer for extension search results; no deep-link resolution test from search hit to module detail screen.
+## 10. EXT-T9 Extension Search Indexing Test Coverage (`2026-12-31`, updated `2027-01-01`)
+- **Delivered & verified:** `DevelopmentModuleSearchIndex` (module-only opt-in projection, `searchIndexed` on `DevelopmentModuleSpec`) with `DevelopmentModuleSearchIndexTest`; `VaultResourceAiContext` + `DevelopmentModuleAiContext` wired into `AiGatewayEngine` with their tests.
+- **Reverted (never compiled):** a speculative generic `ExtensionSearchIndex` + `ExtensionSearchIndexTest` (all-v3-kinds projection) and a non-module `extensionSources` block in `DevelopmentModuleAiContext` were added in `36fc07a`/`9a733cf`. CI `build-native-apk` / `Verify Instrumentation Test Compilation` failed: `ExtensionSearchIndex.kt` was missing its `package` + imports (dozens of unresolved references) and `DevelopmentModuleAiContext.kt:127` had `Expecting an element` (`++` used for list concat instead of `+`, `single { element }` misused inside `flatMap`, and a nullable `pkg.developmentModule` passed to a non-null `sourceFrom`). The local regex syntax checker reported 0 traps because it does not type-check. All six post-`f8cea0c` Kotlin files were restored to the last APK-green tree `f8cea0c`; the generic extension search/AI parity remains a future platform-level decision.
+- **Lesson:** new Kotlin files must include `package` + imports and be type-checked; the regex checker is a trap/duplicate guard only, not a compiler. Prefer small slices that CI compiles before stacking more speculative code.
 
 ---
 ## 11. Nightly Compatibility Matrix timeout pattern (pre-existing, observed 2026-12-30/31)
@@ -169,45 +169,24 @@ Remaining verification gaps (require CI or external environment):
 - **Permanent-fix plan (not blocking the push gate):** (a) raise per-test timeout for whole-app flows on nightly runners or add a warm-up/retry step; (b) isolate the timeout-prone test classes so a single timeout cannot cascade (e.g. separate fast-adb invocations per class); (c) re-run nightly on `main` and monitor. Do not skip or weaken these tests.
 - **Status:** OPEN (monitoring; push-gate lanes green on every commit this session).
 
-<<<<<<< Updated upstream
 ---
 ## 12. PDM-T2 8-step Builder Wizard Slice (`2026-12-31`)
 - **Added:** 8-step guided creation wizard in `DevelopmentModulesSection` (Template, Identity, Purpose/Structure, Activities, Tracking, Privacy & AI, Review, Create) backed by `DevelopmentModuleFactory.BuilderConfig` / `createPackage(config)` and controller `createModule(config)`; pure JVM `DevelopmentModuleFactoryConfigTest` covers activity toggles and `aiAccess` capability requirement.
 - **Remaining gaps:** no Robolectric/Compose test for the wizard UI flow itself; no structure/activity editing UI; no instrumentation create-flow test; CI green on `1db0b08`.
 =======
+## 13. PDM-T4 Cross-Space Edge Store Slice (`2026-12-31`)
+- **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
+- **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor; VM helpers `listCrossSpaceEdgesFor`/`addCrossSpaceEdge`/`removeCrossSpaceEdge`; module-detail dialog "Cross-space links" list/remove section wired through `YouHubScreen` → `YouSectionViews` → `DevelopmentModulesCard` → detail dialog. CI green on `d32ab96` (store) and `6856e01` (edge UI wiring + import fix).
+- **Backup/restore inclusion (CI green on `9048ae3`):** `collectExtensionFilesForBackup` and `restoreExtensionBundleToStaging` allowed roots include `cairn_cross_space_edges/`; restore review counts `edges=`; `BackupExtensionBundleTest.crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips` covers the bundle round-trip. Add-link creation UI is also included via the new `addCrossSpaceEdge` helper, capped at 12 per kind with optional ≤160-char notes, across Plan/Learn/Vault surfaces (local, CI pending for full add-link flow).
+- **Remaining gaps:** no add-link UI flow on non-module surfaces (Plan/Vault/Learn beyond module detail); no instrumentation test; cleanup `064e6ee` (lifting the links section out of the subdomains-only wrapper) was CI-verified green; backup/restore inclusion slice itself was CI-verified green on `9048ae3`.
+
+---
 ## 14. EXT-T10 Post-Restore Review card (`2026-12-31`)
 
 - **Added:** `SanctuaryViewModel.extensionRestoreReview` set after a successful staged extension bundle restore; dismissed via `dismissExtensionRestoreReview()`; Plugin Hub Installed tab renders a dismissible "Restore review" card with staged v1/v2/v3/edges file counts and the "disabled until review/enable" note, never auto-activating.
 - **CI:** green on `5d009c0` (Repository Checks, Native Android APK, Visual QA Lab incl. 1397 JVM unit tests + emulator instrumentation).
 - **Remaining gaps:** no dedicated unit test for `summarizeRestoredExtensionBundle` counts; restore path covered only indirectly via `BackupExtensionBundleTest` and existing restore tests.
 
-## 12. PDM-T2 8-step Builder Wizard Slice (`2026-12-31`)
-
-- **Observed:** The nightly-only API 34 (font 1.6) / API 35 (font 0.85) matrix jobs fail with a single 240s `TestTimedOutException` (e.g. `insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly`, `pluginsAndBuilderRapidTabSwitchingLoopNeverCrashes`, `pluginHubAllFourTabsAndStudioCanvasV3ControlsRender`, `pluginsAndBuilderStayOfflineWithoutLegacyAiOrMcpPanels`) which then cascades: every subsequent test in that class fails with `IllegalStateException: Already interrogating!` because the Compose test framework never recovers after a `test timed out` interruption.
-- **Pre-existing evidence:** Identical signature on the Dec 30 nightly (run `52745503719`, commit `bc38c8a4`, before any CAIRN-MMR-002 session commits) and the Dec 31 nightly (run `52965054509`, commit `1db0b08`). The required push-run lanes are green on `1db0b08` (`52964496247`, `52964496339`, `52964496369` all success) — the nightly-only matrix jobs are not part of the push gate.
-- **Root-cause hypothesis:** Slow first-time startup on cold nightly emulators (nightly jobs re-download/allocate fresh runners; the tests that time out are whole-app flows needing full app boot + `waitUntil` polling loops of up to 240s). The single timeout breaks the framework's interrogation lock for the remainder of the class (a known Compose test-main-thread interruption behavior), turning 1 slow test into 10+ failures. No code regression is implicated: same failures occur on `bc38c8a4`, which predates this session.
-- **Permanent-fix plan (not blocking the push gate):** (a) raise per-test timeout for whole-app flows on nightly runners or add a warm-up/retry step; (b) isolate the timeout-prone test classes so a single timeout cannot cascade (e.g. separate fast-adb invocations per class); (c) re-run nightly on `main` and monitor. Do not skip or weaken these tests.
-- **Status:** OPEN (monitoring; push-gate lanes green on every commit this session).
->>>>>>> Stashed changes
-
----
-## 13. PDM-T4 Cross-Space Edge Store Slice (`2026-12-31`)
-- **Added (pure JVM):** `CrossSpaceEdgeStore` (bounded atomic JSON file store under `cairn_cross_space_edges/`, by-id source/target kind+id, duplicate/self-link/unknown-kind/limit rejection, optional validator hook, endpoint query, remove) + `CrossSpaceEdgeStoreTest`.
-- **Wiring:** lazy `SanctuaryViewModel.crossSpaceEdgeStore` accessor; VM helpers `listCrossSpaceEdgesFor`/`addCrossSpaceEdge`/`removeCrossSpaceEdge`; module-detail dialog "Cross-space links" list/remove section wired through `YouHubScreen` → `YouSectionViews` → `DevelopmentModulesCard` → detail dialog. CI green on `d32ab96` (store) and `6856e01` (edge UI wiring + import fix).
-<<<<<<< Updated upstream
-- **Backup/restore inclusion (CI green on `9048ae3`):** `collectExtensionFilesForBackup` and `restoreExtensionBundleToStaging` allowed roots include `cairn_cross_space_edges/`; restore review counts `edges=`; `BackupExtensionBundleTest.crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips` covers the bundle round-trip.
-- **Add-link creation UI (local, CI pending):** pure `CrossSpaceLinkCandidates.fromState` projects existing canonical records across Plan/Learn/Vault (capped at 12 per kind, blank ids skipped) with `CrossSpaceLinkCandidatesTest`; module-detail "Add link" picker adds a by-id edge with an optional ≤160-char note through the new suspend `addCrossSpaceEdge` helper, refreshes the edge list, and never copies/edits the canonical record.
-- **Backup/restore inclusion (local, CI pending):** `collectExtensionFilesForBackup` and `restoreExtensionBundleToStaging` allowed roots now include `cairn_cross_space_edges/`; restore review counts `edges=`; `BackupExtensionBundleTest.crossSpaceEdgeStoreFileIsIncludedInBackupBundleAndRoundTrips` covers the bundle round-trip.
-- **Remaining gaps:** no add-link UI flow on non-module surfaces (Plan/Vault/Learn); no instrumentation test; cleanup `064e6ee` (lifting the links section out of the subdomains-only wrapper) was CI-verified green; backup/restore inclusion slice itself was CI-verified green on `9048ae3`.
->>>>>>> Stashed changes
-
----
-## 14. EXT-T10 Post-Restore Review card (`2026-12-31`)
-- **Added:** `SanctuaryViewModel.extensionRestoreReview` set after a successful staged extension bundle restore; dismissed via `dismissExtensionRestoreReview()`; Plugin Hub Installed tab renders a dismissible "Restore review" card with staged v1/v2/v3/edges file counts and the "disabled until review/enable" note, never auto-activating.
-- **CI:** green on `5d009c0` (Repository Checks, Native Android APK, Visual QA Lab incl. 1397-test JVM suite + emulator instrumentation).
-- **Remaining gaps:** no dedicated unit test for `summarizeRestoredExtensionBundle` counts; restore path covered only indirectly via `BackupExtensionBundleTest` and existing restore tests.
-
----
 ## 15. Known Flaky Robolectric Test (`N-BUG-53`, opened 2026-12-31)
 - **Observed:** `MoneyPillarUiRobolectricTest.primaryAndSecondaryNavigationOpensAllSectionsAndTogglesPrivacyMask` failed once on CI commit `079cce3` (Visual QA run `52933387547`, job `163881456197`) at `MoneyPillarUiRobolectricTest.kt:197` — `onNodeWithText("Ventures & Models").assertIsDisplayed()` — with `AssertionError: Assert failed: The component is not displayed!`. Same test passed on `5669bc7` (run `52925800108`) and `148f2d5` (run `52933949564`); the only changes between were EXT-T12 test file edits and an `isAuthorized` call-style rewrite, so the failure is nondeterministic/unrelated.
 - **Root-cause hypothesis:** `awaitMoneyState` already awaits the ViewModel predicate and then calls `composeTestRule.waitForIdle()`, so the failure is a transient Robolectric/Compose state-to-recomposition/layout race under CI load: the predicate becomes true and `waitForIdle()` returns while the secondary-label Column (`Ventures & Models`, rendered from `MoneyWorkspaceNavigation.secondaryLabelForSection`) has not yet been measured/placed (node found in semantics tree, reported `not displayed`), or the test window/scroll position transiently clips it. No `AnimatedContent`/`Pager` is used in the Money pillar overlay.

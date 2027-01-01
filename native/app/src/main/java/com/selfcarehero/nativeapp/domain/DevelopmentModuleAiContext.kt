@@ -70,9 +70,7 @@ object DevelopmentModuleAiContext {
     suspend fun loadSources(store: ExtensionPlatformV3Store): List<AiDevelopmentModuleSource> =
         withContext(Dispatchers.IO) {
             val installed = runCatching { store.listInstalled() }.getOrDefault(emptyList())
-
-            // 1. Existing: development modules (kind == KIND)
-            val moduleSources = installed
+            installed
                 .filter { it.kind == DevelopmentModuleLayout.KIND }
                 .mapNotNull { inst ->
                     val pkg = runCatching { store.loadPackage(inst.pluginId) }.getOrNull()
@@ -94,37 +92,6 @@ object DevelopmentModuleAiContext {
                     )
                 }
                 .sortedBy { it.name.lowercase() }
-
-            // 2. EXT-T9: non-module v3 extensions with aiAccess=true
-            val extensionSources = installed
-                .filter { it.kind != DevelopmentModuleLayout.KIND }
-                .asSequence()
-                .flatMap { inst ->
-                    val pkg = runCatching { store.loadPackage(inst.pluginId) }.getOrNull()
-                    if (pkg == null || !pkg.aiAccess) emptyList()
-                    else {
-                        val vars = runCatching { store.loadRuntimeState(inst.pluginId, pkg).variables }
-                            .getOrDefault(emptyMap())
-                        val granted = ExtensionCapabilityRegistry.grantsCover(
-                            inst.grantedCapabilities.toSet(),
-                            CAPABILITY_ID
-                        )
-                        single {
-                            sourceFrom(
-                                pluginId = inst.pluginId,
-                                spec = pkg.developmentModule,
-                                variables = vars,
-                                hidden = vars[DevelopmentModuleLayout.KEY_HIDDEN] == "1",
-                                archived = vars[DevelopmentModuleLayout.KEY_ARCHIVED] == "1",
-                                grantedToAi = granted
-                            )
-                        }
-                    }
-                }
-                .toList()
-                .sortedBy { it.name.lowercase() }
-
-            moduleSources ++ extensionSources
         }
 
     fun items(sources: List<AiDevelopmentModuleSource>): List<AiGatewayContextItem> =
