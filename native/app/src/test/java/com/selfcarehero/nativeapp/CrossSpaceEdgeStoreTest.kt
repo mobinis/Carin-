@@ -74,4 +74,85 @@ class CrossSpaceEdgeStoreTest {
         assertTrue(store.edgesForEndpoint("goal", "missing").isEmpty())
         assertTrue(store.edgesForEndpoint("unknown", "g1").isEmpty())
     }
+
+    @Test
+    fun persistsEdgesAcrossStoreInstances() {
+        val dir = tempDir()
+        val first = CrossSpaceEdgeStore(dir)
+        val added = first.addEdge(
+            sourceKind = "task",
+            sourceId = "t1",
+            targetKind = "dev_module",
+            targetId = "mod_1",
+            note = "restart-safe",
+            nowMs = 1234L
+        )
+        assertTrue(added.isSuccess)
+
+        // A brand-new store over the same base dir reads the JSON snapshot back.
+        val reopened = CrossSpaceEdgeStore(dir)
+        val edges = reopened.listEdges()
+        assertEquals(1, edges.size)
+        val edge = edges.single()
+        assertEquals(added.getOrThrow().edgeId, edge.edgeId)
+        assertEquals("task", edge.sourceKind)
+        assertEquals("t1", edge.sourceId)
+        assertEquals("dev_module", edge.targetKind)
+        assertEquals("mod_1", edge.targetId)
+        assertEquals("restart-safe", edge.note)
+        assertEquals(1234L, edge.createdAtEpochMs)
+    }
+
+    @Test
+    fun trimsAndCapsNoteLength() {
+        val store = CrossSpaceEdgeStore(tempDir())
+
+        val padded = "  " + "n".repeat(200) + "  "
+        val capped = store.addEdge("task", "t1", "goal", "g1", note = padded)
+        assertTrue(capped.isSuccess)
+        val savedNote = capped.getOrThrow().note
+        assertEquals(CrossSpaceEdgeStore.MAX_NOTE_CHARS, savedNote.length)
+        assertTrue(savedNote.all { it == 'n' })
+
+        val trimmed = store.addEdge("task", "t2", "goal", "g2", note = "  spaced  ")
+        assertEquals("spaced", trimmed.getOrThrow().note)
+    }
+
+    @Test
+    fun listEdgesOrderedByCreatedAtDescending() {
+        val store = CrossSpaceEdgeStore(tempDir())
+        store.addEdge("task", "a", "goal", "g", nowMs = 1000L)
+        store.addEdge("task", "b", "goal", "g", nowMs = 3000L)
+        store.addEdge("task", "c", "goal", "g", nowMs = 2000L)
+
+        assertEquals(listOf("b", "c", "a"), store.listEdges().map { it.sourceId })
+    }
+
+    @Test
+    fun removeEdgeReturnsFalseForUnknownOrBlankId() {
+        val store = CrossSpaceEdgeStore(tempDir())
+        assertTrue(store.addEdge("task", "t1", "goal", "g1").isSuccess)
+        assertFalse(store.removeEdge("xse_does_not_exist"))
+        assertFalse(store.removeEdge("   "))
+        // Existing edge still present after failed removals.
+        assertEquals(1, store.listEdges().size)
+    }
+
+    @Test
+    fun corruptSnapshotFailsClosedToEmptyAndAllowsRecovery() {
+        val dir = tempDir()
+        val edgeDir = File(dir, "cairn_cross_space_edges").apply { mkdirs() }
+        File(edgeDir, "edges.json").writeText("{ this is not valid json", Charsets.UTF_8)
+
+        val store = CrossSpaceEdgeStore(dir)
+        // Corrupt snapshot must not crash reads; it fails closed to empty.
+        assertTrue(store.listEdges().isEmpty())
+        assertTrue(store.edgesForEndpoint("task", "t1").isEmpty())
+
+        // A new write atomically replaces the corrupt file and reads back.
+        val recovered = store.addEdge("task", "t1", "goal", "g1")
+        assertTrue(recovered.isSuccess)
+        assertEquals(1, store.listEdges().size)
+        assertEquals("t1", store.edgesForEndpoint("goal", "g1").single().sourceId)
+    }
 }
