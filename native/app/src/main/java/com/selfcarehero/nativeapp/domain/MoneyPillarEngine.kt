@@ -160,6 +160,11 @@ data class MoneyPillarOverviewSummary(
     val hasSelectedProgramme: Boolean = false
 )
 
+data class MoneyAccountSelection(
+    val accountId: String?,
+    val toAccountId: String?
+)
+
 object MoneyPillarEngine {
 
     val validTabs = setOf("overview", "ledger", "learn", "models", "programs", "ventures", "tools")
@@ -524,6 +529,40 @@ object MoneyPillarEngine {
         return id
     }
 
+    /**
+     * Validates both account endpoints together. Returns null when an explicitly
+     * selected account is invalid, so callers reject the save instead of silently
+     * nulling one side and creating/destroying money.
+     *
+     * Income/expense post to one account in the transaction's scope. Transfer,
+     * owner contribution and owner draw are inherently two-sided and may cross
+     * personal/business scope; both endpoints must still share the currency.
+     */
+    fun validateTransactionAccounts(
+        state: MoneyPillarState,
+        direction: MoneyTxDirection,
+        scope: MoneyFinanceScope,
+        currencyCode: String,
+        accountId: String?,
+        toAccountId: String?
+    ): MoneyAccountSelection? {
+        val twoSided = direction == MoneyTxDirection.TRANSFER ||
+            direction == MoneyTxDirection.OWNER_CONTRIBUTION ||
+            direction == MoneyTxDirection.OWNER_DRAW
+        if (!twoSided) {
+            if (toAccountId != null) return null
+            val resolved = validAccountId(state, accountId, currencyCode, scope)
+            if (accountId != null && resolved == null) return null
+            return MoneyAccountSelection(resolved, null)
+        }
+        if (accountId != null && accountId == toAccountId) return null
+        val resolvedFrom = validAccountId(state, accountId, currencyCode, null)
+        if (accountId != null && resolvedFrom == null) return null
+        val resolvedTo = validAccountId(state, toAccountId, currencyCode, null)
+        if (toAccountId != null && resolvedTo == null) return null
+        return MoneyAccountSelection(resolvedFrom, resolvedTo)
+    }
+
     fun logCommitmentAsTransaction(
         state: MoneyPillarState,
         commitmentId: String,
@@ -638,10 +677,36 @@ object MoneyPillarEngine {
         val delivery = clean.deliveries.firstOrNull { it.id == deliveryId } ?: return clean to null
         val fee = delivery.agreedFeeMinor.coerceAtLeast(0L)
         if (fee <= 0L) return clean to null
-        // Idempotency: the full agreed fee is logged once per delivery+status; a repeat
-        // tap returns the existing entry instead of double-counting income.
+        // Idempotency is by delivery identity, not by the current deterministic
+        // ID scheme: historical entries used generated IDs, invoiced entries can
+        // be marked received in the Ledger (ID unchanged), and cancelled entries
+        // leave retry IDs behind. Any active income entry linked to this delivery
+        // is the fee record.
         val feeKey = "mtx_del_${delivery.id}_${status.id}"
-        clean.transactions.firstOrNull { it.id == feeKey && it.status != MoneyTxStatus.CANCELLED }
+        val existingFees = clean.transactions.filter { tx ->
+            tx.direction == MoneyTxDirection.INCOME &&
+                tx.status != MoneyTxStatus.CANCELLED &&
+                (tx.deliveryId == delivery.id ||
+                    tx.id.startsWith("mtx_del_${delivery.id}_"))
+        }
+        existingFees.firstOrNull { it.status == MoneyTxStatus.RECEIVED }
+            ?.let { return clean to it }
+        if (status == MoneyTxStatus.RECEIVED) {
+            // Log Paid after Log Invoice settles the invoice; it must not create
+            // a second full-fee income entry.
+            existingFees.firstOrNull { it.status == MoneyTxStatus.INVOICED }?.let { invoiced ->
+                val settled = invoiced.copy(
+                    status = MoneyTxStatus.RECEIVED,
+                    dateStr = todayStr,
+                    updatedAtMs = nowMs
+                )
+                return clean.copy(
+                    transactions = clean.transactions.map { if (it.id == invoiced.id) settled else it },
+                    lastUpdatedMs = nowMs
+                ) to settled
+            }
+        }
+        existingFees.firstOrNull { it.status == status }
             ?.let { return clean to it }
         val curr = MoneyCurrencyHelper.normalizeCode(delivery.currencyCode)
         val resolvedAcct = validAccountId(clean, accountId, curr, MoneyFinanceScope.BUSINESS)
@@ -1577,9 +1642,19 @@ object MoneyPillarEngine {
         }
         // Historical transactions are NEVER dropped; only broken foreign pointers are cleared.
         val cleanTx = raw.transactions.map { tx ->
+            // Validate endpoints together: nulling only the invalid side of a
+            // two-sided transfer would leave a phantom debit or credit.
+            val selection = validateTransactionAccounts(
+                state = raw,
+                direction = tx.direction,
+                scope = tx.scope,
+                currencyCode = tx.currencyCode,
+                accountId = tx.accountId,
+                toAccountId = tx.toAccountId
+            )
             tx.copy(
-                accountId = validAccountId(raw, tx.accountId, tx.currencyCode, tx.scope),
-                toAccountId = validAccountId(raw, tx.toAccountId, tx.currencyCode, null),
+                accountId = selection?.accountId,
+                toAccountId = selection?.toAccountId,
                 ventureId = tx.ventureId?.takeIf { it in ventureIds },
                 deliveryId = tx.deliveryId?.takeIf { it in deliveryIds }
             )

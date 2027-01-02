@@ -863,7 +863,9 @@ class ExtT12AdversarialMigrationPerfTest {
         assertTrue(overBoundary.files.isEmpty())
         assertTrue(overBoundary.warning?.contains("not included") == true)
 
-        // Hostile restore bundle: traversal dropped, invalid base64 dropped, leading slash sanitized.
+        // Hostile restore bundle: decode is all-or-nothing. Traversal or
+        // invalid base64 rejects the whole bundle; nothing is silently
+        // dropped so a partial restore can never report success.
         val hostileBundle = ExportedExtensionBundle(
             files = mapOf(
                 "../escape.json" to Base64.getEncoder().encodeToString("{}".toByteArray()),
@@ -874,12 +876,12 @@ class ExtT12AdversarialMigrationPerfTest {
             ),
             included = true
         )
-        val sanitized = BackupEngine.decodeExtensionBundle(hostileBundle)
-        assertFalse(sanitized.keys.any { it.contains("..") })
-        assertFalse(sanitized.keys.any { it.startsWith("/") })
-        assertFalse(sanitized.containsKey("cairn_extensions_v3/bad.json"))
-        assertTrue(sanitized.containsKey("cairn_plugins_v2/valid.json"))
-        assertTrue(sanitized.containsKey("leading/slash.json"))
+        assertTrue(runCatching { BackupEngine.decodeExtensionBundle(hostileBundle) }.isFailure)
+        val badBase64Only = ExportedExtensionBundle(
+            files = mapOf("cairn_extensions_v3/bad.json" to "%%%not-base64%%%"),
+            included = true
+        )
+        assertTrue(runCatching { BackupEngine.decodeExtensionBundle(badBase64Only) }.isFailure)
     }
 
     // --- Hostile Studio drafts ---

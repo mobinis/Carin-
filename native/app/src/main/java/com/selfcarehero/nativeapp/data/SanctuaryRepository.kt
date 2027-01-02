@@ -665,6 +665,18 @@ class SanctuaryRepository(
                 IllegalArgumentException("Backup integrity checksum mismatch. Import rejected to protect your vault.")
             )
         }
+        // Preflight before creating safeguard artifacts: persistFullState
+        // fail-closed throws on corrupt settings, and callers of this Result
+        // API must receive a blocked-import result, not a crash.
+        val settingsSnapshot = settingsStore.getSnapshot()
+        if (settingsSnapshot.isCorrupt) {
+            return@withLock Result.failure(
+                VaultReplacementBlockedException(
+                    "Settings storage is corrupt, so the device PIN and settings cannot be synced safely. Import blocked; nothing was changed and the corrupt file was left untouched for recovery.",
+                    null
+                )
+            )
+        }
         val existingVault = dao.getPrimaryVaultSync()
         var existingHealthyState: AppState? = null
         val safeguard: VaultSafeguardStatus = if (existingVault == null) {
@@ -746,15 +758,7 @@ class SanctuaryRepository(
                 preserved
             }
         }
-        val settings = settingsStore.getSnapshot()
-        if (existingHealthyState == null && settings.isCorrupt) {
-            return@withLock Result.failure(
-                VaultReplacementBlockedException(
-                    "Settings storage is corrupt and no readable vault exists, so the device PIN cannot be preserved. Import blocked; nothing was changed.",
-                    null
-                )
-            )
-        }
+        val settings = settingsSnapshot
         val securityTemplate = existingHealthyState?.let { healthy ->
             healthy
         } ?: AppState(
@@ -797,6 +801,15 @@ class SanctuaryRepository(
             ).map { it.restoredState }
         } else {
             writeMutex.withLock {
+                val settings = settingsStore.getSnapshot()
+                if (settings.isCorrupt) {
+                    return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Settings storage is corrupt, so the device PIN and settings cannot be synced safely. Import blocked; nothing was changed and the corrupt file was left untouched for recovery.",
+                            null
+                        )
+                    )
+                }
                 val existingVault = dao.getPrimaryVaultSync()
                 var healthyExisting: AppState? = null
                 if (existingVault != null) {
@@ -813,15 +826,6 @@ class SanctuaryRepository(
                             )
                         )
                     }
-                }
-                val settings = settingsStore.getSnapshot()
-                if (healthyExisting == null && settings.isCorrupt) {
-                    return@withLock Result.failure(
-                        VaultReplacementBlockedException(
-                            "Settings storage is corrupt and no readable vault exists, so the device PIN cannot be preserved. Import blocked; nothing was changed.",
-                            null
-                        )
-                    )
                 }
                 val securityTemplate = healthyExisting ?: AppState(
                     pinLockEnabled = settings.pinLockEnabled,

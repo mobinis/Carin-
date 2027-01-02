@@ -251,6 +251,7 @@ class SanctuaryViewModel(
     private val journalWriteSeq = AtomicLong(0L)
     private val videoWriteSeq = AtomicLong(0L)
     private val aiGatewayWriteSeq = AtomicLong(0L)
+    private val aiGatewayCredentialExplicitlyCleared = AtomicBoolean(false)
     private val toastSeq = AtomicLong(0L)
     private var corruptSettingsLockout = com.selfcarehero.nativeapp.domain.PinLockoutState()
     internal val companionStoreDecryptBlockedKeys: MutableSet<String> =
@@ -2128,6 +2129,11 @@ class SanctuaryViewModel(
 
     internal fun persistAiGatewayConfig(nextConfig: AiGatewayConfig, deleteCredentialStore: Boolean = false) {
         val safe = AiGatewayEngine.sanitizeConfig(nextConfig)
+        if (safe.credential.isNotBlank()) {
+            aiGatewayCredentialExplicitlyCleared.set(false)
+        } else if (_aiGatewayConfig.value.credential.isNotBlank()) {
+            aiGatewayCredentialExplicitlyCleared.set(true)
+        }
         _aiGatewayConfig.value = safe
         if (CompanionStorageContract.KEY_AI_GATEWAY_CONFIG in companionStoreDecryptBlockedKeys) {
             showToast("AI Gateway settings are unreadable and protected — change not persisted")
@@ -2161,6 +2167,9 @@ class SanctuaryViewModel(
     }
 
     fun deleteAiGatewayCredential() {
+        // Record intent before hydration can merge: a blank credential from an
+        // explicit deletion must not be treated as "not loaded yet".
+        aiGatewayCredentialExplicitlyCleared.set(true)
         val next = AiGatewayEngine.withoutCredential(_aiGatewayConfig.value)
         persistAiGatewayConfig(next)
         showToast("AI provider credential removed from encrypted storage")
@@ -2202,10 +2211,17 @@ class SanctuaryViewModel(
             clean to bytes
         }
         require(validated.map { it.first }.distinct().size == validated.size) { "Duplicate extension paths in bundle" }
+        // Only roots actually present in the bundle are replaced. The bundle
+        // format cannot distinguish "root was empty on the source device" from
+        // "root was omitted", so an absent root must preserve local data rather
+        // than erase unrelated extensions.
+        val presentRoots = allowedRoots.filter { rootName ->
+            validated.any { it.first.startsWith("$rootName/") }
+        }
         // Stage into sibling roots, disable registries there, then swap with rollback.
         val stamp = System.currentTimeMillis()
-        val stagingRoots = allowedRoots.associateWith { java.io.File(base, "$it.staging-$stamp") }
-        val backupRoots = allowedRoots.associateWith { java.io.File(base, "$it.backup-$stamp") }
+        val stagingRoots = presentRoots.associateWith { java.io.File(base, "$it.staging-$stamp") }
+        val backupRoots = presentRoots.associateWith { java.io.File(base, "$it.backup-$stamp") }
         try {
             validated.forEach { (clean, bytes) ->
                 val rootName = allowedRoots.first { clean.startsWith("$it/") }
@@ -2218,7 +2234,7 @@ class SanctuaryViewModel(
             }
             // EXT-T10: never auto-activate; failure to disable fails the restore.
             disableRestoredExtensionRegistries(stagingRoots)
-            allowedRoots.forEach { rootName ->
+            presentRoots.forEach { rootName ->
                 val live = java.io.File(base, rootName)
                 val staging = stagingRoots.getValue(rootName)
                 val backup = backupRoots.getValue(rootName)
@@ -2236,7 +2252,7 @@ class SanctuaryViewModel(
         } catch (err: Exception) {
             stagingRoots.values.forEach { if (it.exists()) it.deleteRecursively() }
             // Roll back any root already swapped.
-            allowedRoots.forEach { rootName ->
+            presentRoots.forEach { rootName ->
                 val live = java.io.File(base, rootName)
                 val backup = backupRoots.getValue(rootName)
                 if (backup.exists()) {
@@ -2249,8 +2265,8 @@ class SanctuaryViewModel(
     }
 
     private fun disableRestoredExtensionRegistries(roots: Map<String, java.io.File>) {
-        val v2File = java.io.File(roots.getValue("cairn_plugins_v2"), "registry_v2.json")
-        if (v2File.exists()) {
+        val v2File = roots["cairn_plugins_v2"]?.let { java.io.File(it, "registry_v2.json") }
+        if (v2File != null && v2File.exists()) {
             val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
                 com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), v2File.readText()
             )
@@ -2259,8 +2275,8 @@ class SanctuaryViewModel(
                 com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), disabled
             ))
         }
-        val v3File = java.io.File(roots.getValue("cairn_extensions_v3"), "registry_v3.json")
-        if (v3File.exists()) {
+        val v3File = roots["cairn_extensions_v3"]?.let { java.io.File(it, "registry_v3.json") }
+        if (v3File != null && v3File.exists()) {
             val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
                 com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), v3File.readText()
             )
@@ -2276,8 +2292,8 @@ class SanctuaryViewModel(
                 com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), disabled
             ))
         }
-        val v1File = java.io.File(roots.getValue("cairn_plugins_v1"), "registry.json")
-        if (v1File.exists()) {
+        val v1File = roots["cairn_plugins_v1"]?.let { java.io.File(it, "registry.json") }
+        if (v1File != null && v1File.exists()) {
             val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
                 com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), v1File.readText()
             )
@@ -2288,49 +2304,72 @@ class SanctuaryViewModel(
         }
     }
 
-    private fun collectExtensionFilesForBackup(): Map<String, ByteArray> {
+    /** Returns collected files plus whether collection was complete. */
+    private fun collectExtensionFilesForBackup(): Pair<Map<String, ByteArray>, Boolean> {
         val roots = listOf("cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3", "cairn_cross_space_edges")
         val out = linkedMapOf<String, ByteArray>()
+        var complete = true
+        var collectedBytes = 0L
         val base = getApplication<Application>().filesDir
         roots.forEach { rootName ->
             val root = java.io.File(base, rootName)
             if (!root.exists() || !root.isDirectory) return@forEach
-            root.walkTopDown().filter { it.isFile }.forEach { file ->
-                val rel = runCatching { file.relativeTo(base).invariantSeparatorsPath }.getOrNull() ?: return@forEach
-                // Never export transient caches; keep packages/state/registries.
-                if (rel.endsWith(".tmp") || rel.contains("/cache/")) return@forEach
-                val remaining = com.selfcarehero.nativeapp.domain.BackupEngine.MAX_EXTENSION_EXPORT_BYTES - out.values.sumOf { it.size.toLong() }
-                if (remaining <= 0L || file.length() > remaining) return@forEach
-                runCatching {
-                    file.inputStream().use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8 * 1024)
-                        var total = 0L
-                        var exceededLimit = false
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > remaining) {
-                                exceededLimit = true
-                                break
+            root.walkTopDown()
+                .onFail { _, _ -> complete = false }
+                .filter { it.isFile }
+                .forEach { file ->
+                    val rel = runCatching { file.relativeTo(base).invariantSeparatorsPath }.getOrNull()
+                    if (rel == null) {
+                        complete = false
+                        return@forEach
+                    }
+                    // Never export transient caches; keep packages/state/registries.
+                    if (rel.endsWith(".tmp") || rel.contains("/cache/")) return@forEach
+                    val remaining = com.selfcarehero.nativeapp.domain.BackupEngine.MAX_EXTENSION_EXPORT_BYTES - collectedBytes
+                    if (remaining <= 0L || file.length() > remaining) {
+                        complete = false
+                        return@forEach
+                    }
+                    val read = runCatching {
+                        file.inputStream().use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > remaining) {
+                                    throw IllegalStateException("Extension file exceeds remaining backup budget")
+                                }
+                                output.write(buffer, 0, count)
                             }
-                            output.write(buffer, 0, count)
+                            output.toByteArray()
                         }
-                        if (!exceededLimit) out[rel] = output.toByteArray()
+                    }
+                    read.onSuccess { bytes ->
+                        out[rel] = bytes
+                        collectedBytes += bytes.size.toLong()
+                    }.onFailure {
+                        complete = false
                     }
                 }
-            }
         }
-        return out
+        return out to complete
+    }
+
+    private fun collectExtensionBundleForBackup(): com.selfcarehero.nativeapp.domain.ExportedExtensionBundle {
+        val (files, complete) = collectExtensionFilesForBackup()
+        return com.selfcarehero.nativeapp.domain.BackupEngine.collectExtensionBundle(
+            files = files,
+            complete = complete
+        )
     }
 
     private suspend fun buildUnifiedExportJson(base: AppState? = null): String {
         val current = base ?: repository.getCurrentAppStateSync()
         val unified = buildUnifiedExportState(current)
-        val extensionBundle = com.selfcarehero.nativeapp.domain.BackupEngine.collectExtensionBundle(
-            collectExtensionFilesForBackup()
-        )
+        val extensionBundle = collectExtensionBundleForBackup()
         val payload = BackupEngine.createExportPayload(unified, variantId = "native", extensions = extensionBundle)
         return SanctuaryJson.encodeToString(com.selfcarehero.nativeapp.domain.ExportPayload.serializer(), payload)
     }
@@ -2469,15 +2508,11 @@ class SanctuaryViewModel(
                 if (!encoded.isNullOrBlank()) {
                     val decoded = AiGatewayEngine.decodeConfig(encoded)
                     if (decoded.isSuccess) {
-                        val loadedAi = decoded.getOrThrow()
-                        val currentAi = _aiGatewayConfig.value
-                        _aiGatewayConfig.value = if (currentAi == AiGatewayEngine.defaultConfig()) {
-                            loadedAi
-                        } else if (currentAi.credential.isBlank() && loadedAi.credential.isNotBlank()) {
-                            currentAi.copy(credential = loadedAi.credential)
-                        } else {
-                            currentAi
-                        }
+                        _aiGatewayConfig.value = AiGatewayEngine.mergeHydratedConfig(
+                            current = _aiGatewayConfig.value,
+                            loaded = decoded.getOrThrow(),
+                            credentialExplicitlyCleared = aiGatewayCredentialExplicitlyCleared.get()
+                        )
                         if (companionPrefs.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)) {
                             companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
                         }
@@ -2490,15 +2525,11 @@ class SanctuaryViewModel(
                     if (!legacy.isNullOrBlank()) {
                         val decodedLegacy = AiGatewayEngine.decodeConfig(legacy)
                         if (decodedLegacy.isSuccess) {
-                            val loadedLegacyAi = decodedLegacy.getOrThrow()
-                            val currentLegacyAi = _aiGatewayConfig.value
-                            _aiGatewayConfig.value = if (currentLegacyAi == AiGatewayEngine.defaultConfig()) {
-                                loadedLegacyAi
-                            } else if (currentLegacyAi.credential.isBlank() && loadedLegacyAi.credential.isNotBlank()) {
-                                currentLegacyAi.copy(credential = loadedLegacyAi.credential)
-                            } else {
-                                currentLegacyAi
-                            }
+                            _aiGatewayConfig.value = AiGatewayEngine.mergeHydratedConfig(
+                                current = _aiGatewayConfig.value,
+                                loaded = decodedLegacy.getOrThrow(),
+                                credentialExplicitlyCleared = aiGatewayCredentialExplicitlyCleared.get()
+                            )
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG, AiGatewayEngine.encodeConfig(_aiGatewayConfig.value))
                                 companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
@@ -4061,6 +4092,15 @@ class SanctuaryViewModel(
                     return@withLock
                 }
                 _stateLoadError.value = null
+                // Cancel OS alarm registrations while their identity records
+                // (prefs keys, Room instances, Direct Boot snapshot) still
+                // exist; deleting those first orphans registrations that fire.
+                var alarmResetFailures = 0
+                runCatching { scheduler.cancelAllScheduledAlarmsForFactoryReset() }
+                    .onFailure {
+                        alarmResetFailures += 1
+                        logSanitizedWarning("factoryReset_cancelAlarms", it)
+                    }
                 scheduler.clearAllPendingSnoozes()
                 val companionResetFailures = companionStoreMutex.withLock {
                     companionStoreDecryptBlockedKeys.clear()
@@ -4072,6 +4112,7 @@ class SanctuaryViewModel(
                     activeAiGatewayCancelFlag.set(true)
                     activeAiGatewayJob?.cancel()
                     activeAiGatewayJob = null
+                    aiGatewayCredentialExplicitlyCleared.set(true)
                     _aiGatewayConfig.value = AiGatewayEngine.defaultConfig()
                     _aiGatewayDevelopmentModules.value = emptyList()
                     _pendingDevelopmentModuleActions.value = emptyList()
@@ -4163,7 +4204,7 @@ class SanctuaryViewModel(
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealthInternal()
                 sendWidgetUpdateBroadcast()
-                val totalResetIssues = companionResetFailures + criticalResetFailures
+                val totalResetIssues = companionResetFailures + criticalResetFailures + alarmResetFailures
                 if (totalResetIssues > 0) {
                     showToast("Factory reset partially completed ($totalResetIssues storage error(s)); retry before handoff")
                 } else {
@@ -4202,9 +4243,7 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val unified = buildUnifiedExportState(repository.getCurrentAppStateSync())
-                val extensionBundle = com.selfcarehero.nativeapp.domain.BackupEngine.collectExtensionBundle(
-                    collectExtensionFilesForBackup()
-                )
+                val extensionBundle = collectExtensionBundleForBackup()
                 val archiveBytes = EncryptedBackupCodec.encryptBackupArchive(unified, passphrase, extensions = extensionBundle)
                 safManager.writeBytesToUri(uri, archiveBytes).getOrThrow()
             }.onSuccess { bytes ->

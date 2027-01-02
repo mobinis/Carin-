@@ -122,11 +122,18 @@ object AiGatewayTransport {
         return SafeJsonSupport.json.encodeToString(payload)
     }
 
-    fun buildOpenAiCompatiblePayload(modelId: String, systemPrompt: String, userPrompt: String): String {
+    fun buildOpenAiCompatiblePayload(
+        modelId: String,
+        systemPrompt: String,
+        userPrompt: String,
+        includeJsonResponseFormat: Boolean = true
+    ): String {
         val payload = buildJsonObject {
             put("model", modelId)
             put("temperature", 0.3)
-            put("response_format", buildJsonObject { put("type", "json_object") })
+            if (includeJsonResponseFormat) {
+                put("response_format", buildJsonObject { put("type", "json_object") })
+            }
             put("messages", buildJsonArray {
                 add(buildJsonObject { put("role", "system"); put("content", systemPrompt) })
                 add(buildJsonObject { put("role", "user"); put("content", userPrompt) })
@@ -232,30 +239,34 @@ object AiGatewayTransport {
         if (!SensitiveDataSanitizer.isSafeGatewayBaseUrl(request.baseUrl)) {
             return fail(AiGatewayErrorCategory.UNSAFE_URL, "Base URL rejected by safety check.")
         }
-        val headers = if (isGemini) {
-            mapOf(
-                "Content-Type" to "application/json; charset=utf-8",
-                "Accept" to "application/json",
-                "x-goog-api-key" to request.credential
-            )
-        } else if (isAnthropic) {
-            mapOf(
-                "Content-Type" to "application/json; charset=utf-8",
-                "Accept" to "application/json",
-                "x-api-key" to request.credential,
-                "anthropic-version" to "2023-06-01"
-            )
-        } else {
-            mapOf(
-                "Content-Type" to "application/json; charset=utf-8",
-                "Accept" to "application/json",
-                "Authorization" to "Bearer ${request.credential}"
-            )
+        // No-key local providers never receive a credential header, even if a
+        // legacy config still carries one.
+        val sendCredential = request.credential.isNotBlank() && request.providerId != "ollama_local"
+        val headers = buildMap {
+            put("Content-Type", "application/json; charset=utf-8")
+            put("Accept", "application/json")
+            if (sendCredential) {
+                when {
+                    isGemini -> put("x-goog-api-key", request.credential)
+                    isAnthropic -> {
+                        put("x-api-key", request.credential)
+                        put("anthropic-version", "2023-06-01")
+                    }
+                    else -> put("Authorization", "Bearer ${request.credential}")
+                }
+            } else if (isAnthropic) {
+                put("anthropic-version", "2023-06-01")
+            }
         }
         val bodyJson = when {
             isGemini -> buildGeminiPayload(request.systemPrompt, request.userPrompt)
             isAnthropic -> buildAnthropicPayload(request.modelId, request.systemPrompt, request.userPrompt)
-            else -> buildOpenAiCompatiblePayload(request.modelId, request.systemPrompt, request.userPrompt)
+            else -> buildOpenAiCompatiblePayload(
+                request.modelId,
+                request.systemPrompt,
+                request.userPrompt,
+                includeJsonResponseFormat = request.providerId != "ollama_local"
+            )
         }
         if (bodyJson.toByteArray(StandardCharsets.UTF_8).size > MAX_PROMPT_BYTES) {
             return fail(AiGatewayErrorCategory.RESPONSE_TOO_LARGE, "Prompt package exceeds the ${MAX_PROMPT_BYTES / 1024}KB safety limit.")

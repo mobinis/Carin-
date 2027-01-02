@@ -1236,6 +1236,47 @@ class NativeAlarmScheduler(
         persistPrefs(cePrefs) { putStringSet(KEY_SCHEDULED_KEYS, currentKeys) }
     }
 
+    /**
+     * Cancels every OS alarm registration Cairn knows about, gathering keys from
+     * all records (scheduled-keys prefs, pending snoozes, Room instances and the
+     * Direct Boot snapshot) BEFORE factory reset deletes those records. Deleting
+     * the records first would orphan AlarmManager registrations that still fire.
+     * The Direct Boot plan is emptied so a pre-unlock reboot cannot resurrect
+     * pre-reset alarms; the post-reset schedule pass writes the starter plan.
+     */
+    suspend fun cancelAllScheduledAlarmsForFactoryReset(): Int = scheduleMutex.withLock {
+        val keys = linkedSetOf<String>()
+        cePrefsOrNull()?.getStringSet(KEY_SCHEDULED_KEYS, emptySet())?.let { keys += it }
+        getPendingSnoozes(nowEpochMs = 0L).forEach { keys += it.uniqueKey }
+        runCatching {
+            SanctuaryRepository(appContext).dao.getAlarmInstancesSync()
+                .filter {
+                    it.state == AlarmInstanceState.SCHEDULED.name ||
+                        it.state == AlarmInstanceState.SNOOZED.name ||
+                        it.state == AlarmInstanceState.RINGING.name
+                }
+                .forEach { keys += it.uniqueKey }
+        }.onFailure { err ->
+            android.util.Log.w("NativeAlarmScheduler", "Factory-reset alarm instance read failed: ${err.message}")
+        }
+        when (val loaded = directBootStore.loadSnapshotResult()) {
+            is DirectBootLoadResult.Loaded ->
+                loaded.value.instances.forEach { keys += it.uniqueKey }
+            DirectBootLoadResult.Missing -> Unit
+            is DirectBootLoadResult.Corrupt ->
+                android.util.Log.w("NativeAlarmScheduler", "Factory-reset Direct Boot snapshot corrupt (${loaded.reason}); clearing it.")
+            is DirectBootLoadResult.Unreadable ->
+                android.util.Log.w("NativeAlarmScheduler", "Factory-reset Direct Boot snapshot unreadable (${loaded.reason}); clearing it.")
+        }
+        AlarmRingingService.activeUniqueKey?.let { keys += it }
+        val toCancel = keys.filter { it.isNotBlank() }
+        toCancel.forEach { cancelAlarm(it) }
+        directBootStore.trySavePlan(emptyList(), System.currentTimeMillis()).onFailure { err ->
+            android.util.Log.w("NativeAlarmScheduler", "Factory-reset Direct Boot clear failed: ${err.message}")
+        }
+        toCancel.size
+    }
+
     fun cancelAlarm(uniqueKey: String) {
         router.cancel(uniqueKey)
     }

@@ -564,7 +564,8 @@ object LearnWorkspaceEngine {
         val clxLib = state.clxLibrary
         if (clxLib != null) {
             val startedEntry = clxLib.progressByPackage.entries.firstOrNull { (pkgId, prog) ->
-                pkgId in clxLib.packages && prog.completedUnitIds.isNotEmpty()
+                val pkg = clxLib.packages[pkgId]
+                pkg != null && ClxLearningEngine.currentCompletedCount(pkg, prog) > 0
             }
             if (startedEntry != null) {
                 val pkg = clxLib.packages[startedEntry.key]
@@ -576,7 +577,7 @@ object LearnWorkspaceEngine {
                         kind = LearnContinueKind.CLX_UNIT,
                         sourceLabel = ".clx Pack · ${pkg.manifest.title}",
                         title = nextUnit.title,
-                        subtitle = "${startedEntry.value.completedUnitIds.size}/${units.size} units done",
+                        subtitle = "${ClxLearningEngine.currentCompletedCount(pkg, startedEntry.value)}/${units.size} units done",
                         actionLabel = "Open Pack",
                         targetPackageId = pkg.manifest.packageId
                     )
@@ -665,7 +666,7 @@ object LearnWorkspaceEngine {
         val clxLib = state.clxLibrary
         clxLib?.packages?.values.orEmpty().forEach { pkg ->
             val units = ClxLearningEngine.listUnits(pkg)
-            val doneCount = clxLib?.progressByPackage?.get(pkg.manifest.packageId)?.completedUnitIds?.size ?: 0
+            val doneCount = ClxLearningEngine.currentCompletedCount(pkg, clxLib?.progressByPackage?.get(pkg.manifest.packageId))
             val comp = when {
                 units.isNotEmpty() && doneCount >= units.size -> LearnCompletionFilter.COMPLETED
                 doneCount > 0 -> LearnCompletionFilter.IN_PROGRESS

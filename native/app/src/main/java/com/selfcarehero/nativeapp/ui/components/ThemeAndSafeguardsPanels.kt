@@ -30,9 +30,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,6 +108,7 @@ import com.selfcarehero.nativeapp.ui.theme.normalizeDensityId
 import com.selfcarehero.nativeapp.ui.theme.normalizeFontPresetId
 import com.selfcarehero.nativeapp.ui.theme.normalizeStylePresetId
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -917,6 +920,26 @@ fun DataSafeguardsPanel(
     }
 
     var resetConfirmInput by remember { mutableStateOf("") }
+    var resetPinInput by remember { mutableStateOf("") }
+    var verifyingResetPin by remember { mutableStateOf(false) }
+    val resetLockoutState = com.selfcarehero.nativeapp.domain.PinLockoutState(
+        failedAttempts = prefs.pinFailedAttempts,
+        lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
+    )
+    var resetCooldownSec by remember(resetLockoutState.lockedUntilEpochMs) {
+        mutableIntStateOf(
+            com.selfcarehero.nativeapp.domain.PinAttemptLimiter.remainingCooldownSeconds(resetLockoutState)
+        )
+    }
+    LaunchedEffect(resetLockoutState.lockedUntilEpochMs) {
+        while (true) {
+            val rem = com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+                .remainingCooldownSeconds(resetLockoutState)
+            resetCooldownSec = rem
+            if (rem <= 0) break
+            delay(500L)
+        }
+    }
 
     ScreenSecurityEffect(secure = subTab == "pin" || subTab == "reset")
 
@@ -1532,19 +1555,62 @@ fun DataSafeguardsPanel(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (appState.pinLockEnabled) {
+                        OutlinedTextField(
+                            value = resetPinInput,
+                            onValueChange = { resetPinInput = it.filter(Char::isDigit).take(4) },
+                            enabled = resetCooldownSec <= 0 && !verifyingResetPin,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            label = {
+                                Text(
+                                    when {
+                                        resetCooldownSec > 0 -> "Locked for ${resetCooldownSec}s"
+                                        verifyingResetPin -> "Verifying PIN..."
+                                        else -> "Verify 4-Digit PIN"
+                                    }
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     CairnPrimaryButton(
                         onClick = {
-                            viewModel.performFactoryReset()
-                            resetConfirmInput = ""
+                            if (!appState.pinLockEnabled) {
+                                viewModel.performFactoryReset()
+                                resetConfirmInput = ""
+                            } else if (resetCooldownSec > 0) {
+                                viewModel.showToast("PIN entry locked for ${resetCooldownSec}s")
+                            } else {
+                                scope.launch {
+                                    verifyingResetPin = true
+                                    val pinOk = try {
+                                        viewModel.verifyPinWithRateLimit(resetPinInput)
+                                    } finally {
+                                        verifyingResetPin = false
+                                    }
+                                    if (pinOk) {
+                                        viewModel.performFactoryReset()
+                                        resetConfirmInput = ""
+                                        resetPinInput = ""
+                                    } else {
+                                        resetPinInput = ""
+                                        viewModel.showToast("Invalid PIN")
+                                    }
+                                }
+                            }
                         },
-                        enabled = resetConfirmInput.trim().equals("RESET", ignoreCase = false),
+                        enabled = resetConfirmInput.trim().equals("RESET", ignoreCase = false) &&
+                            !verifyingResetPin &&
+                            (!appState.pinLockEnabled || resetCooldownSec <= 0),
                         containerColor = style.danger,
                         contentColor = style.onPrimary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(CairnIcons.AlertTriangle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Permanently Purge Workspace")
+                        Text(if (verifyingResetPin) "Checking..." else "Permanently Purge Workspace")
                     }
                 }
             }
