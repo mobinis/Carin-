@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -988,6 +989,14 @@ fun SanctuaryBottomBar(
     val dockCorner = (28f * style.borderRadiusFactor).coerceIn(22f, 34f).dp
     val dockElevation = if (style.isDark) 4.dp else 10.dp
     val dockStateLabel = if (isDockExpanded) "Collapse spaces menu" else "Expand spaces menu"
+    // The 5-space dock is compact chrome: at the system maximum font scale its labels
+    // ellipsize to "Ho..."/"Lea...". Cap the *visual* label scale at 1.3x; the merged
+    // semantics contentDescription still exposes the full label to TalkBack (N-POLISH-01).
+    val dockDensity = LocalDensity.current
+    val dockLabelStyle = MaterialTheme.typography.labelSmall.let { base ->
+        val cappedScale = dockDensity.fontScale.coerceAtMost(1.3f)
+        base.copy(fontSize = (base.fontSize.value * cappedScale / dockDensity.fontScale).sp)
+    }
 
     // Compact floating 5-space dock (PDF p.119): direct navigation buttons + expand handle.
     Box(
@@ -1043,7 +1052,7 @@ fun SanctuaryBottomBar(
                             Icon(space.icon, contentDescription = null, tint = if (selected) pal.main else style.text2, modifier = Modifier.size(20.dp))
                             Text(
                                 text = space.label,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = dockLabelStyle,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 color = if (selected) pal.ink else style.text2,
                                 maxLines = 1,

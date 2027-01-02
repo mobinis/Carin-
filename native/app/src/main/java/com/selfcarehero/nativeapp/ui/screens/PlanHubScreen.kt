@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -157,12 +158,18 @@ fun PlanHubScreen(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
                         color = style.text2,
-                        modifier = Modifier.semantics { heading() }
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp)
+                            .semantics { heading() }
                     )
                     Text(
                         text = todayStr,
                         style = MaterialTheme.typography.labelMedium,
-                        color = style.text3
+                        color = style.text3,
+                        maxLines = 1
                     )
                 }
                 LazyRow(

@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -109,6 +110,10 @@ fun MorningSanctuaryHeroCard(
     val weather = remember(weatherId) { SelfCarePsychologyEngine.resolveWeather(weatherId) }
     val wPal = style.categoryPalette(weather.categoryKey)
     val joyPal = style.categoryPalette("joy")
+    // The illustrated banner is a stage for overlaid text; grow the stage with the system
+    // font scale (capped) so large-font titles never collide with the top chips (N-POLISH-01).
+    val bannerFontScale = LocalDensity.current.fontScale
+    val bannerHeight = (148f * bannerFontScale.coerceIn(1f, 1.8f)).dp
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -123,7 +128,7 @@ fun MorningSanctuaryHeroCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
+                    .height(bannerHeight)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.cairn_morning_sanctuary),
@@ -178,6 +183,7 @@ fun MorningSanctuaryHeroCard(
                     }
                     Surface(
                         modifier = Modifier
+                            .weight(1f, fill = false)
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(style.smallCorner))
                             .clickable(role = Role.Button, onClick = onOpenPocketWins)
@@ -204,7 +210,9 @@ fun MorningSanctuaryHeroCard(
                                 text = "Pocket Wins",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = joyPal.ink
+                                color = joyPal.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -223,7 +231,7 @@ fun MorningSanctuaryHeroCard(
                         ),
                         fontWeight = FontWeight.SemiBold,
                         color = style.text,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() }
                     )

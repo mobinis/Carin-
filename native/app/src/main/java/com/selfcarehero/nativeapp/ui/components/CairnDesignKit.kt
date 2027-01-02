@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
@@ -405,6 +407,14 @@ fun <T> CairnSegmentBar(
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
+    // Compact segmented chrome: cap visual label scaling at 1.3x so long labels such as
+    // "Agenda (6)" wrap as whole words instead of character-breaking at font scale 2.
+    // The full label remains available through contentDescription (N-POLISH-01).
+    val segmentDensity = LocalDensity.current
+    val segmentLabelStyle = MaterialTheme.typography.labelMedium.let { base ->
+        val cappedScale = segmentDensity.fontScale.coerceAtMost(1.3f)
+        base.copy(fontSize = (base.fontSize.value * cappedScale / segmentDensity.fontScale).sp)
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(style.controlCorner),
@@ -439,7 +449,7 @@ fun <T> CairnSegmentBar(
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = segmentLabelStyle,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (active) style.onPrimary else style.text2,
                             maxLines = 2,

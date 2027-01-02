@@ -126,6 +126,8 @@ import com.selfcarehero.nativeapp.ui.toggleHomeSectionSize
 import com.selfcarehero.nativeapp.ui.togglePauseHomeAutoArrange
 import com.selfcarehero.nativeapp.ui.components.BoundFederatedPluginSearchSection
 import com.selfcarehero.nativeapp.ui.components.DomainChip
+import com.selfcarehero.nativeapp.ui.components.DomainConfidenceSummaryChip
+import com.selfcarehero.nativeapp.ui.components.domainConfidenceEntries
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
@@ -363,58 +365,47 @@ fun TodayScreen(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Greeting owns the full width: on 360dp screens or large font scales the
+                // date must not be squeezed against the quick-action buttons (N-POLISH-01).
+                Text(
+                    text = "$greeting · $dateFmt",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = style.displayFontFamily
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    // Confidence is self-reported and starts unset (0). Rendering all 12
+                    // chips in the warning color looked like 12 faults and clipped on
+                    // narrow/large-font screens; show one settings entry plus only the
+                    // domains the user has actually rated (N-P10ORPHAN-01, N-POLISH-01).
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "$greeting · $dateFmt",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = style.displayFontFamily
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val domainStatuses = listOf(
-                                "Psychology" to appState.psychDomainConfidence,
-                                "Communication" to appState.commDomainConfidence,
-                                "English" to appState.englishDomainConfidence,
-                                "Fitness" to appState.fitnessDomainConfidence,
-                                "Appearance" to appState.appearanceDomainConfidence,
-                                "Creativity" to appState.creativityDomainConfidence,
-                                "Safety" to appState.safetyDomainConfidence,
-                                "Identity" to appState.identityDomainConfidence,
-                                "Money" to appState.moneyDomainConfidence,
-                                "Learning" to appState.learningDomainConfidence,
-                                "Career" to appState.careerDomainConfidence,
-                                "Relationships" to appState.relationshipsDomainConfidence
-                            )
-                            domainStatuses.forEach { (domainName, confidence) ->
-                                DomainChip(domain = domainName, confidence = confidence)
+                        val domainStatuses = domainConfidenceEntries(appState)
+                        DomainConfidenceSummaryChip(
+                            setCount = domainStatuses.count { it.percent > 0 },
+                            totalCount = domainStatuses.size,
+                            onClick = {
+                                viewModel.requestYouSection("development")
+                                onNavigate(SanctuaryRoute.YOU)
                             }
-                        }
-                        Text(
-                            text = "${appState.dailyThreeStreak.cur}d streak · Lv.${progression.level} · $openAgendaCount open",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                            color = style.text3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
+                        domainStatuses.filter { it.percent > 0 }.forEach { domain ->
+                            DomainChip(domain = domain.name, confidence = domain.percent)
+                        }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -479,6 +470,13 @@ fun TodayScreen(
                         }
                     }
                 }
+                Text(
+                    text = "${appState.dailyThreeStreak.cur}d streak · Lv.${progression.level} · $openAgendaCount open",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 CairnSegmentBar(
                     items = listOf(
                         TodayHomeTab.NOW to "Now",
