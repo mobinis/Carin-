@@ -95,7 +95,9 @@ class CairnShareAndResourceImportInstrumentationTest {
             urlField.performImeAction()
             composeRule.waitForIdle()
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
-            composeRule.waitUntilAtLeastOneExists(hasText("Review Staged Import", substring = true), timeoutMillis = 20_000L)
+            // The review header is a LazyColumn item below the form; at font scale 1.6 it
+            // is not composed until scrolled to, so a semantics-only wait can never see it.
+            CairnUiTestDriver.requireTextVisible(composeRule, "Review Staged Import", substring = true, timeoutMs = 20_000L)
             CairnUiTestDriver.requireTextVisible(composeRule, "Commit Staged Resources", timeoutMs = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Commit Staged Resources")
             CairnUiTestDriver.requireTextVisible(composeRule, "Saved to Library (1 added", substring = true, timeoutMs = 8_000L)
@@ -104,7 +106,9 @@ class CairnShareAndResourceImportInstrumentationTest {
             CairnUiTestDriver.requireClickText(composeRule, "Capture Another")
             composeRule.waitForIdle()
             CairnUiTestDriver.requireClickText(composeRule, "Stage Local Only")
-            composeRule.waitUntilAtLeastOneExists(hasText("Review Staged Import", substring = true), timeoutMillis = 20_000L)
+            // The review header is a LazyColumn item below the form; at font scale 1.6 it
+            // is not composed until scrolled to, so a semantics-only wait can never see it.
+            CairnUiTestDriver.requireTextVisible(composeRule, "Review Staged Import", substring = true, timeoutMs = 20_000L)
             // Duplicate detection runs async against the staged item; on loaded
             // emulators it can lag the review render, so poll with a wider window
             // (still asserts eventual visibility — outcome unchanged).

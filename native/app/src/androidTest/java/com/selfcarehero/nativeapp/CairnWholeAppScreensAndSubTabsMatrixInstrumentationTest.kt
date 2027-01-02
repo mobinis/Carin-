@@ -240,7 +240,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     @Test
-    fun growthLibraryAllSixSubTabsAndBodyAllSixSubTabsCycleCleanly() {
+    fun growthLibraryAllSixSubTabsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.GROWTH.route, GrowthHub.LIBRARY.id)
         ).use {
@@ -250,7 +250,10 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             }
             composeRule.waitForIdle()
         }
+    }
 
+    @Test
+    fun growthBodyAllSixSubTabsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.GROWTH.route, GrowthHub.BODY.id)
         ).use {
@@ -282,7 +285,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     @Test
-    fun insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly() {
+    fun insightsAllSixTabsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
         ).use {
@@ -297,12 +300,31 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             ).forEach { tab ->
                 CairnUiTestDriver.requireClickTab(composeRule, tab)
             }
+            composeRule.waitForIdle()
+        }
+    }
 
-            // Deep Analytics horizon chips and focus sub-tabs
+    @Test
+    fun insightsDeepAnalyticsHorizonsCycleCleanly() {
+        ActivityScenario.launch<MainActivity>(
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
+        ).use {
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
             CairnUiTestDriver.requireClickTab(composeRule, "Deep Analytics")
             listOf("7D", "14D", "30D", "90D").forEach { horizon ->
                 CairnUiTestDriver.requireClickTab(composeRule, horizon)
             }
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun insightsDeepAnalyticsSubTabsCycleCleanly() {
+        ActivityScenario.launch<MainActivity>(
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
+        ).use {
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
+            CairnUiTestDriver.requireClickTab(composeRule, "Deep Analytics")
             listOf("All Insights", "Wellness & Fuel", "Habits & Mood", "Targets & Growth").forEach { sub ->
                 CairnUiTestDriver.requireClickTab(composeRule, sub)
             }

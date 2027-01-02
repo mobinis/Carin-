@@ -135,7 +135,10 @@ class CairnPinAlarmsAndWorkersInstrumentationTest {
     fun alarmWatchdogWorkerSucceedsWhenUnlockedAndRestoresDeletedNotificationChannels() {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         nm.deleteNotificationChannel(AlarmChannelManager.CHANNEL_MISSED_ALARMS)
-        assertFalse(AlarmChannelManager.isChannelUsable(context, AlarmChannelManager.CHANNEL_MISSED_ALARMS))
+        // No "channel is gone" precondition assertion: the app process /
+        // periodic watchdog can legitimately recreate channels concurrently
+        // (ensureChannels on startup), so that state is racy by design. The
+        // contract under test is worker success + usable channel afterwards.
 
         val worker = TestListenableWorkerBuilder<AlarmWatchdogWorker>(context).build()
         val result = runBlocking { worker.doWork() }

@@ -83,7 +83,9 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Local-first, privacy-aware global search overlay accessible across Cairn's five primary
@@ -122,9 +124,13 @@ fun GlobalSearchOverlay(
         mutableStateOf<List<GlobalSearchDevelopmentModule>>(emptyList())
     }
     LaunchedEffect(searchContext) {
-        searchableDevelopmentModules = runCatching {
-            DevelopmentModuleSearchIndex.load(ExtensionPlatformV3Store(searchContext.filesDir))
-        }.getOrDefault(emptyList())
+        // filesDir access + extension index load are disk I/O; keep them off the
+        // main thread (StrictMode DiskReadViolation in post-merge Visual QA).
+        searchableDevelopmentModules = withContext(Dispatchers.IO) {
+            runCatching {
+                DevelopmentModuleSearchIndex.load(ExtensionPlatformV3Store(searchContext.filesDir))
+            }.getOrDefault(emptyList())
+        }
     }
 
     val selectedFilter = GlobalSearchFilterCategory.entries.firstOrNull { it.id == selectedFilterId }

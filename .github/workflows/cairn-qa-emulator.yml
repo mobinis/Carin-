@@ -158,9 +158,9 @@ jobs:
           CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
           CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
           CAIRN_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
+          CAIRN_BUILD_TIME_UTC: ${{ github.run_started_at }}
         run: |
           set -uo pipefail
-          export CAIRN_BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p native/app/build/reports/cairn-app-build
           bash native/scripts/prune_legacy_files.sh
           cd native
@@ -224,9 +224,9 @@ jobs:
           CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
           CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
           CAIRN_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
+          CAIRN_BUILD_TIME_UTC: ${{ github.run_started_at }}
         run: |
           set -uo pipefail
-          export CAIRN_BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p native/app/build/reports/cairn-test-build
           bash native/scripts/prune_legacy_files.sh
           cd native
@@ -289,6 +289,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p native/app/build/reports/cairn-qa
+          echo "124" > native/app/build/reports/cairn-qa/gradle-unit.rc
           bash native/scripts/prune_legacy_files.sh
           cd native
           (
@@ -490,7 +491,7 @@ jobs:
             --results-dir "$XML_DIR" \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "$DIAG_DIR" \
-            --min-tests 80 \
+            --min-tests 90 \
             --require-all-discovered
           SUM_RC=$?
           set -e
@@ -592,7 +593,7 @@ jobs:
             --results-dir "$XML_DIR" \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "$DIAG_DIR" \
-            --min-tests 80 \
+            --min-tests 90 \
             --require-all-discovered
           SUM_RC=$?
           set -e
@@ -631,6 +632,7 @@ jobs:
       - name: Download all QA Lab artifacts (best effort)
         uses: actions/download-artifact@v6
         with:
+          pattern: cairn-*
           path: collected-artifacts
 
       - name: Build unified HTML QA Lab report, machine-readable latest JSON & PR comment
@@ -651,6 +653,8 @@ jobs:
           EXP_DIR="collected-artifacts/cairn-emulator-exploration-${{ github.run_id }}"
           JVM_ROOT="collected-artifacts/cairn-static-unit-qa-${{ github.run_id }}"
           SMK_ROOT="collected-artifacts/cairn-emulator-smoke-api31-${{ github.run_id }}"
+          API34_ROOT="collected-artifacts/cairn-emulator-api34-${{ github.run_id }}"
+          API35_ROOT="collected-artifacts/cairn-emulator-api35-${{ github.run_id }}"
 
           GUARDRAILS_JSON="$(find_first "$META_DIR" "guardrails.json")"
           IMPACT_JSON="$(find_first "$META_DIR" "change-impact.json")"
@@ -658,6 +662,8 @@ jobs:
           SMK_BUG_JSON="$(find_first "$SMK_ROOT" "bug-log.json")"
           EXP_BUG_JSON="$(find_first "$EXP_DIR" "bug-log.json")"
           JVM_BUG_JSON="$(find_first "$JVM_ROOT" "bug-log.json")"
+          API34_BUG_JSON="$(find_first "$API34_ROOT" "bug-log.json")"
+          API35_BUG_JSON="$(find_first "$API35_ROOT" "bug-log.json")"
 
           BUG_JSON=""
           if [ -n "$SMK_BUG_JSON" ]; then BUG_JSON="$SMK_BUG_JSON"
@@ -670,6 +676,8 @@ jobs:
             echo "CAIRN_JVM_BUG_JSON=$JVM_BUG_JSON"
             echo "CAIRN_SMK_BUG_JSON=$SMK_BUG_JSON"
             echo "CAIRN_EXP_BUG_JSON=$EXP_BUG_JSON"
+            echo "CAIRN_API34_BUG_JSON=$API34_BUG_JSON"
+            echo "CAIRN_API35_BUG_JSON=$API35_BUG_JSON"
           } >> "$GITHUB_ENV"
 
           SHOTS_DIR=""
@@ -756,7 +764,19 @@ jobs:
               process.env.CAIRN_JVM_BUG_JSON,
               process.env.CAIRN_SMK_BUG_JSON,
               process.env.CAIRN_EXP_BUG_JSON,
+              process.env.CAIRN_API34_BUG_JSON,
+              process.env.CAIRN_API35_BUG_JSON,
             ].filter(Boolean).filter((p) => fs.existsSync(p));
+            if (bugPaths.length === 0) {
+              core.warning('No bug-log.json from any lane; synthesising BUILD_OR_INFRA_FAILED verdict instead of silently skipping sync.');
+              bugPaths.push('_site/qa-lab/missing-bug-log.json');
+              fs.mkdirSync('_site/qa-lab', { recursive: true });
+              fs.writeFileSync(bugPaths[0], JSON.stringify({
+                status: 'BUILD_OR_INFRA_FAILED',
+                bugs: [{ signature: 'CI Infra Umbrella', severity: 'HIGH', category: 'INFRA', message: 'No bug-log.json produced by any QA lane in this run' }],
+                counts: { blocked: 1 },
+              }));
+            }
             if (bugPaths.length > 0) {
               // One merged verdict per run: per-lane syncs under one label posted both
               // "still reproduced" and "CLEAN" for the same run (issue #1 streak reset).

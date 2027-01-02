@@ -56,6 +56,7 @@ jobs:
       release_name: ${{ steps.release_apk.outputs.release_name }}
       release_path: ${{ steps.release_apk.outputs.release_path }}
       release_sha256: ${{ steps.release_apk.outputs.release_sha256 }}
+      release_cert_sha256: ${{ steps.release_apk.outputs.release_cert_sha256 }}
       tests_verified: ${{ steps.verify_meta.outputs.tests_verified }}
 
     steps:
@@ -80,6 +81,10 @@ jobs:
             echo "::error file=${GRADLE_FILE}::Invalid Android identity ($APP_ID v$VER_NAME code=$VER_CODE)"
             exit 1
           fi
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* && "${GITHUB_REF_NAME}" != "v${VER_NAME}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match versionName v${VER_NAME}; refusing to publish a mislabelled release."
+            exit 1
+          fi
           echo "Detected Cairn Android: $APP_ID v$VER_NAME (versionCode=$VER_CODE)"
           echo "APP_ID=$APP_ID" >> "$GITHUB_ENV"
           echo "APP_VERSION=$VER_NAME" >> "$GITHUB_ENV"
@@ -101,6 +106,7 @@ jobs:
 
       - name: Run unit tests and generate JaCoCo coverage
         id: unit_tests
+        timeout-minutes: 20
         if: ${{ inputs.skip_tests != true }}
         shell: bash
         run: |
@@ -120,6 +126,7 @@ jobs:
 
       - name: Run Android Lint (debug)
         id: android_lint
+        timeout-minutes: 12
         if: ${{ inputs.skip_tests != true && (success() || steps.unit_tests.outcome == 'failure') }}
         shell: bash
         run: |
@@ -139,6 +146,7 @@ jobs:
 
       - name: Generate Cairn QA Report
         id: cairn_qa_verify
+        timeout-minutes: 5
         if: ${{ inputs.skip_tests != true && steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' }}
         shell: bash
         run: |
@@ -147,7 +155,12 @@ jobs:
 
       - name: Build Debug APK
         id: build_debug
+        timeout-minutes: 12
         if: ${{ success() || inputs.skip_tests == true }}
+        env:
+          CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
+          CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
+          CAIRN_BUILD_TIME_UTC: ${{ github.run_started_at }}
         shell: bash
         run: |
           set +e
@@ -177,7 +190,7 @@ jobs:
           fi
 
           mkdir -p dist
-          APK_NAME="Cairn-v${APP_VERSION}-debug.apk"
+          APK_NAME="Cairn-v${APP_VERSION}-${APP_VERSION_CODE}-debug.apk"
           APK_OUT="dist/${APK_NAME}"
           cp "$APK_SRC" "$APK_OUT"
           (cd dist && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
@@ -244,8 +257,12 @@ jobs:
 
       - name: Build signed Release APK (if keystore secret is configured)
         id: release_apk
+        timeout-minutes: 15
         if: ${{ inputs.skip_tests != true && steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' && steps.cairn_qa_verify.outcome == 'success' && steps.package_apk.outcome == 'success' }}
         env:
+          CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
+          CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
+          CAIRN_BUILD_TIME_UTC: ${{ github.run_started_at }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -300,22 +317,37 @@ jobs:
 
           REL_SRC="app/build/outputs/apk/release/app-release.apk"
           mkdir -p dist
-          REL_NAME="Cairn-v${APP_VERSION}-release.apk"
+          REL_NAME="Cairn-v${APP_VERSION}-${APP_VERSION_CODE}-release.apk"
           REL_OUT="dist/${REL_NAME}"
           cp "$REL_SRC" "$REL_OUT"
           (cd dist && sha256sum "$REL_NAME" > "${REL_NAME}.sha256")
           REL_SHA256=$(awk '{print $1}' "${REL_OUT}.sha256")
 
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1 || true)
+          ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign 2>/dev/null | sort -V | tail -n 1 || true)
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -z "$APKSIGNER" ]; then
-            echo "::error::apksigner not found; refusing unverified release APK."
+          if [ -z "$AAPT2" ] || [ -z "$ZIPALIGN" ] || [ -z "$APKSIGNER" ]; then
+            echo "::error::aapt2/zipalign/apksigner not all found; refusing unverified release APK."
             exit 1
           fi
+          "$AAPT2" dump badging "$REL_OUT" > "${RUNNER_TEMP}/release-badging.txt"
+          grep -q "name='io.github.mobinis.cairn'" "${RUNNER_TEMP}/release-badging.txt"
+          grep -q "versionCode='${APP_VERSION_CODE}'" "${RUNNER_TEMP}/release-badging.txt"
+          grep -q "versionName='${APP_VERSION}'" "${RUNNER_TEMP}/release-badging.txt"
+          if "$AAPT2" dump xmltree --file AndroidManifest.xml "$REL_OUT" | grep -q "android:debuggable.*=true"; then
+            echo "::error::Release APK is debuggable; refusing to publish."
+            exit 1
+          fi
+          "$ZIPALIGN" -c -v 4 "$REL_OUT" > "${RUNNER_TEMP}/release-zipalign.txt"
           CERT_INFO=$("$APKSIGNER" verify --print-certs --verbose "$REL_OUT")
+          printf '%s\n' "$CERT_INFO"
           if printf '%s\n' "$CERT_INFO" | grep -q "CN=Android Debug"; then
             echo "::error::Release APK appears signed with Android Debug certificate!"
             exit 1
           fi
+          CERT_SHA256=$(printf '%s\n' "$CERT_INFO" | grep -m 1 -E "certificate SHA-256 digest:" | sed -E 's/.*digest:[[:space:]]*//' | tr -d '[:space:]')
+          echo "release_cert_sha256=$CERT_SHA256" >> "$GITHUB_OUTPUT"
+          echo "- **Release signer SHA-256:** \`${CERT_SHA256}\`" >> "$GITHUB_STEP_SUMMARY"
 
           echo "has_release=true" >> "$GITHUB_OUTPUT"
           echo "release_name=${REL_NAME}" >> "$GITHUB_OUTPUT"
@@ -350,7 +382,7 @@ jobs:
           fi
 
       - name: Upload build logs and failure reports
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: Cairn-Failure-Reports
@@ -391,6 +423,7 @@ jobs:
           python3 scripts/check_kotlin_syntax.py app/src
 
       - name: Compile androidTest Kotlin separately from app APK
+        timeout-minutes: 15
         shell: bash
         run: |
           set +e
@@ -409,7 +442,7 @@ jobs:
           echo "Instrumentation test compilation verified cleanly (:app:compileDebugAndroidTestKotlin)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload androidTest compile failure log
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: Cairn-AndroidTest-Compile-Failure
@@ -419,7 +452,7 @@ jobs:
 
   publish-release:
     needs: [build-native-apk, verify-android-test-compile]
-    if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.skip_tests != true) || startsWith(github.ref, 'refs/tags/v')) && needs.build-native-apk.outputs.tests_verified == 'true' && needs.verify-android-test-compile.result == 'success' }}
+    if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.skip_tests != true) || startsWith(github.ref, 'refs/tags/v')) && needs.build-native-apk.outputs.tests_verified == 'true' && needs.build-native-apk.outputs.has_release == 'true' && needs.verify-android-test-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -463,10 +496,10 @@ jobs:
         run: |
           set -euo pipefail
           FILES=("${APK_PATH}" "${APK_PATH}.sha256")
-          NOTES="Verified Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Debug SHA-256: ${APK_SHA256}"
+          NOTES="Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Signed release APK is the installable asset; debug APK is a test build with a different signer. Debug SHA-256: ${APK_SHA256}. Install/upgrade/rollback: docs/release/INSTALL_UPGRADE_ROLLBACK.md"
           if [ "${HAS_RELEASE}" = "true" ] && [ -f "${RELEASE_PATH}" ]; then
             FILES+=("${RELEASE_PATH}" "${RELEASE_PATH}.sha256")
-            NOTES="${NOTES} | Release SHA-256: ${RELEASE_SHA256}"
+            NOTES="${NOTES} | Release SHA-256: ${RELEASE_SHA256} | Signer SHA-256: ${{ needs.build-native-apk.outputs.release_cert_sha256 }}"
           fi
           EXTRA_ARGS=()
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then

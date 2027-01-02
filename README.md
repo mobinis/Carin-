@@ -6,13 +6,13 @@
 [![Native Android APK](https://github.com/mobinis/Carin-/actions/workflows/native.yml/badge.svg)](https://github.com/mobinis/Carin-/actions/workflows/native.yml)
 [![Cairn Android Emulator QA Lab](https://github.com/mobinis/Carin-/actions/workflows/cairn-qa-emulator.yml/badge.svg)](https://github.com/mobinis/Carin-/actions/workflows/cairn-qa-emulator.yml)
 
-**Package ID:** `io.github.mobinis.cairn` · **Version:** `3.6.0` (`versionCode = 37`) · **Android:** `minSdk 26` / `targetSdk 36` · **License:** None committed yet
+**Package ID:** `io.github.mobinis.cairn` · **Version:** `3.6.1` (`versionCode = 38`, prepared; signed release pending owner keystore/tag) · **Android:** `minSdk 26` / `targetSdk 36` · **License:** None committed yet
 
 ---
 
 ## Download
 
-- **Latest prerelease APK:** [Cairn v3.6.0 Debug APK (`latest-apk`)](https://github.com/mobinis/Carin-/releases/tag/latest-apk) — includes `.sha256` checksum. *(Debug build, not Play Store signed.)*
+- **Signed release:** not published yet. Release preparation, signing custody, and install/upgrade/rollback instructions live in [`docs/release/`](docs/release/README.md). Debug APKs from CI are test builds with a different signer and cannot upgrade over a signed release build.
 
 ---
 
@@ -27,7 +27,7 @@
 | **You** | Implemented | Profile, whole-life domains, insights/reviews, settings, appearance/accessibility. |
 | **Direct-Boot Alarms & Cues** | Implemented | Device-protected alarm storage, `AlarmReceiver` / `BootReceiver`, health check panel, hard lockscreen & gentle cues. Zero `SYSTEM_ALERT_WINDOW`. |
 | **Privacy & Local Vault** | Implemented | Room schema `v5`, Android Keystore AES-256-GCM encryption, PBKDF2 rate-limited PIN lock, optional biometric unlock, `FLAG_SECURE`, checksum-verified SAF backups & encrypted archives. |
-| **Optional BYOK AI** | Implemented | User-supplied keys only (Gemini, OpenRouter, and generic OpenAI-compatible endpoints; other providers such as Groq can be reached via a custom base URL, Anthropic native protocol and Ollama LAN are not built in). Core app works offline without configuration. |
+| **Optional BYOK AI** | Implemented | User-supplied keys only (Gemini, OpenRouter, Anthropic, Groq, Ollama, and generic OpenAI-compatible endpoints). Core app works offline without configuration. |
 | **Plugins & Visual Studio** | Legacy/optional | Local plugin registry and visual studio remain under audit for Phase 9 simplification. |
 
 ---
@@ -73,3 +73,4 @@ Runtime Android/Gradle/emulator verification is performed in GitHub Actions CI; 
 - [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md) — Root-cause knowledge base
 - [`docs/quality/BUG_REGISTER.md`](docs/quality/BUG_REGISTER.md) — Defect register
 - [`docs/quality/TEST_GAPS.md`](docs/quality/TEST_GAPS.md) — Known verification gaps
+- [`docs/release/`](docs/release/README.md) — Personal-use release, device testing, and install/upgrade/rollback checklists

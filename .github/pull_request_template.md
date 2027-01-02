@@ -71,3 +71,9 @@
 - **Known unresolved defects:** _None (or link IDs)_
 - **Temporary workarounds (limitations, risks, permanent plan):** _None_
 - **Remaining risks:** _(list any unexercised surface, e.g., hardware biometrics or live emulator UI until CI runs)_
+
+## Release PRs Only
+
+- [ ] [`docs/release/PERSONAL_USE_RELEASE_CHECKLIST.md`](../docs/release/PERSONAL_USE_RELEASE_CHECKLIST.md) completed with evidence links
+- [ ] [`docs/release/DEVICE_TESTING_CHECKLIST.md`](../docs/release/DEVICE_TESTING_CHECKLIST.md) §A/§B/§C outcomes recorded separately (emulator ≠ physical device)
+- [ ] Version/tag/signer/checksum identity recorded; no private key or secret in the PR

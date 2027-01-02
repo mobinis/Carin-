@@ -122,14 +122,14 @@ Unless the task explicitly asks for it (and triggers the full `security-audit` s
 
 Deterministic verification runs automatically in GitHub Actions across three primary workflows:
 
-- **Workflow `Repository Checks`** ([`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml)) → job **`verify-agent-skills`**
+- **Workflow `Repository Checks`** ([`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml)) → jobs **`verify-agent-skills`** and **`verify-static-qa`**
   - Runs on every `pull_request` and `push` to `main`/`master` (no path filter).
   - Executes `python3 .github/scripts/verify_agent_skills.py` to deterministically validate the installed `SKILL.md` files, 4 upstream license files, absence of pack wrapper markers, and local Markdown links across `AGENTS.md`, `.agents/skills/README.md`, and `.github/pull_request_template.md`.
 - **Workflow `Native Android APK`** ([`.github/workflows/native.yml`](.github/workflows/native.yml)) → job **`build-native-apk`**
-  - Runs on `pull_request` and `push` (`main`, `master`, `v*`) when `native/**`, `.github/workflows/native.yml`, or `.github/scripts/**` change (and on manual `workflow_dispatch`).
+  - Runs on `pull_request` to `main`/`master`, `push` to `main`/`master`, `v*` tags, and manual `workflow_dispatch` (no path filter). Tagged/publish builds fail closed without signed-release secrets and on tag/versionName mismatch.
   - Runs Android identity validation, `:app:assembleDebug`, APK badging/zipalign/apksigner/Room-v5-schema/no-WebView verification, blocking `:app:testDebugUnitTest` unit tests, and blocking `:app:lintDebug` Android Lint (bypassable only via manual `workflow_dispatch` with `skip_tests: true`).
-- **Workflow `Cairn QA & Cloud Android Emulator Lab`** ([`.github/workflows/cairn-qa-emulator.yml`](.github/workflows/cairn-qa-emulator.yml))
-  - Runs static QA/web/Kotlin syntax/inventory/JVM tests, API 35 cloud Android emulator instrumentation (`--min-tests 80` across 84 `@Test` methods), aggressive chaos/deep-link/rotation/font-scale/Monkey stress testing, logcat + screenshot diagnostics, `BUG_LOG.md` crash triage, and automated GitHub Issue syncing (plus API 34/26 matrix).
+- **Workflow `Cairn Visual QA Lab & Emulator CI`** ([`.github/workflows/cairn-qa-emulator.yml`](.github/workflows/cairn-qa-emulator.yml))
+  - Runs JVM unit tests/coverage/lint, API 31 emulator instrumentation (`--min-tests 80`), Visual QA/chaos exploration (routes, hubs, deep links, font scale, rotation, Monkey, multi-viewport), logcat + screenshot diagnostics, `BUG_LOG.md` crash triage, and a nightly API 34/35 compatibility matrix.
 
 To make these deterministic checks mandatory before merging into `main`, configure a **GitHub Repository Ruleset** (or classic Branch Protection rule) on `main`:
 
@@ -139,7 +139,7 @@ To make these deterministic checks mandatory before merging into `main`, configu
 4. Enable **Require status checks to pass** and **Require branches to be up to date before merging**.
 5. Add required status check(s) using the exact job names:
    - **`verify-agent-skills`** (runs on every PR, including docs/skills/CI-only PRs).
-   - **`build-native-apk`** (note: because `native.yml` uses path filters for `native/**`, `.github/workflows/native.yml`, and `.github/scripts/**`, if you add `build-native-apk` as a required check on `main`, either only open PRs touching those paths or remove the `paths:` filter under `pull_request:` in `.github/workflows/native.yml` so GitHub does not leave non-Android PRs waiting for `build-native-apk`).
+   - **`verify-static-qa`**, **`build-native-apk`**, and the Visual QA quality-gate job (exact names as shown on a PR).
 
 ## 7. Persistent Project Memory (2026-12-25)
 

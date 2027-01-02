@@ -10,6 +10,7 @@ import com.selfcarehero.nativeapp.alarms.DeviceProtectedAlarmStore
 import com.selfcarehero.nativeapp.alarms.DirectBootLoadResult
 import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.data.SettingsDataStore
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.BackupEngine
@@ -92,6 +93,10 @@ class AuditRootFixRegressionTest {
 
     private fun clearStorage() {
         CairnTestFixtures.resetRobolectricAppStorage(app)
+        // preferencesDataStore is a sandbox singleton: deleting its file does
+        // not reset in-memory PIN attempt/lockout state shared across classes
+        // in the same fork, so clear it explicitly for test isolation.
+        runBlocking { SettingsDataStore(app).resetPinAttempts() }
         File(app.filesDir, "restore_points").deleteRecursively()
         app.getSharedPreferences(CompanionStorageContract.PREFS_NAME, Context.MODE_PRIVATE)
             .edit()

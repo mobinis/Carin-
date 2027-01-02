@@ -332,6 +332,23 @@ capture_infra_diagnostics() {
   printf '%s' "infra-incidents/incident-${incident_id}"
 }
 
+close_system_shade() {
+  # Monkey's nav/app-switch events can leave the SystemUI notification shade /
+  # Quick Settings panel open over Cairn. `cmd statusbar collapse` alone did
+  # not clear it on API 31 (post-merge run 53319376334: all three viewport
+  # profiles saw com.android.systemui), so send BACK first, then collapse.
+  # This restores harness foreground state; it does not mask an app failure:
+  # verify_screen_state still hard-fails if Cairn does not render afterwards.
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 0.4
+  adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+  sleep 0.4
+  # HOME dismisses the shade on API 31 where BACK/collapse alone did not
+  # (dispatch run 53323861076 reproduced WRONG_PACKAGE on all profiles).
+  adb shell input keyevent 3 >/dev/null 2>&1 || true
+  sleep 0.6
+}
+
 attempt_infra_modal_recovery() {
   local owner_proc="$1"
   local dump_path="$2"
@@ -461,8 +478,8 @@ except Exception:
       WRONG_DESTINATION)
         sleep 0.6
         ;;
-      WRONG_PACKAGE)
-        adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+      WRONG_PACKAGE|SYSTEM_SHADE)
+        close_system_shade
         if [ -n "$hub_arg" ]; then
           adb shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$hub_arg" >/dev/null 2>&1 || true
         elif [ -n "$route_arg" ]; then
@@ -840,6 +857,7 @@ STATE_EXPLORER="$SCRIPT_DIR/state_aware_explorer.py"
 
 if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$VISUAL_QA_SCRIPT" ]; then
   echo "--- Multi-viewport sweep (360dp, 390dp, 840dp) + Visual QA Lab v2 ---" | tee -a "$SUMMARY_FILE"
+  close_system_shade
   run_checked_adb "force_stop:profile_sweep" shell am force-stop "$PKG" >/dev/null 2>&1 || true
   for PROFILE_SPEC in \
     "phone_narrow_360:720x1600:320:720:1600" \
@@ -849,7 +867,7 @@ if [ "$INFRA_ABORTED" -eq 0 ] && [ -f "$VISUAL_QA_SCRIPT" ]; then
     IFS=':' read -r P_ID P_SIZE P_DPI P_W P_H <<< "$PROFILE_SPEC"
     run_checked_adb "wm_size:${P_ID}" shell wm size "$P_SIZE" || true
     run_checked_adb "wm_density:${P_ID}" shell wm density "$P_DPI" || true
-    adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+    close_system_shade
     [ "$STEP_SLEEP_SEC" != "0" ] && sleep "$STEP_SLEEP_SEC"
     T0="$(now_ms)"
     run_checked_adb "launch_profile:${P_ID}" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true

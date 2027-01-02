@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -608,10 +609,17 @@ object CairnUiTestDriver {
         val count = runCatching { nodes.fetchSemanticsNodes().size }.getOrDefault(0)
         if (count == 0) return false
         val node = nodes.onFirst()
-        runCatching { node.performScrollTo() }.onFailure { err ->
-            lastClickFailureDetail = "scroll:${err::class.simpleName}:${err.message?.take(120)}"
+        // Visible nodes click directly: performScrollTo on a tab inside a
+        // LazyRow nested in a huge LazyColumn (Deep Analytics, font 1.6)
+        // can keep the main thread scrolling/recomposing until the 240s
+        // per-test timeout, even though the tab was already on screen.
+        val alreadyDisplayed = runCatching { node.assertIsDisplayed() }.isSuccess
+        if (!alreadyDisplayed) {
+            runCatching { node.performScrollTo() }.onFailure { err ->
+                lastClickFailureDetail = "scroll:${err::class.simpleName}:${err.message?.take(120)}"
+            }
+            rule.waitForIdle()
         }
-        rule.waitForIdle()
         val clicked = runCatching {
             node.performClick()
             true
