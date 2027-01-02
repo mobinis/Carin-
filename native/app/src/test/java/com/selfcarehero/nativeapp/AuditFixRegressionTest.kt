@@ -7,7 +7,10 @@ import com.selfcarehero.nativeapp.domain.ClxLearningEngine
 import com.selfcarehero.nativeapp.domain.ClxLibraryState
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.CxextPlatformState
+import com.selfcarehero.nativeapp.domain.ExportedExtensionBundle
 import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
+import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.SM2Algorithm
 import com.selfcarehero.nativeapp.domain.SM2State
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
@@ -104,6 +107,42 @@ class AuditFixRegressionTest {
         assertEquals(199L, MoneyCurrencyHelper.parseToMinorUnits("1.99", "BDT"))
         assertEquals(100L, MoneyCurrencyHelper.parseToMinorUnits("100.0", "JPY"))
         assertEquals(150L, MoneyCurrencyHelper.parseToMinorUnits("1.500", "BDT"))
+    }
+
+    @Test
+    fun deeplyNestedBackupJsonIsRejectedNotCrashing() {
+        val deep = "[".repeat(500) + "]".repeat(500)
+        val result = BackupEngine.validateAndPrepareImport(deep)
+        assertFalse(result.valid)
+        assertTrue(result.error.orEmpty().contains("nested too deeply"))
+        assertEquals(2, BackupEngine.jsonNestingDepth("{\"a\":[{\"b\":1}]}"))
+        assertEquals(1, BackupEngine.jsonNestingDepth("{\"a\":\"[[[\"}"))
+    }
+
+    @Test
+    fun pinLockoutFarFutureDeadlineIsClamped() {
+        val now = 1_000_000L
+        val tampered = PinLockoutState(failedAttempts = 9, lockedUntilEpochMs = now + 10L * 365 * 24 * 3600 * 1000)
+        val sanitized = PinAttemptLimiter.sanitizeLockout(tampered, now)
+        assertEquals(now + PinAttemptLimiter.MAX_LOCKOUT_MS, sanitized.lockedUntilEpochMs)
+    }
+
+    @Test
+    fun summarizeExtensionBundleCountsByRoot() {
+        fun b64(text: String) = java.util.Base64.getEncoder().encodeToString(text.toByteArray())
+        val bundle = ExportedExtensionBundle(
+            files = mapOf(
+                "cairn_plugins_v1/a.json" to b64("{}"),
+                "cairn_plugins_v2/b.json" to b64("{}"),
+                "cairn_plugins_v2/c.json" to b64("{}"),
+                "cairn_extensions_v3/d.json" to b64("{}"),
+                "cairn_cross_space_edges/e.json" to b64("{}"),
+                "other/f.json" to b64("{}")
+            ),
+            included = true
+        )
+        val summary = BackupEngine.summarizeExtensionBundle(bundle)
+        assertTrue(summary.contains("v1=1, v2=2, v3=1, edges=1"))
     }
 
     @Test

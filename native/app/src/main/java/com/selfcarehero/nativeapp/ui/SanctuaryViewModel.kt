@@ -2172,14 +2172,8 @@ class SanctuaryViewModel(
         _extensionRestoreReview.value = null
     }
 
-    private fun summarizeRestoredExtensionBundle(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): String {
-        val files = runCatching { com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle) }.getOrDefault(emptyMap())
-        val v1 = files.keys.count { it.replace('\\', '/').startsWith("cairn_plugins_v1/") }
-        val v2 = files.keys.count { it.replace('\\', '/').startsWith("cairn_plugins_v2/") }
-        val v3 = files.keys.count { it.replace('\\', '/').startsWith("cairn_extensions_v3/") }
-        val edges = files.keys.count { it.replace('\\', '/').startsWith("cairn_cross_space_edges/") }
-        return "Restored extension files staged (disabled for safety): v1=$v1, v2=$v2, v3=$v3, edges=$edges. Review installed extensions before enabling."
-    }
+    private fun summarizeRestoredExtensionBundle(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): String =
+        com.selfcarehero.nativeapp.domain.BackupEngine.summarizeExtensionBundle(bundle)
 
     private fun restoreExtensionBundleToStaging(bundle: com.selfcarehero.nativeapp.domain.ExportedExtensionBundle): Result<Unit> = runCatching {
         val files = com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle)

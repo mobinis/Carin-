@@ -63,10 +63,16 @@ class AlarmReceiver : BroadcastReceiver() {
                 )
 
                 val scheduler = NativeAlarmScheduler(appContext)
+                fun stopRingingIfMatches() {
+                    val active = AlarmRingingService.activeUniqueKey
+                    if (active == null || uniqueKey.isBlank() || active == uniqueKey) {
+                        AlarmRingingService.stopRinging(appContext)
+                    }
+                }
 
                 when (action) {
                     ACTION_MARK_DONE -> {
-                        AlarmRingingService.stopRinging(appContext)
+                        stopRingingIfMatches()
                         scheduler.clearPendingSnooze(sourceId)
                         scheduler.markInstanceDismissedSync(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
@@ -84,7 +90,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
 
                     ACTION_SNOOZE -> {
-                        AlarmRingingService.stopRinging(appContext)
+                        stopRingingIfMatches()
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
                             runCatching {
                                 SanctuaryRepository(appContext).logAlarmActionAndFriction(
@@ -114,7 +120,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
 
                     ACTION_DISMISS -> {
-                        AlarmRingingService.stopRinging(appContext)
+                        stopRingingIfMatches()
                         scheduler.clearPendingSnooze(sourceId)
                         scheduler.markInstanceDismissedSync(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {

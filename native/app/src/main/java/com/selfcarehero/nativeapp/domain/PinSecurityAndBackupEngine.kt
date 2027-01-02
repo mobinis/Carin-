@@ -116,6 +116,20 @@ object PinAttemptLimiter {
         return remainingCooldownMs(state, nowMs) > 0L
     }
 
+    /**
+     * Clamp a persisted lockout whose deadline is implausibly far in the future (clock
+     * rollback/tamper) to at most [MAX_LOCKOUT_MS] from now, so it cannot lock forever.
+     * Callers that read persisted state should persist the sanitized value back.
+     */
+    fun sanitizeLockout(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): PinLockoutState {
+        val maxDeadline = nowMs + MAX_LOCKOUT_MS
+        return if (state.lockedUntilEpochMs > maxDeadline) {
+            state.copy(lockedUntilEpochMs = maxDeadline)
+        } else {
+            state
+        }
+    }
+
     fun recordFailure(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): PinLockoutState {
         val nextCount = state.failedAttempts + 1
         if (nextCount <= FREE_ATTEMPTS_BEFORE_LOCKOUT) {
@@ -320,6 +334,16 @@ object BackupEngine {
         return ExportedExtensionBundle(files = encoded, included = true)
     }
 
+    /** Human-readable staged-restore counts by extension store root (EXT-T10 review card). */
+    fun summarizeExtensionBundle(bundle: ExportedExtensionBundle): String {
+        val files = runCatching { decodeExtensionBundle(bundle) }.getOrDefault(emptyMap())
+        fun count(root: String) = files.keys.count { it.replace('\\', '/').startsWith(root) }
+        return "Restored extension files staged (disabled for safety): " +
+            "v1=${count("cairn_plugins_v1/")}, v2=${count("cairn_plugins_v2/")}, " +
+            "v3=${count("cairn_extensions_v3/")}, edges=${count("cairn_cross_space_edges/")}. " +
+            "Review installed extensions before enabling."
+    }
+
     fun decodeExtensionBundle(bundle: ExportedExtensionBundle?): Map<String, ByteArray> {
         if (bundle == null || !bundle.included || bundle.files.isEmpty()) return emptyMap()
         return bundle.files.mapNotNull { (path, b64) ->
@@ -420,6 +444,30 @@ object BackupEngine {
      * 2) storagePersistence.exportBackup() JSON ({ app: "SelfCare Hero", integrityChecksum, state })
      * 3) Raw AppState JSON ({ v, nodes, ev, ... })
      */
+    const val MAX_JSON_NESTING_DEPTH = 200
+
+    /** String-aware nesting depth so deeply nested JSON is rejected before the recursive parser. */
+    fun jsonNestingDepth(raw: String): Int {
+        var depth = 0
+        var maxDepth = 0
+        var inString = false
+        var escaped = false
+        for (ch in raw) {
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    ch == '\\' -> escaped = true
+                    ch == '"' -> inString = false
+                }
+            } else when (ch) {
+                '"' -> inString = true
+                '{', '[' -> { depth++; if (depth > maxDepth) maxDepth = depth }
+                '}', ']' -> if (depth > 0) depth--
+            }
+        }
+        return maxDepth
+    }
+
     fun validateAndPrepareImport(
         rawJson: String,
         currentState: AppState? = null,
@@ -435,6 +483,12 @@ object BackupEngine {
             )
         }
 
+        if (jsonNestingDepth(rawJson) > MAX_JSON_NESTING_DEPTH) {
+            return BackupValidationResult(
+                valid = false,
+                error = "Backup JSON is nested too deeply (limit $MAX_JSON_NESTING_DEPTH levels)."
+            )
+        }
         val rootElement = try {
             SanctuaryJson.parseToJsonElement(rawJson)
         } catch (err: Exception) {
