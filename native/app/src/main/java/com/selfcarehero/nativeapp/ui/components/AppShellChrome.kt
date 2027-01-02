@@ -80,6 +80,39 @@ import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
+/**
+ * Responsive policy for the shared sub-screen header (N-POLISH-02).
+ *
+ * Below 430 dp the back button + decorative category tile + the 4-action
+ * cluster leave too little width for long titles ("Alarms & Reminders",
+ * "Plugins & Builder", "Time Blocking"), so the decorative tile is hidden and
+ * the title may wrap to two lines. Action buttons are never removed here: the
+ * MVD shield's active content description is asserted by instrumentation and
+ * the bell carries the active-reminder badge. The separate <380 dp action
+ * compaction ([SanctuaryHeaderBar]) still hides shield/bell on the narrowest
+ * screens.
+ */
+internal data class SanctuaryHeaderLayoutPolicy(
+    val compactTitle: Boolean,
+    val showCategoryTile: Boolean,
+    val titleMaxLines: Int
+)
+
+internal fun resolveSanctuaryHeaderLayoutPolicy(maxWidthDp: Int): SanctuaryHeaderLayoutPolicy =
+    if (maxWidthDp < 430) {
+        SanctuaryHeaderLayoutPolicy(
+            compactTitle = true,
+            showCategoryTile = false,
+            titleMaxLines = 2
+        )
+    } else {
+        SanctuaryHeaderLayoutPolicy(
+            compactTitle = false,
+            showCategoryTile = true,
+            titleMaxLines = 1
+        )
+    }
+
 @Composable
 fun SanctuaryHeaderBar(
     appState: AppState,
@@ -133,6 +166,7 @@ fun SanctuaryHeaderBar(
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             val isCompactHeader = maxWidth < 380.dp
+            val headerLayout = resolveSanctuaryHeaderLayoutPolicy(maxWidth.value.toInt())
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -197,7 +231,9 @@ fun SanctuaryHeaderBar(
                                 onBack()
                             }
                         )
-                        CategoryIconTile(category = routeCategory, size = CategoryTileSize.SM)
+                        if (headerLayout.showCategoryTile) {
+                            CategoryIconTile(category = routeCategory, size = CategoryTileSize.SM)
+                        }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -208,7 +244,7 @@ fun SanctuaryHeaderBar(
                                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text,
-                                maxLines = 1,
+                                maxLines = headerLayout.titleMaxLines,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
