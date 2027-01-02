@@ -10,6 +10,7 @@ import com.selfcarehero.nativeapp.domain.YouSanctuaryStudioEngine
 import com.selfcarehero.nativeapp.plugins.ExtensionCapabilityRegistry
 import com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,8 +52,13 @@ fun SanctuaryViewModel.proposeDevelopmentModuleAction(action: PendingDevelopment
 
 fun SanctuaryViewModel.approveDevelopmentModuleAction(actionId: String) {
     viewModelScope.launch(pluginIoDispatcher) {
-        val action = _pendingDevelopmentModuleActions.value.firstOrNull { it.actionId == actionId }
-            ?: return@launch
+        // Atomically claim the action: concurrent approvals (double-tap) must not both commit.
+        var claimed: PendingDevelopmentModuleAction? = null
+        _pendingDevelopmentModuleActions.getAndUpdate { queue ->
+            claimed = queue.firstOrNull { it.actionId == actionId }
+            queue.filterNot { it.actionId == actionId }
+        }
+        val action = claimed ?: return@launch
         val installed = runCatching { extensionV3Store.listInstalled() }.getOrDefault(emptyList())
             .firstOrNull { it.pluginId == action.pluginId }
         val blockedReason = when {

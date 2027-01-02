@@ -523,13 +523,17 @@ object MoneyPillarEngine {
         nowMs: Long = System.currentTimeMillis()
     ): MoneyPillarState {
         val clean = sanitizeState(state)
-        val cm = clean.commitments.firstOrNull { it.id == commitmentId } ?: return clean
+        val cm = clean.commitments.firstOrNull { it.id == commitmentId && it.active } ?: return clean
+        // Idempotency: one ledger entry per commitment occurrence (due date). A double-tap
+        // after the due date advanced targets the next occurrence, not a duplicate.
+        val occurrenceKey = "mtx_cm_${cm.id}_${cm.nextDueDateStr.ifBlank { todayStr }}"
+        if (clean.transactions.any { it.id == occurrenceKey }) return clean
         val resolvedStatus = if (cm.direction == MoneyTxDirection.INCOME) MoneyTxStatus.RECEIVED else MoneyTxStatus.PAID
         val resolvedAcct = accountId ?: clean.accounts.firstOrNull {
             !it.archived && it.scope == cm.scope && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == MoneyCurrencyHelper.normalizeCode(cm.currencyCode)
         }?.id ?: clean.accounts.firstOrNull { !it.archived }?.id
         val tx = MoneyTransaction(
-            id = DateTimeUtils.nextUniqueId("mtx", nowMs),
+            id = occurrenceKey,
             dateStr = todayStr,
             scope = cm.scope,
             direction = cm.direction,
@@ -567,6 +571,8 @@ object MoneyPillarEngine {
     ): Pair<MoneyPillarState, MoneyClientDelivery?> {
         val clean = sanitizeState(state)
         val lead = clean.leads.firstOrNull { it.id == leadId } ?: return clean to null
+        // Idempotency: converting an already-WON lead returns its existing delivery.
+        clean.deliveries.firstOrNull { it.leadId == lead.id }?.let { return clean to it }
         val delivery = MoneyClientDelivery(
             id = DateTimeUtils.nextUniqueId("mdel", nowMs),
             ventureId = lead.ventureId,
@@ -606,6 +612,11 @@ object MoneyPillarEngine {
         val delivery = clean.deliveries.firstOrNull { it.id == deliveryId } ?: return clean to null
         val fee = delivery.agreedFeeMinor.coerceAtLeast(0L)
         if (fee <= 0L) return clean to null
+        // Idempotency: the full agreed fee is logged once per delivery+status; a repeat
+        // tap returns the existing entry instead of double-counting income.
+        clean.transactions.firstOrNull {
+            it.deliveryId == delivery.id && it.status == status && it.amountMinor == fee
+        }?.let { return clean to it }
         val curr = MoneyCurrencyHelper.normalizeCode(delivery.currencyCode)
         val resolvedAcct = accountId ?: clean.accounts.firstOrNull {
             !it.archived && it.scope == MoneyFinanceScope.BUSINESS && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == curr

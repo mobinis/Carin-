@@ -1821,3 +1821,11 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Regression tests:** 3 new `AuditFixRegressionTest` cases (deep JSON rejected + depth counter string-awareness, lockout clamp, restore-summary counts).
 - **Prevention rules:** Bound every hostile-input dimension (size, depth, count), not just bytes. Defaults on missing evidence must be negative, never pass. Identity that Android compares must include the unique key explicitly.
 - **Verification:** PARTIALLY VERIFIED — Tier 1 QA 20/20 local; Kotlin/JVM/emulator pending batch-2 PR CI. Task board TASK-0001..0011 swept to VERIFIED on green CI ancestry; campaign board EXT/PDM already VERIFIED.
+
+### EL-104 (2027-01-02): Idempotency keys for money and approval queues
+
+- **Bugs:** MONEY-IDEMPOTENT-01, PDM-APPROVE-RACE-01.
+- **Root cause:** Ledger/queue writes used fresh random IDs and read-then-commit without claiming, so double-taps and concurrent approvals duplicated money records and canonical writes.
+- **Fix:** Deterministic occurrence keys (commitment+due date), existing-record returns for lead conversion and delivery fee, active-only commitment logging, atomic queue claim with `getAndUpdate` before commit.
+- **Prevention rule:** Every user-tappable write that creates money/canonical records needs an idempotency key or an atomic claim; "the button disables itself" is not a guarantee.
+- **Verification:** PARTIALLY VERIFIED — Tier 1 local PASS, new JVM idempotency test; CI pending batch-3 PR.

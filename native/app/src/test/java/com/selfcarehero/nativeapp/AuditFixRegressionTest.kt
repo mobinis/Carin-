@@ -8,6 +8,13 @@ import com.selfcarehero.nativeapp.domain.ClxLibraryState
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.CxextPlatformState
 import com.selfcarehero.nativeapp.domain.ExportedExtensionBundle
+import com.selfcarehero.nativeapp.domain.MoneyAccount
+import com.selfcarehero.nativeapp.domain.MoneyCommitment
+import com.selfcarehero.nativeapp.domain.MoneyLead
+import com.selfcarehero.nativeapp.domain.MoneyPillarEngine
+import com.selfcarehero.nativeapp.domain.MoneyPillarState
+import com.selfcarehero.nativeapp.domain.MoneyTxStatus
+import com.selfcarehero.nativeapp.domain.MoneyVenture
 import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
@@ -115,7 +122,7 @@ class AuditFixRegressionTest {
         val result = BackupEngine.validateAndPrepareImport(deep)
         assertFalse(result.valid)
         assertTrue(result.error.orEmpty().contains("nested too deeply"))
-        assertEquals(2, BackupEngine.jsonNestingDepth("{\"a\":[{\"b\":1}]}"))
+        assertEquals(3, BackupEngine.jsonNestingDepth("{\"a\":[{\"b\":1}]}"))
         assertEquals(1, BackupEngine.jsonNestingDepth("{\"a\":\"[[[\"}"))
     }
 
@@ -143,6 +150,36 @@ class AuditFixRegressionTest {
         )
         val summary = BackupEngine.summarizeExtensionBundle(bundle)
         assertTrue(summary.contains("v1=1, v2=2, v3=1, edges=1"))
+    }
+
+    @Test
+    fun moneyLoggingIsIdempotent() {
+        val state = MoneyPillarState(
+            accounts = listOf(MoneyAccount(id = "acc1", name = "Main", currencyCode = "BDT")),
+            commitments = listOf(
+                MoneyCommitment(id = "cm1", title = "Rent", amountMinor = 150_000L, currencyCode = "BDT", cadenceDays = 30, nextDueDateStr = "2026-12-10"),
+                MoneyCommitment(id = "cm-off", title = "Old", amountMinor = 1L, active = false)
+            ),
+            leads = listOf(MoneyLead(id = "ld1", ventureId = "v1", name = "Nadia", estimatedValueMinor = 250_000L, currencyCode = "BDT")),
+            ventures = listOf(MoneyVenture(id = "v1", name = "Editing"))
+        )
+        // Inactive commitment never logs.
+        assertTrue(MoneyPillarEngine.logCommitmentAsTransaction(state, "cm-off", "acc1", "2026-12-10", 1L).transactions.isEmpty())
+        val once = MoneyPillarEngine.logCommitmentAsTransaction(state, "cm1", "acc1", "2026-12-10", 1000L)
+        // Re-logging the same occurrence (state before due-date advance) is a no-op.
+        val replay = MoneyPillarEngine.logCommitmentAsTransaction(
+            once.copy(commitments = state.commitments), "cm1", "acc1", "2026-12-10", 1001L
+        )
+        assertEquals(1, replay.transactions.size)
+
+        val (afterLead, delivery) = MoneyPillarEngine.convertWonLeadToDelivery(once, "ld1", null, "2026-12-10", 2000L)
+        val (again, delivery2) = MoneyPillarEngine.convertWonLeadToDelivery(afterLead, "ld1", null, "2026-12-10", 2001L)
+        assertEquals(delivery!!.id, delivery2!!.id)
+        assertEquals(1, again.deliveries.size)
+
+        val (afterFee, _) = MoneyPillarEngine.logDeliveryFeeToLedger(afterLead, delivery.id, MoneyTxStatus.RECEIVED, "acc1", "2026-12-11", 3000L)
+        val (afterFee2, _) = MoneyPillarEngine.logDeliveryFeeToLedger(afterFee, delivery.id, MoneyTxStatus.RECEIVED, "acc1", "2026-12-11", 3001L)
+        assertEquals(afterFee.transactions.size, afterFee2.transactions.size)
     }
 
     @Test

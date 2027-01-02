@@ -27,6 +27,8 @@
 | **ALARM-PI-COLLISION-01** | Medium | **PARTIALLY VERIFIED** *(batch 2)* | `AlarmScheduleGateway`, `AlarmReceiver` | PendingIntent identity ignored extras, so hash requestCode collisions let alarms replace/cancel each other; notification actions stopped any ringing hard alarm. Fix: unique `cairn-alarm://trigger/<key>` data URI on schedule+cancel; stop ringing only when uniqueKey matches active. `EL-103`. |
 | **DEAD-ENGINE-01** | Low | **PARTIALLY VERIFIED** *(batch 2)* | `LearningOsEngine.kt`, `LearningHierarchyEngine.kt` (deleted) | Zero production/test callers (OQ-0005); dead engines compiled but did nothing. Deleted per repo cleanliness rule. `EL-103`. |
 | **EXT-RESTORE-SUMMARY-TEST-01** | Low | **PARTIALLY VERIFIED** *(batch 2)* | `BackupEngine.summarizeExtensionBundle` | TEST_GAPS §14 closable gap: restore counts untested and private in VM. Extracted to BackupEngine, VM delegates, JVM test added. `EL-103`. |
+| **MONEY-IDEMPOTENT-01** | High | **PARTIALLY VERIFIED** *(batch 3, CI pending)* | `MoneyPillarEngine` | Double-tap duplicated commitment/delivery-fee ledger entries and re-converted WON leads; inactive commitments logged. Fix: occurrence-keyed commitment tx id, existing-delivery return, fee logged once per delivery+status, active-only commitments. `EL-104`. |
+| **PDM-APPROVE-RACE-01** | Medium | **PARTIALLY VERIFIED** *(batch 3)* | `SanctuaryViewModelDevelopmentModules.approveDevelopmentModuleAction` | Concurrent approvals both read the queue and both committed. Fix: atomic claim via `getAndUpdate` removing the action before commit. `EL-104`. |
 
 ---
 
