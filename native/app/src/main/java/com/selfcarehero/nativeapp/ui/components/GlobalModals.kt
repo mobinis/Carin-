@@ -524,13 +524,7 @@ fun BreathPacerModal(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            dismissOnClickOutside = title.isBlank(),
-            dismissOnBackPress = title.isBlank()
-        )
-    ) {
+    Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(style.cardCorner),
             color = style.surfaceRaised,
@@ -1128,7 +1122,13 @@ fun UniversalQuickAddDialog(
     val today = remember { DateTimeUtils.todayStr() }
     val hhmmRegex = remember { Regex("^([01]\\d|2[0-3]):[0-5]\\d$") }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnClickOutside = title.isBlank(),
+            dismissOnBackPress = title.isBlank()
+        )
+    ) {
         Surface(
             shape = RoundedCornerShape(style.cardCorner),
             color = style.surfaceRaised,
