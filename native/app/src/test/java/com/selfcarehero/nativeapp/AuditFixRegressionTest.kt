@@ -226,11 +226,11 @@ class AuditFixRegressionTest {
         )
         assertTrue(ClxLearningEngine.validatePackageJson(base) is ClxValidationResult.Valid)
         assertTrue(
-            ClxLearningEngine.validatePackageJson(base.replace("\"schemaVersion\":1", "\"schemaVersion\":999"))
+            ClxLearningEngine.validatePackageJson(base.replace(Regex("\\"schemaVersion\\"\\s*:\\s*1"), "\"schemaVersion\":999"))
                 is ClxValidationResult.Invalid
         )
         assertTrue(
-            ClxLearningEngine.validatePackageJson(base.replace("\"correctIndex\":2", "\"correctIndex\":99"))
+            ClxLearningEngine.validatePackageJson(base.replace(Regex("\\"correctIndex\\"\\s*:\\s*2"), "\"correctIndex\":99"))
                 is ClxValidationResult.Invalid
         )
         assertFalse(ClxLearningEngine.isSafeHttpsUrl("https://user:pass@example.com/x"))

@@ -65,7 +65,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -1183,9 +1182,10 @@ fun SanctuaryExpandableSpaceDock(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    role = Role.Button,
                     onClick = onDismiss
                 )
-                .clearAndSetSemantics {}
+                .semantics { contentDescription = "Close spaces menu" }
                 .navigationBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 84.dp),
             contentAlignment = Alignment.BottomCenter
