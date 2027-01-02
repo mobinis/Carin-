@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - master
+    tags:
       - "v*"
   workflow_dispatch:
     inputs:
@@ -418,7 +419,7 @@ jobs:
 
   publish-release:
     needs: [build-native-apk, verify-android-test-compile]
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.skip_tests != true && needs.build-native-apk.outputs.tests_verified == 'true' && needs.verify-android-test-compile.result == 'success' }}
+    if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.skip_tests != true) || startsWith(github.ref, 'refs/tags/v')) && needs.build-native-apk.outputs.tests_verified == 'true' && needs.verify-android-test-compile.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

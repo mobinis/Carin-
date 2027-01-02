@@ -364,8 +364,33 @@ object BackupEngine {
         lockJournal = false,
         lockUrges = false,
         lockReviews = false,
-        biometricUnlockEnabled = false
+        biometricUnlockEnabled = false,
+        snapshots = scrubSnapshotSecrets(state.snapshots)
     )
+
+    /**
+     * Snapshots embed a full serialized [AppState] in [BackupSnapshot.stateJson], so clearing
+     * only the top-level PIN fields would still export the device PIN hash inside every
+     * snapshot. Decode and sanitize each embedded state; a snapshot that cannot be decoded
+     * is dropped rather than exported unsanitized (fail closed).
+     */
+    private fun scrubSnapshotSecrets(snapshots: List<BackupSnapshot>): List<BackupSnapshot> =
+        snapshots.mapNotNull { snapshot ->
+            val embedded = runCatching {
+                SanctuaryJson.decodeFromString(AppState.serializer(), snapshot.stateJson)
+            }.getOrNull() ?: return@mapNotNull null
+            val scrubbed = embedded.copy(
+                pinLockEnabled = false,
+                pinHash = "",
+                lockAppLaunch = false,
+                lockJournal = false,
+                lockUrges = false,
+                lockReviews = false,
+                biometricUnlockEnabled = false,
+                snapshots = scrubSnapshotSecrets(embedded.snapshots)
+            )
+            snapshot.copy(stateJson = SanctuaryJson.encodeToString(AppState.serializer(), scrubbed))
+        }
 
     /**
      * Applies only the device-local PIN/lock configuration from [template] onto a portable
@@ -382,7 +407,9 @@ object BackupEngine {
             lockJournal = hasValidPin && template.lockJournal,
             lockUrges = hasValidPin && template.lockUrges,
             lockReviews = hasValidPin && template.lockReviews == true,
-            biometricUnlockEnabled = hasValidPin && template.biometricUnlockEnabled == true
+            biometricUnlockEnabled = hasValidPin && template.biometricUnlockEnabled == true,
+            // Imported snapshots must not re-persist a foreign device's PIN hash.
+            snapshots = scrubSnapshotSecrets(state.snapshots)
         )
     }
 
@@ -722,12 +749,21 @@ object BackupEngine {
         nowMs: Long = clock.millis()
     ): AppState {
         val s25 = migrateToV25(state, clock, nowMs)
+        // Seed starter content only when migrating a pre-current-version state. This runs on
+        // every persist, so seeding on "empty" at the current version would resurrect deleted
+        // recall cards/domains and make a legitimately empty list impossible.
+        val isLegacyMigration = state.v < STORAGE_VERSION
         return s25.copy(
             v = max(s25.v, STORAGE_VERSION),
             futureHorizonPlans = s25.futureHorizonPlans ?: emptyList(),
-            learnedItems = s25.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock),
+            learnedItems = s25.learnedItems?.takeIf { it.isNotEmpty() }
+                ?: if (isLegacyMigration) SeedDataFactory.initialLearnedItems(clock) else emptyList(),
             connectedDomains = s25.connectedDomains?.takeIf { it.isNotEmpty() }
-                ?: RelationshipEngine.createInitialTransformationDomains(nowMs),
+                ?: if (isLegacyMigration) {
+                    RelationshipEngine.createInitialTransformationDomains(nowMs)
+                } else {
+                    emptyList()
+                },
             systems = s25.systems?.map { LifeSystemEngine.normalizeLifeSystem(it, nowMs) } ?: emptyList(),
             moneyPillar = s25.moneyPillar,
             wholeLifeProgress = s25.wholeLifeProgress

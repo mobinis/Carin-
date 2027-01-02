@@ -234,7 +234,7 @@ internal fun GrowthNavigationHeaderCard(
                     }
                     add(Triple("digital", "Wellbeing ($screenTimeCount)", "rest"))
                     add(Triple("impact", "Relationships ($relationshipsCount)", "relationships"))
-                    add(Triple("milestones", "Lv.$playerLevel · $radarDimensionsCount pillars", "deep-work"))
+                    add(Triple("targets", "Lv.$playerLevel · $radarDimensionsCount pillars", "deep-work"))
                 }
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),

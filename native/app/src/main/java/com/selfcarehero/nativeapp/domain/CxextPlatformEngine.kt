@@ -222,12 +222,16 @@ object CxextPlatformEngine {
         nowMs: Long = System.currentTimeMillis(),
         simulatedError: String? = null
     ): CxextEvalOutcome {
-        if (ext.status == "QUARANTINED") {
+        if (ext.status != "ACTIVE") {
             return CxextEvalOutcome(
                 ok = false,
                 nextExtension = ext,
                 opsUsed = 0,
-                error = "Extension quarantined after repeated errors. Reset to recover."
+                error = if (ext.status == "QUARANTINED") {
+                    "Extension quarantined after repeated errors. Reset to recover."
+                } else {
+                    "Extension is not active (status: ${ext.status})."
+                }
             )
         }
         val rule = ext.manifest.rules.firstOrNull { it.id == ruleId }
@@ -259,7 +263,7 @@ object CxextPlatformEngine {
         when (rule.op) {
             "increment" -> {
                 val key = rule.targetKey ?: "count"
-                nums[key] = (nums[key] ?: 0) + rule.delta
+                nums[key] = ((nums[key] ?: 0).toLong() + rule.delta.toLong()).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
             }
             "set_state" -> {
                 val key = rule.targetKey ?: "note"
@@ -301,11 +305,19 @@ object CxextPlatformEngine {
     }
 
     fun sanitizeState(state: CxextPlatformState?): CxextPlatformState {
-        if (state == null || state.extensions.isEmpty()) return defaultState()
-        val safeExts = state.extensions.filterValues { ext ->
-            ext.manifest.capabilities.none { isCapabilityDenied(it) }
-        }
-        if (safeExts.isEmpty()) return defaultState()
+        if (state == null) return defaultState()
+        // An empty map is a legitimate user state (all extensions removed); never resurrect
+        // the starter extension. Grants are re-derived from the manifest so an imported or
+        // tampered grant list cannot exceed what was requested and is grantable.
+        val safeExts = state.extensions
+            .filterValues { ext -> ext.manifest.capabilities.none { isCapabilityDenied(it) } }
+            .mapValues { (_, ext) ->
+                ext.copy(
+                    grantedCapabilities = ext.grantedCapabilities.filter { granted ->
+                        granted in ext.manifest.capabilities && isCapabilityGrantable(granted)
+                    }
+                )
+            }
         val active = if (state.activeExtensionId != null && safeExts.containsKey(state.activeExtensionId)) {
             state.activeExtensionId
         } else {

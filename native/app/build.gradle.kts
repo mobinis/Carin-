@@ -350,7 +350,7 @@ tasks.register("cairnQaReport") {
             "--junit-dir", junitDir.absolutePath,
             "--output-dir", outputDir.absolutePath,
             "--variant", "debug",
-            "--min-tests", "950"
+            "--min-tests", "1400"
         )
         if (lintXml.exists()) {
             cmd.addAll(listOf("--lint-xml", lintXml.absolutePath))

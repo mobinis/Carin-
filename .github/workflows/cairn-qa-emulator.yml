@@ -749,20 +749,25 @@ jobs:
         uses: actions/github-script@v8
         with:
           script: |
-            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
+            const { syncBugsToGitHubIssues, mergeBugReports } = require('./scripts/quality/sync-bugs-to-github-issues.js');
             const fs = require('node:fs');
             const bugPaths = [
               process.env.CAIRN_JVM_BUG_JSON,
               process.env.CAIRN_SMK_BUG_JSON,
               process.env.CAIRN_EXP_BUG_JSON,
-            ].filter(Boolean);
-            for (const p of bugPaths) {
-              if (!fs.existsSync(p)) continue;
+            ].filter(Boolean).filter((p) => fs.existsSync(p));
+            if (bugPaths.length > 0) {
+              // One merged verdict per run: per-lane syncs under one label posted both
+              // "still reproduced" and "CLEAN" for the same run (issue #1 streak reset).
+              const merged = mergeBugReports(bugPaths.map((p) => JSON.parse(fs.readFileSync(p, 'utf8'))));
+              const mergedPath = '_site/qa-lab/merged-bug-log.json';
+              fs.mkdirSync('_site/qa-lab', { recursive: true });
+              fs.writeFileSync(mergedPath, JSON.stringify(merged));
               await syncBugsToGitHubIssues({
                 github,
                 context,
                 core,
-                bugJsonPath: p,
+                bugJsonPath: mergedPath,
                 jobLabel: 'Cairn QA Lab v2',
                 onlyUmbrellaInfra: true,
                 maxNewIssuesPerRun: 1,

@@ -201,6 +201,9 @@ object MoneyCurrencyHelper {
         val whole = wholeStr.toLongOrNull() ?: return null
         if (whole > Long.MAX_VALUE / factor / 2L) return null
 
+        // Reject excess precision instead of silently truncating money (1.999 BDT must not
+        // become 1.99). Trailing zeros beyond the minor digits are exact and allowed.
+        if (fracStr.length > digits && fracStr.drop(digits).any { it != '0' }) return null
         val paddedFrac = if (digits == 0) {
             "0"
         } else {
