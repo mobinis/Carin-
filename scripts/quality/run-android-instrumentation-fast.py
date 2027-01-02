@@ -162,6 +162,24 @@ def merge_run_summaries(summaries: list[RunSummary]) -> RunSummary:
     )
 
 
+def parse_discovered_test_methods(output: str) -> list[tuple[str, str]]:
+    """Parse (class, method) pairs from `log=true` discovery output."""
+    pairs: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    current_class: str | None = None
+    for raw in output.splitlines():
+        line = raw.strip()
+        if line.startswith("INSTRUMENTATION_STATUS: class="):
+            current_class = line.split("=", 1)[1].strip() or None
+        elif line.startswith("INSTRUMENTATION_STATUS: test=") and current_class:
+            method = line.split("=", 1)[1].strip()
+            pair = (current_class, method)
+            if method and pair not in seen:
+                seen.add(pair)
+                pairs.append(pair)
+    return pairs
+
+
 def discover_test_classes(
     runner: str,
     *,
@@ -193,16 +211,47 @@ def discover_test_classes(
             flush=True,
         )
         return []
+    output = (proc.stdout or "") + "\n" + (proc.stderr or "")
     classes: list[str] = []
     seen: set[str] = set()
-    for line in ((proc.stdout or "") + "\n" + (proc.stderr or "")).splitlines():
-        line = line.strip()
-        if line.startswith("INSTRUMENTATION_STATUS: class="):
-            cls = line.split("=", 1)[1].strip()
-            if cls and cls not in seen:
-                seen.add(cls)
-                classes.append(cls)
+    for cls, _method in parse_discovered_test_methods(output):
+        if cls not in seen:
+            seen.add(cls)
+            classes.append(cls)
+    if not classes:
+        for line in output.splitlines():
+            line = line.strip()
+            if line.startswith("INSTRUMENTATION_STATUS: class="):
+                cls = line.split("=", 1)[1].strip()
+                if cls and cls not in seen:
+                    seen.add(cls)
+                    classes.append(cls)
     return classes
+
+
+def discover_test_methods(
+    runner: str,
+    *,
+    serial: str | None = None,
+    class_filter: str | None = None,
+    timeout_seconds: int = 60,
+) -> list[tuple[str, str]]:
+    cmd = build_instrument_command(
+        runner, serial=serial, class_filter=class_filter, extra_args={"log": "true"}
+    )
+    print(f"[fast-adb] Discovering test methods: {' '.join(cmd)}", flush=True)
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout_seconds,
+            check=False, errors="replace",
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(
+            f"[fast-adb] WARN: test method discovery failed ({type(exc).__name__}: {exc}).",
+            file=sys.stderr, flush=True,
+        )
+        return []
+    return parse_discovered_test_methods((proc.stdout or "") + "\n" + (proc.stderr or ""))
 
 
 class InstrumentationStreamParser:
@@ -931,7 +980,37 @@ def _run_self_test() -> int:
     # 9. Default shuffle chunk size isolates each shuffled class into a clean process
     assert parse_args([]).shuffle_chunk_size == 1
 
-    print("[self-test] PASS: run-android-instrumentation-fast.py (9/9 checks passed)")
+    # 10. Method discovery parsing + Class#method filter (nightly isolation)
+    pairs = parse_discovered_test_methods(
+        "INSTRUMENTATION_STATUS: class=com.example.ATest\n"
+        "INSTRUMENTATION_STATUS: test=one\n"
+        "INSTRUMENTATION_STATUS: class=com.example.ATest\n"
+        "INSTRUMENTATION_STATUS: test=two\n"
+        "INSTRUMENTATION_STATUS: class=com.example.BTest\n"
+        "INSTRUMENTATION_STATUS: test=one\n"
+        "INSTRUMENTATION_STATUS: class=com.example.ATest\n"
+        "INSTRUMENTATION_STATUS: test=one\n"
+    )
+    assert pairs == [
+        ("com.example.ATest", "one"),
+        ("com.example.ATest", "two"),
+        ("com.example.BTest", "one"),
+    ], pairs
+    method_cmd = build_instrument_command(
+        "io.github.mobinis.cairn.test/androidx.test.runner.AndroidJUnitRunner",
+        class_filter="com.example.ATest#one",
+        extra_args={"timeout_msec": "240000"},
+    )
+    assert "com.example.ATest#one" in method_cmd and "240000" in method_cmd
+    assert parse_args(["--isolate-methods"]).isolate_methods is True
+    # A timed-out method's failure survives merging while siblings still record.
+    merged_iso = merge_run_summaries([
+        RunSummary(results=[TestResult("ATest", "one", "failed", 240000.0)], timed_out=True),
+        RunSummary(results=[TestResult("ATest", "two", "passed", 10.0)]),
+    ])
+    assert [r.status for r in merged_iso.results] == ["failed", "passed"]
+
+    print("[self-test] PASS: run-android-instrumentation-fast.py (10/10 checks passed)")
     return 0
 
 
@@ -948,6 +1027,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--class-filter", default=None)
     ap.add_argument("--shuffle-seed", type=int, default=None, help="Deterministically shuffle discovered test class execution order.")
     ap.add_argument("--shuffle-chunk-size", type=int, default=1)
+    ap.add_argument(
+        "--isolate-methods",
+        action="store_true",
+        help="Run each discovered test method in its own instrumentation process "
+        "(nightly lane: a per-test timeout cannot poison sibling tests).",
+    )
     ap.add_argument("--timeout-seconds", type=int, default=900)
     ap.add_argument(
         "--per-test-timeout-ms",
@@ -998,7 +1083,57 @@ def main(argv: list[str]) -> int:
     if args.per_test_timeout_ms is not None and args.per_test_timeout_ms > 0:
         extra_args = {"timeout_msec": str(args.per_test_timeout_ms)}
 
-    if args.shuffle_seed is not None and args.num_shards is None:
+    deadline = time.monotonic() + max(1, args.timeout_seconds)
+
+    def remaining_budget() -> int:
+        return int(deadline - time.monotonic())
+
+    if args.isolate_methods and args.num_shards is None:
+        methods = discover_test_methods(
+            args.runner, serial=args.serial, class_filter=args.class_filter
+        )
+        if methods:
+            if args.shuffle_seed is not None:
+                import random as _random
+                methods = list(methods)
+                _random.Random(args.shuffle_seed).shuffle(methods)
+            print(
+                f"[fast-adb] Running {len(methods)} methods in isolated processes",
+                flush=True,
+            )
+            batch_summaries = []
+            for idx, (cls, method) in enumerate(methods, start=1):
+                budget = remaining_budget()
+                if budget <= 0:
+                    batch_summaries.append(RunSummary(
+                        results=[],
+                        runner_error=(
+                            f"Global instrumentation deadline ({args.timeout_seconds}s) "
+                            f"exhausted before method {idx}/{len(methods)} ({cls}#{method}); "
+                            "remaining methods were not run."
+                        ),
+                    ))
+                    break
+                print(f"[fast-adb] Method {idx}/{len(methods)} {cls}#{method}", flush=True)
+                cmd = build_instrument_command(
+                    args.runner, serial=args.serial,
+                    class_filter=f"{cls}#{method}", extra_args=extra_args,
+                )
+                batch_summaries.append(run_instrumentation(
+                    cmd, timeout_seconds=budget, serial=args.serial,
+                    report_dir=args.report_dir, diag_label=f"timeout-method-{idx}",
+                ))
+            summary = merge_run_summaries(batch_summaries)
+        else:
+            cmd = build_instrument_command(
+                args.runner, serial=args.serial, class_filter=args.class_filter,
+                extra_args=extra_args,
+            )
+            summary = run_instrumentation(
+                cmd, timeout_seconds=max(1, remaining_budget()),
+                serial=args.serial, report_dir=args.report_dir,
+            )
+    elif args.shuffle_seed is not None and args.num_shards is None:
         discovered = discover_test_classes(
             args.runner,
             serial=args.serial,
@@ -1013,6 +1148,15 @@ def main(argv: list[str]) -> int:
             )
             batch_summaries: list[RunSummary] = []
             for idx, batch in enumerate(chunks, start=1):
+                if remaining_budget() <= 0:
+                    batch_summaries.append(RunSummary(
+                        results=[],
+                        runner_error=(
+                            f"Global instrumentation deadline ({args.timeout_seconds}s) "
+                            f"exhausted before batch {idx}/{len(chunks)}; remaining batches were not run."
+                        ),
+                    ))
+                    break
                 print(f"[fast-adb] Shuffled batch {idx}/{len(chunks)} ({len(batch)} classes)", flush=True)
                 cmd = build_instrument_command(
                     args.runner,
@@ -1023,7 +1167,7 @@ def main(argv: list[str]) -> int:
                 batch_summaries.append(
                     run_instrumentation(
                         cmd,
-                        timeout_seconds=args.timeout_seconds,
+                        timeout_seconds=max(1, remaining_budget()),
                         serial=args.serial,
                         report_dir=args.report_dir,
                         diag_label=f"timeout-batch-{idx}",

@@ -327,6 +327,14 @@ class BackupSafManager(
         }
     }
 
+    /** Factory reset: remove every restore point, including preserved raw vaults. */
+    fun clearAllRestorePoints(): Boolean {
+        val dir = File(context.filesDir, RESTORE_POINTS_DIR)
+        if (!dir.exists()) return true
+        val deleted = dir.deleteRecursively()
+        return deleted && !dir.exists()
+    }
+
     fun clearPreImportRestorePoint(): Boolean {
         val target = restorePointFile()
         val bakDeleted = File(target.parentFile, "${target.name}.bak").let { !it.exists() || it.delete() }

@@ -445,14 +445,11 @@ class TimeBlockLifecycleParityTest {
     fun slice1UiContractsEnforceNowPlanReviewCalmAmberMissedAndSingleCta() {
         val screenFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt")
         val reviewAndWeekFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt")
-        val unifiedHorizonFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingUnifiedAndHorizon.kt")
         assertTrue(screenFile.exists())
         assertTrue(reviewAndWeekFile.exists())
-        assertTrue(unifiedHorizonFile.exists())
 
         val screenSrc = screenFile.readText()
         val rwSrc = reviewAndWeekFile.readText()
-        val uhSrc = unifiedHorizonFile.readText()
 
         // Current Almanac architecture: Today, Week, Month, Inbox, and Review.
         assertTrue(screenSrc.contains("AlmanacTab.TODAY"))
@@ -471,14 +468,6 @@ class TimeBlockLifecycleParityTest {
         assertTrue(rwSrc.contains("fun TimeBlockingReviewTabSection("))
         assertTrue(rwSrc.contains("Day Summary"))
         assertTrue(rwSrc.contains("Week & 28-Day Patterns"))
-        assertTrue(uhSrc.contains("Next best step"))
-        assertTrue(uhSrc.contains("Low energy"))
-        assertTrue(uhSrc.contains("Quick add"))
-        assertTrue(uhSrc.contains("Log past time"))
-        assertTrue(uhSrc.contains("Plan your day"))
-        assertTrue(uhSrc.contains("Find open time"))
-        assertTrue(uhSrc.contains("Flexible"))
-        assertTrue(uhSrc.contains("Open time"))
 
         val almanacViews = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingAlmanacViews.kt").readText()
         assertTrue(almanacViews.contains("Role.Tab"))
@@ -685,20 +674,6 @@ class TimeBlockLifecycleParityTest {
         val (_, added2) = TimeBlockLifecycleEngine.copyDayPlan(copiedOnce, today, nextDay, nowMs = 1700000002000L)
         assertEquals(0, added2)
 
-        // UI checks: Horizon indicators, Copy day plan, and preserved wave/dial & full-day grid
-        val waveDialSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingWaveAndDial.kt").readText()
-        val screenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt").readText()
-        val uhSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingUnifiedAndHorizon.kt").readText()
-        assertTrue(waveDialSrc.contains("Buffer Cushion"))
-        assertTrue(waveDialSrc.contains("onSplitBlock"))
-        assertTrue(waveDialSrc.contains("Find Open Time"))
-        assertTrue(uhSrc.contains("\"Morning\""))
-        assertTrue(uhSrc.contains("\"Afternoon\""))
-        assertTrue(uhSrc.contains("\"Evening\""))
-        assertTrue(uhSrc.contains("onCopyDayPlan"))
-        assertTrue(uhSrc.contains("Find open time"))
-        assertTrue(screenSrc.contains("AlmanacTodayTabContent("))
-        assertTrue(screenSrc.contains("AlmanacWeekTabContent("))
         assertFalse(screenSrc.contains("GOOGLE-STYLE HOURLY GRID"))
     }
 }

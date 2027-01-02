@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.ui.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -523,7 +524,13 @@ fun BreathPacerModal(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnClickOutside = title.isBlank(),
+            dismissOnBackPress = title.isBlank()
+        )
+    ) {
         Surface(
             shape = RoundedCornerShape(style.cardCorner),
             color = style.surfaceRaised,
@@ -1109,14 +1116,14 @@ fun UniversalQuickAddDialog(
         val tail = baseKinds.filter { it.first !in preferredOrder }
         head + tail
     }
-    var kind by remember(activeRouteKey) { mutableStateOf(kinds.firstOrNull()?.first ?: "inbox") }
-    var captureClass by remember { mutableStateOf(CaptureClass.UNSORTED.id) }
-    var title by remember { mutableStateOf("") }
+    var kind by rememberSaveable(activeRouteKey) { mutableStateOf(kinds.firstOrNull()?.first ?: "inbox") }
+    var captureClass by rememberSaveable { mutableStateOf(CaptureClass.UNSORTED.id) }
+    var title by rememberSaveable { mutableStateOf("") }
     var titleError by remember { mutableStateOf<String?>(null) }
-    var category by remember { mutableStateOf("build") }
-    var startTime by remember { mutableStateOf("10:00") }
+    var category by rememberSaveable { mutableStateOf("build") }
+    var startTime by rememberSaveable { mutableStateOf("10:00") }
     var startTimeError by remember { mutableStateOf<String?>(null) }
-    var durationStr by remember { mutableStateOf("30") }
+    var durationStr by rememberSaveable { mutableStateOf("30") }
     var isSubmitting by remember { mutableStateOf(false) }
     val today = remember { DateTimeUtils.todayStr() }
     val hhmmRegex = remember { Regex("^([01]\\d|2[0-3]):[0-5]\\d$") }

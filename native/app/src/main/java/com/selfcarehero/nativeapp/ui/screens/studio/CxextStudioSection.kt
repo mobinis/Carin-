@@ -10,10 +10,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -25,7 +30,10 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.deleteCxextExtension
 import com.selfcarehero.nativeapp.ui.installCxextTemplate
+import com.selfcarehero.nativeapp.ui.setCxextCapabilityGrant
+import com.selfcarehero.nativeapp.ui.setCxextEnabled
 import com.selfcarehero.nativeapp.ui.resetCxextExtension
 import com.selfcarehero.nativeapp.ui.runCxextRule
 import com.selfcarehero.nativeapp.ui.selectCxextExtension
@@ -44,6 +52,34 @@ fun CxextStudioSection(
     }
     val installed = remember(platform.extensions) { platform.extensions.values.toList() }
     val activeExt = platform.activeExtensionId?.let { platform.extensions[it] } ?: installed.firstOrNull()
+    var pendingTemplate by remember { mutableStateOf<com.selfcarehero.nativeapp.domain.CxextManifest?>(null) }
+
+    pendingTemplate?.let { tpl ->
+        AlertDialog(
+            onDismissRequest = { pendingTemplate = null },
+            title = { Text("Install ${tpl.name}?") },
+            text = {
+                Text(
+                    if (tpl.capabilities.isEmpty()) {
+                        "This extension requests no capabilities."
+                    } else {
+                        "It requests these capabilities:\n" +
+                            tpl.capabilities.joinToString("\n") { "• $it" } +
+                            "\n\nNothing is granted unless you approve."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.installCxextTemplate(tpl.id, tpl.capabilities)
+                    pendingTemplate = null
+                }) { Text("Approve & install") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingTemplate = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -70,7 +106,7 @@ fun CxextStudioSection(
                     ) {
                         CxextPlatformEngine.TEMPLATES.forEach { tpl ->
                             CairnSecondaryButton(
-                                onClick = { viewModel.installCxextTemplate(tpl.id) },
+                                onClick = { pendingTemplate = tpl },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) { Text("+ ${tpl.name}") }
                         }
@@ -103,7 +139,8 @@ fun CxextStudioSection(
                                 color = style.text
                             )
                             Text(
-                                text = "${ext.manifest.provenance} · ${ext.status} · Caps: ${ext.grantedCapabilities.size}",
+                                text = "${ext.manifest.provenance} · ${ext.status} · Granted: " +
+                                    ext.grantedCapabilities.ifEmpty { listOf("none") }.joinToString(", "),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                                 color = if (ext.status == "QUARANTINED") style.danger else style.text3
                             )
@@ -136,6 +173,26 @@ fun CxextStudioSection(
                             onClick = { viewModel.resetCxextExtension(ext.manifest.id) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Reset") }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ext.manifest.capabilities.forEach { cap ->
+                            val granted = cap in ext.grantedCapabilities
+                            CairnSecondaryButton(
+                                onClick = { viewModel.setCxextCapabilityGrant(ext.manifest.id, cap, !granted) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text(if (granted) "Revoke $cap" else "Grant $cap") }
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.setCxextEnabled(ext.manifest.id, ext.status != "ACTIVE") },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(if (ext.status == "ACTIVE") "Disable" else "Enable") }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.deleteCxextExtension(ext.manifest.id) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Delete") }
                     }
                 }
             }

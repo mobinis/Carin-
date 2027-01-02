@@ -169,7 +169,7 @@ object SpacedRepetitionEngine {
         clock: Clock = Clock.systemDefaultZone()
     ): List<LearnedItem> {
         val currentDay = todayStr ?: DateTimeUtils.todayStr(clock)
-        return items.filter { isLearnedItemDue(it, currentDay, clock) }
+        return items.filter { isLearnedItemDue(it, currentDay, clock) }.sortedBy { it.nextReviewDate }
     }
 
     fun getMasteryMetadata(level: String): MasteryMetadata {

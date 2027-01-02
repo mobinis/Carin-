@@ -515,6 +515,15 @@ object MoneyPillarEngine {
     /**
      * Logs a recurring commitment occurrence into the transaction ledger and advances its next due date.
      */
+    /** An account may only hold transactions in its own currency and scope. */
+    fun validAccountId(state: MoneyPillarState, accountId: String?, currencyCode: String, scope: MoneyFinanceScope?): String? {
+        val id = accountId ?: return null
+        val acct = state.accounts.firstOrNull { it.id == id && !it.archived } ?: return null
+        if (MoneyCurrencyHelper.normalizeCode(acct.currencyCode) != MoneyCurrencyHelper.normalizeCode(currencyCode)) return null
+        if (scope != null && acct.scope != scope) return null
+        return id
+    }
+
     fun logCommitmentAsTransaction(
         state: MoneyPillarState,
         commitmentId: String,
@@ -527,13 +536,21 @@ object MoneyPillarEngine {
         // Idempotency: one ledger entry per commitment occurrence (due date). A double-tap
         // after the due date advanced targets the next occurrence, not a duplicate.
         val occurrenceKey = "mtx_cm_${cm.id}_${cm.nextDueDateStr.ifBlank { todayStr }}"
-        if (clean.transactions.any { it.id == occurrenceKey }) return clean
+        if (clean.transactions.any { it.id == occurrenceKey && it.status != MoneyTxStatus.CANCELLED }) return clean
+        // Sequential double-tap: after logging, next due advances into the future;
+        // logging again before that date would pull the next occurrence in early.
+        val alreadyLoggedToday = clean.transactions.any {
+            it.id.startsWith("mtx_cm_${cm.id}_") && it.dateStr == todayStr && it.status != MoneyTxStatus.CANCELLED
+        }
+        if (alreadyLoggedToday && cm.nextDueDateStr > todayStr) return clean
         val resolvedStatus = if (cm.direction == MoneyTxDirection.INCOME) MoneyTxStatus.RECEIVED else MoneyTxStatus.PAID
-        val resolvedAcct = accountId ?: clean.accounts.firstOrNull {
-            !it.archived && it.scope == cm.scope && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == MoneyCurrencyHelper.normalizeCode(cm.currencyCode)
-        }?.id ?: clean.accounts.firstOrNull { !it.archived }?.id
+        val resolvedAcct = validAccountId(clean, accountId, cm.currencyCode, cm.scope)
+            ?: clean.accounts.firstOrNull {
+                !it.archived && it.scope == cm.scope &&
+                    MoneyCurrencyHelper.normalizeCode(it.currencyCode) == MoneyCurrencyHelper.normalizeCode(cm.currencyCode)
+            }?.id
         val tx = MoneyTransaction(
-            id = occurrenceKey,
+            id = if (clean.transactions.any { it.id == occurrenceKey }) "${occurrenceKey}_r$nowMs" else occurrenceKey,
             dateStr = todayStr,
             scope = cm.scope,
             direction = cm.direction,
@@ -571,8 +588,17 @@ object MoneyPillarEngine {
     ): Pair<MoneyPillarState, MoneyClientDelivery?> {
         val clean = sanitizeState(state)
         val lead = clean.leads.firstOrNull { it.id == leadId } ?: return clean to null
+        if (lead.stage == MoneyLeadStage.LOST) return clean to null
         // Idempotency: converting an already-WON lead returns its existing delivery.
-        clean.deliveries.firstOrNull { it.leadId == lead.id }?.let { return clean to it }
+        clean.deliveries.firstOrNull { it.leadId == lead.id && it.status != MoneyDeliveryStatus.CANCELLED }?.let { existing ->
+            val fixed = if (lead.stage == MoneyLeadStage.WON) clean else clean.copy(
+                leads = clean.leads.map {
+                    if (it.id == lead.id) it.copy(stage = MoneyLeadStage.WON, lastContactDateStr = todayStr, updatedAtMs = nowMs) else it
+                },
+                lastUpdatedMs = nowMs
+            )
+            return fixed to existing
+        }
         val delivery = MoneyClientDelivery(
             id = DateTimeUtils.nextUniqueId("mdel", nowMs),
             ventureId = lead.ventureId,
@@ -614,15 +640,17 @@ object MoneyPillarEngine {
         if (fee <= 0L) return clean to null
         // Idempotency: the full agreed fee is logged once per delivery+status; a repeat
         // tap returns the existing entry instead of double-counting income.
-        clean.transactions.firstOrNull {
-            it.deliveryId == delivery.id && it.status == status && it.amountMinor == fee
-        }?.let { return clean to it }
+        val feeKey = "mtx_del_${delivery.id}_${status.id}"
+        clean.transactions.firstOrNull { it.id == feeKey && it.status != MoneyTxStatus.CANCELLED }
+            ?.let { return clean to it }
         val curr = MoneyCurrencyHelper.normalizeCode(delivery.currencyCode)
-        val resolvedAcct = accountId ?: clean.accounts.firstOrNull {
-            !it.archived && it.scope == MoneyFinanceScope.BUSINESS && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == curr
-        }?.id ?: clean.accounts.firstOrNull { !it.archived && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == curr }?.id
+        val resolvedAcct = validAccountId(clean, accountId, curr, MoneyFinanceScope.BUSINESS)
+            ?: clean.accounts.firstOrNull {
+                !it.archived && it.scope == MoneyFinanceScope.BUSINESS &&
+                    MoneyCurrencyHelper.normalizeCode(it.currencyCode) == curr
+            }?.id
         val tx = MoneyTransaction(
-            id = DateTimeUtils.nextUniqueId("mtx", nowMs),
+            id = if (clean.transactions.any { it.id == feeKey }) "${feeKey}_r$nowMs" else feeKey,
             dateStr = todayStr,
             scope = MoneyFinanceScope.BUSINESS,
             direction = MoneyTxDirection.INCOME,
@@ -1448,11 +1476,17 @@ object MoneyPillarEngine {
         val personalPrimary = personalSummaries.firstOrNull { it.currencyCode == money.primaryCurrencyCode }
         val businessPrimary = businessSummaries.firstOrNull { it.currencyCode == money.primaryCurrencyCode }
         val essBurn = money.selfAssessment.monthlyEssentialExpenseMinor
+        val burnCurrencyMatches = MoneyCurrencyHelper.normalizeCode(money.selfAssessment.currencyCode) ==
+            MoneyCurrencyHelper.normalizeCode(money.primaryCurrencyCode)
         // Personal emergency runway & savings rate MUST strictly exclude Business cash/transactions.
-        val runway = if (personalPrimary != null && essBurn > 0L) {
+        val runway = if (personalPrimary != null && essBurn > 0L && burnCurrencyMatches) {
             computeRunwayMonths(personalPrimary.liquidCashMinor, essBurn)
         } else null
-        val emergencyTargetMinor = computeEmergencyFundTargetMinor(money.selfAssessment)
+        val emergencyTargetMinor = if (burnCurrencyMatches) {
+            computeEmergencyFundTargetMinor(money.selfAssessment)
+        } else {
+            0L
+        }
         val actualSavingsRate = computeActualSavingsRatePercent(personalPrimary)
         val activeProg = money.activePathwayId.takeIf { it.isNotBlank() }?.let { MoneyPillarCurriculumCatalog.programmeById(it) }
         val progState = activeProg?.let { money.programmeProgress[it.id] }
@@ -1544,8 +1578,8 @@ object MoneyPillarEngine {
         // Historical transactions are NEVER dropped; only broken foreign pointers are cleared.
         val cleanTx = raw.transactions.map { tx ->
             tx.copy(
-                accountId = tx.accountId?.takeIf { it in accountIds },
-                toAccountId = tx.toAccountId?.takeIf { it in accountIds },
+                accountId = validAccountId(raw, tx.accountId, tx.currencyCode, tx.scope),
+                toAccountId = validAccountId(raw, tx.toAccountId, tx.currencyCode, null),
                 ventureId = tx.ventureId?.takeIf { it in ventureIds },
                 deliveryId = tx.deliveryId?.takeIf { it in deliveryIds }
             )

@@ -307,9 +307,7 @@ class WellnessAndNutritionAndWholeAppUiTest {
             "ui/screens/RemindersScreen.kt",
             "ui/screens/SettingsScreen.kt",
             "ui/screens/TimeBlockingScreen.kt",
-            "ui/screens/TimeBlockingWaveAndDial.kt",
             "ui/screens/TimeBlockingReviewAndWeek.kt",
-            "ui/screens/TimeBlockingUnifiedAndHorizon.kt",
             "ui/screens/TodayScreen.kt",
             "ui/screens/FieldbookSection.kt",
             "ui/screens/FieldbookModals.kt",
@@ -317,7 +315,6 @@ class WellnessAndNutritionAndWholeAppUiTest {
             "ui/components/LifeToolkitModal.kt"
         )
         val requireKitPrimitives = upgradedAll.toSet() - setOf(
-            "ui/screens/TimeBlockingUnifiedAndHorizon.kt",
             "ui/screens/FieldbookModals.kt"
         )
 

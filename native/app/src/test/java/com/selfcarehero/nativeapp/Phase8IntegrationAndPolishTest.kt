@@ -90,15 +90,13 @@ class Phase8IntegrationAndPolishTest {
         assertFalse(skillViews.contains(".heightIn(min = 38.dp)"))
         assertFalse(skillViews.contains(".heightIn(min = 40.dp)"))
 
-        val horizon = readMainSource("ui/screens/TimeBlockingUnifiedAndHorizon.kt")
-        assertFalse(horizon.contains(".size(44.dp)"))
-        assertFalse(horizon.contains(".heightIn(min = 36.dp)"))
-        assertFalse(horizon.contains(".heightIn(min = 38.dp)"))
-        assertFalse(horizon.contains(".heightIn(min = 40.dp)"))
-        assertFalse(horizon.contains("minWidth = 40.dp"))
-        assertFalse(horizon.contains("minWidth = 36.dp"))
-        assertFalse(horizon.contains("minHeight = 36.dp"))
-        assertTrue(horizon.contains(".sizeIn(minWidth = 48.dp, minHeight = 48.dp)"))
+        // Dead pre-Almanac surfaces stay deleted (zero callers verified).
+        assertFalse(
+            java.io.File(mainRoot(), "ui/screens/TimeBlockingUnifiedAndHorizon.kt").exists()
+        )
+        assertFalse(
+            java.io.File(mainRoot(), "ui/screens/TimeBlockingWaveAndDial.kt").exists()
+        )
 
         val bodyAndMap = readMainSource("ui/screens/GrowthHubBodyAndMindMap.kt")
         assertFalse(bodyAndMap.contains("minWidth = 44.dp"))

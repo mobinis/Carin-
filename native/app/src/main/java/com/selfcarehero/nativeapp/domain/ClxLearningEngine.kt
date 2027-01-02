@@ -325,7 +325,13 @@ object ClxLearningEngine {
     fun isSafeHttpsUrl(raw: String): Boolean {
         return try {
             val uri = URI(raw.trim())
-            uri.scheme?.equals("https", ignoreCase = true) == true && !uri.host.isNullOrBlank()
+            val host = uri.host?.lowercase().orEmpty()
+            uri.scheme?.equals("https", ignoreCase = true) == true &&
+                host.isNotBlank() && uri.userInfo == null &&
+                host != "localhost" && !host.endsWith(".local") &&
+                !host.startsWith("127.") && !host.startsWith("10.") &&
+                !host.startsWith("192.168.") && host != "::1" &&
+                !(host.startsWith("172.") && (host.split(".").getOrNull(1)?.toIntOrNull() in 16..31))
         } catch (_: Exception) {
             false
         }
@@ -335,6 +341,7 @@ object ClxLearningEngine {
         val t = ref.trim()
         if (t.isEmpty() || t.length > 240) return false
         if (t.contains("..") || t.startsWith("/") || t.contains("\\") || t.contains(":")) return false
+        if (t.split('/').any { it.isBlank() || it == "." }) return false
         return LOCAL_REF_RE.matches(t)
     }
 
@@ -360,6 +367,9 @@ object ClxLearningEngine {
         if (rawJson.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
             return ClxValidationResult.Invalid("Package exceeds 2 MB safe limit.")
         }
+        if (SafeJsonSupport.exceedsJsonNestingDepth(rawJson)) {
+            return ClxValidationResult.Invalid("Package JSON is nested too deeply.")
+        }
         val rootObj = try {
             json.parseToJsonElement(rawJson) as? JsonObject
         } catch (e: Exception) {
@@ -377,20 +387,38 @@ object ClxLearningEngine {
         if (!SAFE_ID_RE.matches(pkgId)) return ClxValidationResult.Invalid("Invalid manifest.packageId.")
         if (!SEMVER_RE.matches(version)) return ClxValidationResult.Invalid("manifest.contentVersion must be SemVer.")
         if (title.isBlank()) return ClxValidationResult.Invalid("manifest.title is required.")
+        val schemaVersion = manifestObj["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1
+        if (schemaVersion != 1) return ClxValidationResult.Invalid("Unsupported manifest.schemaVersion: $schemaVersion")
+        if (modulesArr.isEmpty() || modulesArr.size > 64) {
+            return ClxValidationResult.Invalid("Package must contain 1..64 modules.")
+        }
 
         val seenUnits = mutableSetOf<String>()
+        val seenModules = mutableSetOf<String>()
+        val seenMedia = mutableSetOf<String>()
+        val seenExercises = mutableSetOf<String>()
+        var totalUnits = 0
         val modules = mutableListOf<ClxModuleSpec>()
         for (modEl in modulesArr) {
-            val modObj = modEl as? JsonObject ?: continue
+            val modObj = modEl as? JsonObject
+                ?: return ClxValidationResult.Invalid("Every module must be a JSON object.")
             val modId = modObj["id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             val modTitle = modObj["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             if (!SAFE_ID_RE.matches(modId) || modTitle.isBlank()) {
                 return ClxValidationResult.Invalid("Every module needs a safe id and title.")
             }
-            val unitsArr = modObj["units"] as? JsonArray ?: continue
+            if (!seenModules.add(modId)) return ClxValidationResult.Invalid("Duplicate module id: $modId")
+            val unitsArr = modObj["units"] as? JsonArray
+                ?: return ClxValidationResult.Invalid("Module $modId is missing its units array.")
+            if (unitsArr.isEmpty() || unitsArr.size > 128) {
+                return ClxValidationResult.Invalid("Module $modId must contain 1..128 units.")
+            }
+            totalUnits += unitsArr.size
+            if (totalUnits > 512) return ClxValidationResult.Invalid("Package exceeds 512 units.")
             val units = mutableListOf<ClxLearningUnit>()
             for (uEl in unitsArr) {
-                val uObj = uEl as? JsonObject ?: continue
+                val uObj = uEl as? JsonObject
+                    ?: return ClxValidationResult.Invalid("Every unit must be a JSON object.")
                 val uId = uObj["id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 val uTitle = uObj["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 if (!SAFE_ID_RE.matches(uId) || uTitle.isBlank()) {
@@ -400,8 +428,16 @@ object ClxLearningEngine {
                     return ClxValidationResult.Invalid("Duplicate unit id: $uId")
                 }
                 val slots = mutableListOf<ClxMediaSlot>()
-                (uObj["mediaSlots"] as? JsonArray)?.forEach { sEl ->
-                    val sObj = sEl as? JsonObject ?: return@forEach
+                val mediaArr = uObj["mediaSlots"] as? JsonArray
+                if (uObj.containsKey("mediaSlots") && mediaArr == null) {
+                    return ClxValidationResult.Invalid("Unit $uId mediaSlots must be an array.")
+                }
+                if ((mediaArr?.size ?: 0) > 8) {
+                    return ClxValidationResult.Invalid("Unit $uId exceeds 8 media slots.")
+                }
+                mediaArr?.forEach { sEl ->
+                    val sObj = sEl as? JsonObject
+                        ?: return ClxValidationResult.Invalid("Every media slot must be a JSON object.")
                     val extUrl = sObj["externalUrl"]?.jsonPrimitive?.contentOrNull?.trim()
                     if (!extUrl.isNullOrBlank() && !isSafeHttpsUrl(extUrl)) {
                         return ClxValidationResult.Invalid("Unsafe URL rejected in unit $uId (https:// only).")
@@ -411,8 +447,12 @@ object ClxLearningEngine {
                         return ClxValidationResult.Invalid("Unsafe localRef rejected in unit $uId.")
                     }
                     val kind = sObj["kind"]?.jsonPrimitive?.contentOrNull ?: "external_video"
+                    val slotId = sObj["id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    if (!SAFE_ID_RE.matches(slotId) || !seenMedia.add(slotId)) {
+                        return ClxValidationResult.Invalid("Media slot ids must be safe and unique.")
+                    }
                     slots += ClxMediaSlot(
-                        id = sObj["id"]?.jsonPrimitive?.contentOrNull ?: DateTimeUtils.nextUniqueId("clx_m"),
+                        id = slotId,
                         label = sObj["label"]?.jsonPrimitive?.contentOrNull ?: "Reference media",
                         kind = kind,
                         externalUrl = extUrl,
@@ -421,6 +461,24 @@ object ClxLearningEngine {
                     )
                 }
                 val exObj = uObj["exercise"] as? JsonObject
+                val exerciseId = exObj?.get("id")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    .ifBlank { "ex_$uId" }
+                if (!SAFE_ID_RE.matches(exerciseId) || !seenExercises.add(exerciseId)) {
+                    return ClxValidationResult.Invalid("Exercise ids must be safe and unique.")
+                }
+                val exerciseOptions = (exObj?.get("options") as? JsonArray)
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim() }.orEmpty()
+                if (exerciseOptions.size > 6 || exerciseOptions.any { it.isBlank() } ||
+                    exerciseOptions.distinct().size != exerciseOptions.size
+                ) {
+                    return ClxValidationResult.Invalid("Exercise $exerciseId options must be 0..6 unique non-blank values.")
+                }
+                val correctIndex = exObj?.get("correctIndex")?.jsonPrimitive?.intOrNull
+                if (correctIndex != null && correctIndex !in exerciseOptions.indices) {
+                    return ClxValidationResult.Invalid("Exercise $exerciseId correctIndex is out of range.")
+                }
+                val exercisePrompt = exObj?.get("prompt")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    .ifBlank { "Explain $uTitle." }
                 units += ClxLearningUnit(
                     id = uId,
                     title = uTitle.take(160),
@@ -430,12 +488,11 @@ object ClxLearningEngine {
                     durationMinutes = (uObj["durationMinutes"]?.jsonPrimitive?.intOrNull ?: 10).coerceIn(1, 240),
                     mediaSlots = slots,
                     exercise = ClxExerciseSpec(
-                        id = exObj?.get("id")?.jsonPrimitive?.contentOrNull ?: "ex_$uId",
+                        id = exerciseId,
                         kind = exObj?.get("kind")?.jsonPrimitive?.contentOrNull ?: "RECALL_CARD",
-                        prompt = exObj?.get("prompt")?.jsonPrimitive?.contentOrNull ?: "Explain $uTitle.",
-                        options = (exObj?.get("options") as? JsonArray)
-                            ?.mapNotNull { it.jsonPrimitive.contentOrNull }?.take(6).orEmpty(),
-                        correctIndex = exObj?.get("correctIndex")?.jsonPrimitive?.intOrNull,
+                        prompt = exercisePrompt.take(1000),
+                        options = exerciseOptions,
+                        correctIndex = correctIndex,
                         explanation = exObj?.get("explanation")?.jsonPrimitive?.contentOrNull ?: "Review your core takeaway."
                     ),
                     recommendedPrerequisites = (uObj["recommendedPrerequisites"] as? JsonArray)
@@ -460,11 +517,12 @@ object ClxLearningEngine {
                     title = title.take(140),
                     subtitle = manifestObj["subtitle"]?.jsonPrimitive?.contentOrNull?.take(280).orEmpty(),
                     domainTags = (manifestObj["domainTags"] as? JsonArray)
-                        ?.mapNotNull { it.jsonPrimitive.contentOrNull }?.take(8).orEmpty(),
-                    license = manifestObj["license"]?.jsonPrimitive?.contentOrNull ?: "Custom",
-                    attribution = manifestObj["attribution"]?.jsonPrimitive?.contentOrNull ?: "Imported pack",
-                    offlineCapabilities = manifestObj["offlineCapabilities"]?.jsonPrimitive?.contentOrNull ?: "HYBRID_ONLINE_VIDEO",
-                    nonAdvisoryNote = manifestObj["nonAdvisoryNote"]?.jsonPrimitive?.contentOrNull
+                        ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.take(48) }
+                        ?.filter { it.isNotBlank() }?.distinct()?.take(8).orEmpty(),
+                    license = manifestObj["license"]?.jsonPrimitive?.contentOrNull?.take(120) ?: "Custom",
+                    attribution = manifestObj["attribution"]?.jsonPrimitive?.contentOrNull?.take(240) ?: "Imported pack",
+                    offlineCapabilities = manifestObj["offlineCapabilities"]?.jsonPrimitive?.contentOrNull?.take(80) ?: "HYBRID_ONLINE_VIDEO",
+                    nonAdvisoryNote = manifestObj["nonAdvisoryNote"]?.jsonPrimitive?.contentOrNull?.take(1000)
                 ),
                 modules = modules
             )
@@ -478,6 +536,19 @@ object ClxLearningEngine {
     ): Pair<ClxLibraryState, ClxImportDiff> {
         val pkgId = incoming.manifest.packageId
         val prevPkg = library.packages[pkgId]
+        if (prevPkg != null && compareSemVer(incoming.manifest.contentVersion, prevPkg.manifest.contentVersion) < 0) {
+            // Never silently downgrade: keep the installed package and its progress.
+            return library to ClxImportDiff(
+                packageId = pkgId,
+                previousVersion = prevPkg.manifest.contentVersion,
+                incomingVersion = incoming.manifest.contentVersion,
+                addedUnitIds = emptyList(),
+                updatedUnitIds = emptyList(),
+                unchangedUnitIds = listUnits(prevPkg).map { it.id },
+                preservedProgressCount = library.progressByPackage[pkgId]?.completedUnitIds?.size ?: 0,
+                preservedNotesCount = library.progressByPackage[pkgId]?.timestampNotes?.size ?: 0
+            )
+        }
         val prevProg = library.progressByPackage[pkgId] ?: ClxPackageProgress(updatedAtMs = nowMs)
         val prevUnits = prevPkg?.let { listUnits(it).associateBy { u -> u.id } }.orEmpty()
 
@@ -492,6 +563,7 @@ object ClxLearningEngine {
                 else -> unchanged += unit.id
             }
         }
+        val seenIncomingUnitIds = listUnits(incoming).map { it.id }.toSet()
         val diff = ClxImportDiff(
             packageId = pkgId,
             previousVersion = prevPkg?.manifest?.contentVersion,
@@ -507,7 +579,11 @@ object ClxLearningEngine {
             packages = library.packages + (pkgId to incoming),
             progressByPackage = library.progressByPackage + (
                 pkgId to prevProg.copy(
-                    lastUnitId = prevProg.lastUnitId ?: incoming.modules.firstOrNull()?.units?.firstOrNull()?.id,
+                    completedUnitIds = prevProg.completedUnitIds.filter { it in seenIncomingUnitIds },
+                    bookmarks = prevProg.bookmarks.filter { it in seenIncomingUnitIds },
+                    timestampNotes = prevProg.timestampNotes.filter { it.unitId in seenIncomingUnitIds },
+                    lastUnitId = prevProg.lastUnitId?.takeIf { it in seenIncomingUnitIds }
+                        ?: incoming.modules.firstOrNull()?.units?.firstOrNull()?.id,
                     updatedAtMs = nowMs
                 )
             ),
@@ -534,15 +610,42 @@ object ClxLearningEngine {
         return json.encodeToString(JsonElement.serializer(), merged)
     }
 
+    internal fun compareSemVer(a: String, b: String): Int {
+        fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val pa = parts(a); val pb = parts(b)
+        for (i in 0 until maxOf(pa.size, pb.size)) {
+            val cmp = (pa.getOrElse(i) { 0 }).compareTo(pb.getOrElse(i) { 0 })
+            if (cmp != 0) return cmp
+        }
+        return 0
+    }
+
     fun sanitizeLibrary(state: ClxLibraryState?): ClxLibraryState {
         if (state == null) return defaultLibraryState()
         // Do not re-merge starter packages: an empty library is a legitimate user state and
         // deleted starters must stay deleted.
-        val active = if (state.packages.containsKey(state.activePackageId)) {
+        // Revalidate every package: a library arriving via backup/restore must not
+        // bypass the import gate. Invalid packages are dropped, progress kept only
+        // for surviving packages and pruned to surviving units.
+        val validPackages = state.packages.filter { (key, pkg) ->
+            key == pkg.manifest.packageId &&
+                validatePackageJson(json.encodeToString(pkg)) is ClxValidationResult.Valid
+        }
+        val active = if (validPackages.containsKey(state.activePackageId)) {
             state.activePackageId
         } else {
-            state.packages.keys.firstOrNull() ?: ""
+            validPackages.keys.firstOrNull() ?: ""
         }
-        return state.copy(activePackageId = active)
+        val progress = state.progressByPackage.filterKeys { it in validPackages }
+            .mapValues { (pkgId, prog) ->
+                val unitIds = listUnits(validPackages.getValue(pkgId)).map { it.id }.toSet()
+                prog.copy(
+                    completedUnitIds = prog.completedUnitIds.filter { it in unitIds },
+                    bookmarks = prog.bookmarks.filter { it in unitIds },
+                    timestampNotes = prog.timestampNotes.filter { it.unitId in unitIds },
+                    lastUnitId = prog.lastUnitId?.takeIf { it in unitIds }
+                )
+            }
+        return state.copy(activePackageId = active, packages = validPackages, progressByPackage = progress)
     }
 }

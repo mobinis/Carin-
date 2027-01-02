@@ -77,16 +77,16 @@ class V4CapabilitiesEngineTest {
         assertTrue(CxextPlatformEngine.isCapabilityDenied("journal.read"))
         assertTrue(CxextPlatformEngine.isCapabilityDenied("room.raw_sql"))
         assertFalse(CxextPlatformEngine.isCapabilityGrantable("network.raw_http"))
-        assertTrue(CxextPlatformEngine.isCapabilityGrantable("vault.read_tagged:study"))
+        assertFalse(CxextPlatformEngine.isCapabilityGrantable("vault.read_tagged:study"))
 
         val diff = CxextPlatformEngine.computePermissionDiff(
             requested = listOf("storage.extension_kv", "secrets.keystore", "plan.create_task"),
             existing = listOf("storage.extension_kv")
         )
-        assertEquals(listOf("plan.create_task"), diff.added)
-        assertEquals(listOf("secrets.keystore"), diff.denied)
+        assertTrue(diff.added.isEmpty())
+        assertEquals(listOf("secrets.keystore", "plan.create_task"), diff.denied)
 
-        val ext = CxextPlatformEngine.instantiate(CxextPlatformEngine.TEMPLATES[0], 1000L)
+        val ext = CxextPlatformEngine.instantiate(CxextPlatformEngine.TEMPLATES[0], 1000L, CxextPlatformEngine.TEMPLATES[0].capabilities)
         val ok = CxextPlatformEngine.evaluateRule(ext, "rule_inc", 2000L)
         assertTrue(ok.ok)
         assertEquals(1, ok.nextExtension.numericState["reps"])

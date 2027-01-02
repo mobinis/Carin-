@@ -526,6 +526,7 @@ jobs:
             font_scale: "0.85"
     env:
       EMU_API: ${{ matrix.api_level }}
+      CAIRN_ISOLATE_METHODS: "1"
       EXPECTED_COMMIT_SHA: ${{ github.sha }}
       EXPECTED_RUN_ID: ${{ github.run_id }}
       EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}

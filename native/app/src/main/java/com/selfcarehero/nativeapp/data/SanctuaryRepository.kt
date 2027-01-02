@@ -186,6 +186,12 @@ class SanctuaryRepository(
         }
         val seed = SeedDataFactory.createInitialState()
         val existingPrefs = settingsStore.getSnapshot()
+        if (existingPrefs.isCorrupt) {
+            throw IllegalStateException(
+                "Settings storage is corrupt and no readable vault exists. " +
+                    "Refusing to seed a PIN-less state; the corrupt file was left untouched for recovery."
+            )
+        }
         val initial = if (
             existingPrefs.pinLockEnabled &&
             existingPrefs.pinHash.isNotBlank() &&
@@ -215,6 +221,11 @@ class SanctuaryRepository(
         nowMs: Long = System.currentTimeMillis(),
         syncSettings: Boolean = true
     ) {
+        if (syncSettings && settingsStore.getSnapshot().isCorrupt) {
+            throw IllegalStateException(
+                "Settings storage is corrupt; refusing to commit the vault when settings cannot be synced."
+            )
+        }
         val migrated = BackupEngine.migrateToLatest(state, nowMs = nowMs)
         val fullJson = SanctuaryJson.encodeToString(migrated)
         val sealedVaultJson = atRestCipher.encrypt(fullJson)
@@ -439,6 +450,11 @@ class SanctuaryRepository(
 
     suspend fun deleteCompanionStore(key: String) {
         dao.deleteCompanionStore(key)
+    }
+
+    suspend fun clearAlarmHistoryForFactoryReset() {
+        dao.clearAlarmInstances()
+        dao.clearAlarmEvents()
     }
 
     suspend fun toggleHabitById(habitId: String, customXp: Int = 15): AppState = writeMutex.withLock {
@@ -731,6 +747,14 @@ class SanctuaryRepository(
             }
         }
         val settings = settingsStore.getSnapshot()
+        if (existingHealthyState == null && settings.isCorrupt) {
+            return@withLock Result.failure(
+                VaultReplacementBlockedException(
+                    "Settings storage is corrupt and no readable vault exists, so the device PIN cannot be preserved. Import blocked; nothing was changed.",
+                    null
+                )
+            )
+        }
         val securityTemplate = existingHealthyState?.let { healthy ->
             healthy
         } ?: AppState(
@@ -791,6 +815,14 @@ class SanctuaryRepository(
                     }
                 }
                 val settings = settingsStore.getSnapshot()
+                if (healthyExisting == null && settings.isCorrupt) {
+                    return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Settings storage is corrupt and no readable vault exists, so the device PIN cannot be preserved. Import blocked; nothing was changed.",
+                            null
+                        )
+                    )
+                }
                 val securityTemplate = healthyExisting ?: AppState(
                     pinLockEnabled = settings.pinLockEnabled,
                     pinHash = settings.pinHash,

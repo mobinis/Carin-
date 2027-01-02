@@ -199,7 +199,18 @@ object LearnWorkspaceEngine {
         val moneyDone = moneyState.lessonProgress.values.count { it.exercisePassed }
         val moneyTracks = MoneyPillarCurriculumCatalog.tracks.size
 
+        // Dedupe: a PDE lesson creates both a review-queue item
+        // (pdr_lesson_<id>) and, on save-to-recall, a mirror learned card
+        // (pd_recall_<id>) with the same prompt/due date. Count it once.
+        val pdeDueLessonIds = state.learningEcosystem?.reviewQueue.orEmpty()
+            .filter { it.dueDateStr <= todayStr }
+            .mapNotNull { it.id.removePrefix("pdr_lesson_").takeIf { id -> id != it.id } }
+            .toSet()
         val dueLearnedItems = SpacedRepetitionEngine.getDueLearnedItems(state.learnedItems.orEmpty(), todayStr)
+            .filterNot { item ->
+                item.id.startsWith("pd_recall_") &&
+                    item.id.removePrefix("pd_recall_") in pdeDueLessonIds
+            }
         val totalLearnedItems = state.learnedItems.orEmpty().size
 
         val curriculumReport = buildCurriculumDepthReport()
@@ -245,7 +256,11 @@ object LearnWorkspaceEngine {
             englishSpeakingSessions = engState.speakingHistory.size,
             feynmanDueRecall = dueLearnedItems.size,
             feynmanTotalItems = totalLearnedItems,
-            totalDueNow = ecoSummary.dueReviewCountTotal + engDue + dueLearnedItems.size
+            // Session headline respects the daily cap per queue; full backlog
+            // remains visible in the per-queue counts above.
+            totalDueNow = ecoSummary.cappedDueReviewCount +
+                minOf(engDue, PersonalDevelopmentEcosystemEngine.MAX_DAILY_REVIEW_CAP) +
+                minOf(dueLearnedItems.size, PersonalDevelopmentEcosystemEngine.MAX_DAILY_REVIEW_CAP)
         )
 
         val hasRealSavedProgress = continueItems.isNotEmpty() ||

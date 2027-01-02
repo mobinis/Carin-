@@ -216,13 +216,8 @@ class UnifiedAgendaAndHorizonEngineTest {
     }
 
     @Test
-    fun unifiedAgendaAndHorizonScreenRespectsInkEmberTokenDiscipline() {
+    fun deadUnifiedAgendaScreenStaysRemoved() {
         val file = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingUnifiedAndHorizon.kt")
-        assertTrue(file.exists())
-        val src = file.readText()
-        assertFalse(src.contains("Color.White"))
-        assertFalse(src.contains("Color.Black"))
-        assertFalse(src.contains("Color(0x"))
-        assertFalse(src.contains("FontWeight.Black"))
+        assertFalse("superseded pre-Almanac screen must stay deleted", file.exists())
     }
 }

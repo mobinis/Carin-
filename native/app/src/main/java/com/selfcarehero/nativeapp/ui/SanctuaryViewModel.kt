@@ -252,6 +252,7 @@ class SanctuaryViewModel(
     private val videoWriteSeq = AtomicLong(0L)
     private val aiGatewayWriteSeq = AtomicLong(0L)
     private val toastSeq = AtomicLong(0L)
+    private var corruptSettingsLockout = com.selfcarehero.nativeapp.domain.PinLockoutState()
     internal val companionStoreDecryptBlockedKeys: MutableSet<String> =
         java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -997,10 +998,14 @@ class SanctuaryViewModel(
     suspend fun verifyPinWithRateLimit(inputPin: String): Boolean = withContext(Dispatchers.Default) {
         pinVerificationMutex.withLock {
             val snap = withContext(Dispatchers.IO) { repository.settingsStore.getSnapshot() }
-            val lockout = com.selfcarehero.nativeapp.domain.PinLockoutState(
-                failedAttempts = snap.pinFailedAttempts,
-                lockedUntilEpochMs = snap.pinLockedUntilEpochMs
-            )
+            val lockout = if (snap.isCorrupt) {
+                corruptSettingsLockout
+            } else {
+                com.selfcarehero.nativeapp.domain.PinLockoutState(
+                    failedAttempts = snap.pinFailedAttempts,
+                    lockedUntilEpochMs = snap.pinLockedUntilEpochMs
+                )
+            }
             if (com.selfcarehero.nativeapp.domain.PinAttemptLimiter.isLockedOut(lockout)) {
                 return@withLock false
             }
@@ -1032,6 +1037,11 @@ class SanctuaryViewModel(
                         }
                     }
                 }
+            } else if (snap.isCorrupt) {
+                // DataStore edits would throw on the corrupt file; rate-limit in memory.
+                corruptSettingsLockout = com.selfcarehero.nativeapp.domain.PinAttemptLimiter.recordFailure(
+                    corruptSettingsLockout, System.currentTimeMillis()
+                )
             } else {
                 withContext(Dispatchers.IO) {
                     repository.settingsStore.recordPinFailure()
@@ -2069,11 +2079,13 @@ class SanctuaryViewModel(
             return
         }
         val seq = journalWriteSeq.incrementAndGet()
-        val serialized = JournalHubEngine.serializeStoreSnapshot(nextStore)
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
                 if (CompanionStorageContract.KEY_JOURNAL_HUB in companionStoreDecryptBlockedKeys) return@withLock
                 if (journalWriteSeq.get() != seq) return@withLock
+                // Serialize the current (possibly hydration-merged) value, not the
+                // snapshot captured before hydration completed.
+                val serialized = JournalHubEngine.serializeStoreSnapshot(_journalCompanionStore.value)
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
@@ -2094,11 +2106,13 @@ class SanctuaryViewModel(
             return
         }
         val seq = videoWriteSeq.incrementAndGet()
-        val serialized = LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
                 if (CompanionStorageContract.KEY_VIDEO_PROGRESS in companionStoreDecryptBlockedKeys) return@withLock
                 if (videoWriteSeq.get() != seq) return@withLock
+                val serialized = LibraryResourceEngine.serializeVideoProgressStore(
+                    VideoProgressStoreSnapshot(items = _videoProgressMap.value)
+                )
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
@@ -2120,11 +2134,11 @@ class SanctuaryViewModel(
             return
         }
         val seq = aiGatewayWriteSeq.incrementAndGet()
-        val serialized = AiGatewayEngine.encodeConfig(safe)
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
                 if (CompanionStorageContract.KEY_AI_GATEWAY_CONFIG in companionStoreDecryptBlockedKeys) return@withLock
                 if (aiGatewayWriteSeq.get() != seq) return@withLock
+                val serialized = AiGatewayEngine.encodeConfig(_aiGatewayConfig.value)
                 runCatching {
                     if (deleteCredentialStore) {
                         repository.deleteCompanionStore(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
@@ -2179,71 +2193,98 @@ class SanctuaryViewModel(
         val files = com.selfcarehero.nativeapp.domain.BackupEngine.decodeExtensionBundle(bundle)
         if (files.isEmpty()) return@runCatching
         val base = getApplication<Application>().filesDir
-        val allowedRoots = listOf("cairn_plugins_v1/", "cairn_plugins_v2/", "cairn_extensions_v3/", "cairn_cross_space_edges/")
-        files.forEach { (rel, bytes) ->
+        val allowedRoots = listOf("cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3", "cairn_cross_space_edges")
+        // Validate every entry all-or-nothing before touching the live tree.
+        val validated = files.map { (rel, bytes) ->
             val clean = rel.replace('\\', '/').trim().trimStart('/')
-            if (clean.isBlank() || clean.contains("..")) return@forEach
-            if (allowedRoots.none { clean.startsWith(it) }) return@forEach
-            val target = java.io.File(base, clean)
-            val basePath = base.canonicalPath + java.io.File.separator
-            val targetPath = target.canonicalPath
-            if (!targetPath.startsWith(basePath)) return@forEach
-            target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
+            require(clean.isNotBlank() && !clean.contains("..")) { "Invalid extension path in bundle: $rel" }
+            require(allowedRoots.any { clean.startsWith("$it/") }) { "Extension path outside allowed roots: $rel" }
+            clean to bytes
         }
-        // EXT-T10: never auto-activate restored extensions.
-        disableRestoredExtensionRegistries()
+        require(validated.map { it.first }.distinct().size == validated.size) { "Duplicate extension paths in bundle" }
+        // Stage into sibling roots, disable registries there, then swap with rollback.
+        val stamp = System.currentTimeMillis()
+        val stagingRoots = allowedRoots.associateWith { java.io.File(base, "$it.staging-$stamp") }
+        val backupRoots = allowedRoots.associateWith { java.io.File(base, "$it.backup-$stamp") }
+        try {
+            validated.forEach { (clean, bytes) ->
+                val rootName = allowedRoots.first { clean.startsWith("$it/") }
+                val relInRoot = clean.removePrefix("$rootName/")
+                val target = java.io.File(stagingRoots.getValue(rootName), relInRoot)
+                val stagingPath = stagingRoots.getValue(rootName).canonicalPath + java.io.File.separator
+                require(target.canonicalPath.startsWith(stagingPath)) { "Extension path escapes staging root: $clean" }
+                target.parentFile?.mkdirs()
+                target.writeBytes(bytes)
+            }
+            // EXT-T10: never auto-activate; failure to disable fails the restore.
+            disableRestoredExtensionRegistries(stagingRoots)
+            allowedRoots.forEach { rootName ->
+                val live = java.io.File(base, rootName)
+                val staging = stagingRoots.getValue(rootName)
+                val backup = backupRoots.getValue(rootName)
+                if (live.exists()) {
+                    check(live.renameTo(backup)) { "Could not move existing $rootName aside for restore" }
+                }
+                if (staging.exists()) {
+                    if (!staging.renameTo(live)) {
+                        if (backup.exists()) backup.renameTo(live)
+                        error("Could not swap restored $rootName into place")
+                    }
+                }
+            }
+            backupRoots.values.forEach { if (it.exists()) it.deleteRecursively() }
+        } catch (err: Exception) {
+            stagingRoots.values.forEach { if (it.exists()) it.deleteRecursively() }
+            // Roll back any root already swapped.
+            allowedRoots.forEach { rootName ->
+                val live = java.io.File(base, rootName)
+                val backup = backupRoots.getValue(rootName)
+                if (backup.exists()) {
+                    if (live.exists()) live.deleteRecursively()
+                    backup.renameTo(live)
+                }
+            }
+            throw err
+        }
     }
 
-    private fun disableRestoredExtensionRegistries() {
-        // V2 registry
-        runCatching {
-            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_plugins_v2/registry_v2.json")
-            if (regFile.exists()) {
-                val raw = regFile.readText()
-                val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
-                    com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), raw
-                )
-                val disabled = reg.copy(plugins = reg.plugins.map { it.copy(enabled = false, quarantined = false, failureCount = 0, lastError = "") })
-                regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
-                    com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), disabled
-                ))
-            }
+    private fun disableRestoredExtensionRegistries(roots: Map<String, java.io.File>) {
+        val v2File = java.io.File(roots.getValue("cairn_plugins_v2"), "registry_v2.json")
+        if (v2File.exists()) {
+            val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
+                com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), v2File.readText()
+            )
+            val disabled = reg.copy(plugins = reg.plugins.map { it.copy(enabled = false, quarantined = false, failureCount = 0, lastError = "") })
+            v2File.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
+                com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Registry.serializer(), disabled
+            ))
         }
-        // V3 registry
-        runCatching {
-            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_extensions_v3/registry_v3.json")
-            if (regFile.exists()) {
-                val raw = regFile.readText()
-                val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
-                    com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), raw
+        val v3File = java.io.File(roots.getValue("cairn_extensions_v3"), "registry_v3.json")
+        if (v3File.exists()) {
+            val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
+                com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), v3File.readText()
+            )
+            val disabled = reg.copy(extensions = reg.extensions.map {
+                it.copy(
+                    enabled = false,
+                    lifecycleState = com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store.STATE_DISABLED,
+                    failureCount = 0,
+                    lastError = ""
                 )
-                val disabled = reg.copy(extensions = reg.extensions.map {
-                    it.copy(
-                        enabled = false,
-                        lifecycleState = com.selfcarehero.nativeapp.plugins.ExtensionPlatformV3Store.STATE_DISABLED,
-                        failureCount = 0,
-                        lastError = ""
-                    )
-                })
-                regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
-                    com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), disabled
-                ))
-            }
+            })
+            v3File.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
+                com.selfcarehero.nativeapp.plugins.ExtensionRegistryV3.serializer(), disabled
+            ))
         }
-        // V1 registry
-        runCatching {
-            val regFile = java.io.File(getApplication<Application>().filesDir, "cairn_plugins_v1/registry.json")
-            if (regFile.exists()) {
-                val raw = regFile.readText()
-                val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
-                    com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), raw
-                )
-                val disabled = reg.copy(plugins = reg.plugins.map { it.copy(lifecycleState = com.selfcarehero.nativeapp.plugins.PluginLifecycleState.INSTALLED.id) })
-                regFile.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
-                    com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), disabled
-                ))
-            }
+        val v1File = java.io.File(roots.getValue("cairn_plugins_v1"), "registry.json")
+        if (v1File.exists()) {
+            val reg = com.selfcarehero.nativeapp.domain.SanctuaryJson.decodeFromString(
+                com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), v1File.readText()
+            )
+            val disabled = reg.copy(plugins = reg.plugins.map { it.copy(lifecycleState = com.selfcarehero.nativeapp.plugins.PluginLifecycleState.INSTALLED.id) })
+            v1File.writeText(com.selfcarehero.nativeapp.domain.SanctuaryJson.encodeToString(
+                com.selfcarehero.nativeapp.plugins.PluginRegistryEnvelope.serializer(), disabled
+            ))
         }
     }
 
@@ -2306,13 +2347,18 @@ class SanctuaryViewModel(
             }
             if (journalLoad is CompanionStoreLoadResult.DecryptFailed) {
                 companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_JOURNAL_HUB)
-            } else if (journalWriteSeq.get() == 0L) {
+            } else {
                 companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_JOURNAL_HUB)
                 val encJournal = (journalLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encJournal.isNullOrBlank()) {
                     val decodedJournal = JournalHubEngine.decodeStoreSnapshotResult(encJournal)
                     if (decodedJournal.isSuccess) {
-                        _journalCompanionStore.value = decodedJournal.getOrThrow()
+                        val loaded = decodedJournal.getOrThrow()
+                        val current = _journalCompanionStore.value
+                        _journalCompanionStore.value = loaded.copy(
+                            metadataById = loaded.metadataById + current.metadataById,
+                            activeDraft = current.activeDraft ?: loaded.activeDraft
+                        )
                         if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
                             companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).commit()
                         }
@@ -2325,7 +2371,12 @@ class SanctuaryViewModel(
                     if (!legacyJournal.isNullOrBlank()) {
                         val decodedLegacy = JournalHubEngine.decodeStoreSnapshotResult(legacyJournal)
                         if (decodedLegacy.isSuccess) {
-                            _journalCompanionStore.value = decodedLegacy.getOrThrow()
+                            val loadedLegacy = decodedLegacy.getOrThrow()
+                            val currentLegacy = _journalCompanionStore.value
+                            _journalCompanionStore.value = loadedLegacy.copy(
+                                metadataById = loadedLegacy.metadataById + currentLegacy.metadataById,
+                                activeDraft = currentLegacy.activeDraft ?: loadedLegacy.activeDraft
+                            )
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
                                 companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).commit()
@@ -2358,13 +2409,13 @@ class SanctuaryViewModel(
             }
             if (videoLoad is CompanionStoreLoadResult.DecryptFailed) {
                 companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_VIDEO_PROGRESS)
-            } else if (videoWriteSeq.get() == 0L) {
+            } else {
                 companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_VIDEO_PROGRESS)
                 val encVideo = (videoLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encVideo.isNullOrBlank()) {
                     val decodedVideo = LibraryResourceEngine.decodeVideoProgressStoreResult(encVideo)
                     if (decodedVideo.isSuccess) {
-                        _videoProgressMap.value = decodedVideo.getOrThrow().items
+                        _videoProgressMap.value = decodedVideo.getOrThrow().items + _videoProgressMap.value
                         if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
                             companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).commit()
                         }
@@ -2377,7 +2428,7 @@ class SanctuaryViewModel(
                     if (!legacyVideo.isNullOrBlank()) {
                         val decodedLegacyVideo = LibraryResourceEngine.decodeVideoProgressStoreResult(legacyVideo)
                         if (decodedLegacyVideo.isSuccess) {
-                            _videoProgressMap.value = decodedLegacyVideo.getOrThrow().items
+                            _videoProgressMap.value = decodedLegacyVideo.getOrThrow().items + _videoProgressMap.value
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
                                 companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).commit()
@@ -2412,13 +2463,21 @@ class SanctuaryViewModel(
             }
             if (aiLoad is CompanionStoreLoadResult.DecryptFailed) {
                 companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
-            } else if (aiGatewayWriteSeq.get() == 0L) {
+            } else {
                 companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)
                 val encoded = (aiLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encoded.isNullOrBlank()) {
                     val decoded = AiGatewayEngine.decodeConfig(encoded)
                     if (decoded.isSuccess) {
-                        _aiGatewayConfig.value = decoded.getOrThrow()
+                        val loadedAi = decoded.getOrThrow()
+                        val currentAi = _aiGatewayConfig.value
+                        _aiGatewayConfig.value = if (currentAi == AiGatewayEngine.defaultConfig()) {
+                            loadedAi
+                        } else if (currentAi.credential.isBlank() && loadedAi.credential.isNotBlank()) {
+                            currentAi.copy(credential = loadedAi.credential)
+                        } else {
+                            currentAi
+                        }
                         if (companionPrefs.contains(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG)) {
                             companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
                         }
@@ -2431,7 +2490,15 @@ class SanctuaryViewModel(
                     if (!legacy.isNullOrBlank()) {
                         val decodedLegacy = AiGatewayEngine.decodeConfig(legacy)
                         if (decodedLegacy.isSuccess) {
-                            _aiGatewayConfig.value = decodedLegacy.getOrThrow()
+                            val loadedLegacyAi = decodedLegacy.getOrThrow()
+                            val currentLegacyAi = _aiGatewayConfig.value
+                            _aiGatewayConfig.value = if (currentLegacyAi == AiGatewayEngine.defaultConfig()) {
+                                loadedLegacyAi
+                            } else if (currentLegacyAi.credential.isBlank() && loadedLegacyAi.credential.isNotBlank()) {
+                                currentLegacyAi.copy(credential = loadedLegacyAi.credential)
+                            } else {
+                                currentLegacyAi
+                            }
                             runCatching {
                                 repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG, AiGatewayEngine.encodeConfig(_aiGatewayConfig.value))
                                 companionPrefs.edit().remove(CompanionStorageContract.KEY_AI_GATEWAY_CONFIG).commit()
@@ -3612,6 +3679,13 @@ class SanctuaryViewModel(
         }
     }
 
+    fun convertCaptureToCanonical(captureId: String) {
+        val today = DateTimeUtils.todayStr()
+        runCaptureMutation { state ->
+            CaptureInboxEngine.convertToCanonical(state = state, captureId = captureId, dateStr = today)
+        }
+    }
+
     fun archiveCapture(captureId: String) {
         runCaptureMutation { state ->
             CaptureInboxEngine.archive(state = state, captureId = captureId)
@@ -3992,6 +4066,7 @@ class SanctuaryViewModel(
                     companionStoreDecryptBlockedKeys.clear()
                     journalWriteSeq.incrementAndGet()
                     videoWriteSeq.incrementAndGet()
+                    aiGatewayWriteSeq.incrementAndGet()
                     _journalCompanionStore.value = JournalCompanionStoreSnapshot()
                     _videoProgressMap.value = emptyMap()
                     activeAiGatewayCancelFlag.set(true)
@@ -4032,7 +4107,7 @@ class SanctuaryViewModel(
                         val appFilesDir = getApplication<Application>().filesDir.canonicalFile
                         val avatarFile = java.io.File(previousAvatarPath).canonicalFile
                         if (avatarFile.path.startsWith(appFilesDir.path + java.io.File.separator) && avatarFile.exists()) {
-                            avatarFile.delete()
+                            check(avatarFile.delete()) { "avatar delete failed" }
                         }
                     }.onFailure {
                         logSanitizedWarning("factoryReset_deleteAvatar", it)
@@ -4052,6 +4127,39 @@ class SanctuaryViewModel(
                 runCatching { com.selfcarehero.nativeapp.domain.LocalCrashReporter.clearCrashLog(getApplication<Application>()) }
                     .onFailure { logSanitizedWarning("factoryReset_clearCrashLog", it) }
                 _crashReport.value = null
+                // Inventory-driven leftovers: extension trees, restore points
+                // (incl. preserved raw vaults), imported media, alarm history/prefs.
+                val app = getApplication<Application>()
+                listOf(
+                    "cairn_plugins_v1", "cairn_plugins_v2", "cairn_extensions_v3",
+                    "cairn_cross_space_edges", "icons", "ringtones"
+                ).forEach { rootName ->
+                    val root = java.io.File(app.filesDir, rootName)
+                    if (root.exists() && !root.deleteRecursively()) {
+                        criticalResetFailures += 1
+                        logSanitizedWarning("factoryReset_deleteTree", IllegalStateException(rootName))
+                    }
+                    val deRoot = java.io.File(app.createDeviceProtectedStorageContext().filesDir, rootName)
+                    if (deRoot.exists() && !deRoot.deleteRecursively()) {
+                        criticalResetFailures += 1
+                    }
+                }
+                if (!safManager.clearAllRestorePoints()) criticalResetFailures += 1
+                runCatching { repository.clearAlarmHistoryForFactoryReset() }
+                    .onFailure { criticalResetFailures += 1; logSanitizedWarning("factoryReset_alarmHistory", it) }
+                listOf("selfcare_alarm_reliability_prefs", "cairn_companion_hub_v1").forEach { prefsName ->
+                    if (!app.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit()) {
+                        criticalResetFailures += 1
+                    }
+                }
+                runCatching {
+                    val de = app.createDeviceProtectedStorageContext()
+                    de.getSharedPreferences("selfcare_direct_boot_prefs", Context.MODE_PRIVATE)
+                        .edit().clear().commit()
+                }.onFailure { criticalResetFailures += 1 }
+                _pluginRegistry.value = emptyList()
+                _pluginV2Registry.value = emptyList()
+                _pluginDrafts.value = emptyList()
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealthInternal()
                 sendWidgetUpdateBroadcast()

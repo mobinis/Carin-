@@ -108,7 +108,7 @@ fun DomainConfidenceSummaryChip(
     val style = LocalSanctuaryStyle.current
     Surface(
         modifier = modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(style.controlCorner))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {

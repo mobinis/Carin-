@@ -1,13 +1,26 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.AiGatewayEngine
+import com.selfcarehero.nativeapp.domain.AiGatewayErrorCategory
+import com.selfcarehero.nativeapp.domain.AiGatewayTransport
+import com.selfcarehero.nativeapp.domain.AiGatewayTransportRequest
+import com.selfcarehero.nativeapp.domain.AiGatewayTransportResult
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.BackupSnapshot
+import com.selfcarehero.nativeapp.domain.CaptureClass
+import com.selfcarehero.nativeapp.domain.CaptureInboxEngine
 import com.selfcarehero.nativeapp.domain.ClxLearningEngine
 import com.selfcarehero.nativeapp.domain.ClxLibraryState
+import com.selfcarehero.nativeapp.domain.ClxValidationResult
 import com.selfcarehero.nativeapp.domain.CxextPlatformEngine
 import com.selfcarehero.nativeapp.domain.CxextPlatformState
 import com.selfcarehero.nativeapp.domain.ExportedExtensionBundle
+import com.selfcarehero.nativeapp.domain.CanonicalBlockState
+import com.selfcarehero.nativeapp.domain.MoneyFinanceScope
+import com.selfcarehero.nativeapp.domain.MoneyTxDirection
+import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.MoneyAccount
 import com.selfcarehero.nativeapp.domain.MoneyCommitment
 import com.selfcarehero.nativeapp.domain.MoneyLead
@@ -21,12 +34,16 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.SM2Algorithm
 import com.selfcarehero.nativeapp.domain.SM2State
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
+import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.selfcarehero.nativeapp.testutil.LocalLoopbackHttpServer
+import com.selfcarehero.nativeapp.testutil.ScriptedHttpResponse
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Regression tests for the 2027-01-02 whole-app audit fixes (EL-102).
@@ -77,7 +94,7 @@ class AuditFixRegressionTest {
 
     @Test
     fun disabledCxextExtensionCannotRunAndGrantsAreSanitized() {
-        val ext = CxextPlatformEngine.instantiate(CxextPlatformEngine.TEMPLATES[0], 1000L)
+        val ext = CxextPlatformEngine.instantiate(CxextPlatformEngine.TEMPLATES[0], 1000L, CxextPlatformEngine.TEMPLATES[0].capabilities)
         val disabled = ext.copy(status = "DISABLED")
         assertFalse(CxextPlatformEngine.evaluateRule(disabled, "rule_inc", 2000L).ok)
 
@@ -100,7 +117,7 @@ class AuditFixRegressionTest {
 
     @Test
     fun cxextIncrementSaturatesInsteadOfOverflowing() {
-        val ext = CxextPlatformEngine.instantiate(CxextPlatformEngine.TEMPLATES[0], 1000L)
+        val ext = CxextPlatformEngine.instantiate(CxextPlatformEngine.TEMPLATES[0], 1000L, CxextPlatformEngine.TEMPLATES[0].capabilities)
             .copy(numericState = mapOf("reps" to Int.MAX_VALUE))
         val outcome = CxextPlatformEngine.evaluateRule(ext, "rule_inc", 2000L)
         assertTrue(outcome.ok)
@@ -189,5 +206,154 @@ class AuditFixRegressionTest {
             grade = 5
         )
         assertTrue(result.repetitions in 0..100_001)
+    }
+
+    @Test
+    fun firstRunSeedHasNoFabricatedCompletionsOrActuals() {
+        val seed = TimeBlockingEngine.createInitialSeedState()
+        assertTrue(seed.tasks.isNotEmpty())
+        assertTrue(seed.tasks.none { it.completed })
+        assertTrue(seed.tasks.all { it.actualDurationMinutes == 0 })
+        assertTrue(seed.tasks.all { it.completedAt.isNullOrBlank() && it.outcome != "completed" })
+    }
+
+    @Test
+    fun clxDepthBombAndMalformedShapesAreRejected() {
+        val deep = "[".repeat(500) + "]".repeat(500)
+        assertTrue(ClxLearningEngine.validatePackageJson(deep) is ClxValidationResult.Invalid)
+        val base = ClxLearningEngine.exportPackageJson(
+            ClxLearningEngine.defaultLibraryState().packages.values.first(), null, false
+        )
+        assertTrue(ClxLearningEngine.validatePackageJson(base) is ClxValidationResult.Valid)
+        assertTrue(
+            ClxLearningEngine.validatePackageJson(base.replace("\"schemaVersion\":1", "\"schemaVersion\":999"))
+                is ClxValidationResult.Invalid
+        )
+        assertTrue(
+            ClxLearningEngine.validatePackageJson(base.replace("\"correctIndex\":2", "\"correctIndex\":99"))
+                is ClxValidationResult.Invalid
+        )
+        assertFalse(ClxLearningEngine.isSafeHttpsUrl("https://user:pass@example.com/x"))
+        assertFalse(ClxLearningEngine.isSafeHttpsUrl("https://192.168.1.5/x"))
+        assertFalse(ClxLearningEngine.isSafeLocalRef("a//b"))
+    }
+
+    @Test
+    fun clxDowngradeImportKeepsInstalledPackage() {
+        val lib = ClxLearningEngine.defaultLibraryState()
+        val pkg = lib.packages.values.first()
+        val older = pkg.copy(manifest = pkg.manifest.copy(contentVersion = "0.0.1"))
+        val (next, _) = ClxLearningEngine.applyNonDestructiveImport(lib, older, 123L)
+        assertEquals(pkg.manifest.contentVersion, next.packages.getValue(pkg.manifest.packageId).manifest.contentVersion)
+    }
+
+    @Test
+    fun byokProvidersIncludeAnthropicGroqAndLocalOllama() {
+        val ids = AiGatewayEngine.PROVIDERS.map { it.id }.toSet()
+        assertTrue(ids.containsAll(setOf("anthropic", "groq", "ollama_local")))
+        val payload = AiGatewayTransport.buildAnthropicPayload("claude-sonnet-4-5", "sys", "hi")
+        assertTrue(payload.contains("\"max_tokens\""))
+        assertEquals(
+            "hello",
+            AiGatewayTransport.parseAnthropicReply(
+                "{\"content\":[{\"type\":\"text\",\"text\":\"hello\"}]}"
+            )
+        )
+    }
+
+    @Test
+    fun byokCancelDisconnectsBlockingRequest() {
+        LocalLoopbackHttpServer {
+            java.util.concurrent.locks.LockSupport.parkNanos(10_000_000_000L)
+            ScriptedHttpResponse(200, "{\"choices\":[{\"message\":{\"content\":\"late\"}}]}")
+        }.use { server ->
+            val cancel = AtomicBoolean(false)
+            val canceller = Thread {
+                java.util.concurrent.locks.LockSupport.parkNanos(300_000_000L)
+                cancel.set(true)
+            }.apply { isDaemon = true; start() }
+            val started = System.nanoTime()
+            val result = AiGatewayTransport.dispatch(
+                AiGatewayTransportRequest(
+                    "openai_compatible", "openai_compatible", server.baseUrl + "/v1",
+                    "gpt-4o-mini", "test-key", "sys", "hi", 30
+                ),
+                cancel
+            )
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+            canceller.interrupt()
+            assertTrue("cancel took ${elapsedMs}ms", elapsedMs < 5_000L)
+            assertTrue(result is AiGatewayTransportResult.Failure)
+            assertEquals(
+                AiGatewayErrorCategory.CANCELLED,
+                (result as AiGatewayTransportResult.Failure).category
+            )
+        }
+    }
+
+    @Test
+    fun cxextGrantsRequireExplicitConsentAndStorageIsEnforced() {
+        val tpl = CxextPlatformEngine.TEMPLATES[0]
+        val unapproved = CxextPlatformEngine.instantiate(tpl, 1000L)
+        assertTrue(unapproved.grantedCapabilities.isEmpty())
+        assertFalse(CxextPlatformEngine.evaluateRule(unapproved, "rule_inc", 2000L).ok)
+        assertFalse(CxextPlatformEngine.isCapabilityGrantable("plan.create_task"))
+        assertTrue(CxextPlatformEngine.TEMPLATES.all { manifest ->
+            manifest.capabilities.all { CxextPlatformEngine.isCapabilityGrantable(it) }
+        })
+    }
+
+    @Test
+    fun captureCoversSixteenSpecTypesAndRoutesCanonically() {
+        assertEquals(17, CaptureClass.entries.size) // 16 spec types + unsorted
+        val journal = CaptureInboxEngine.addCapture(AppState(), "Dear diary", "journal", nowMs = 1000L)
+        val converted = CaptureInboxEngine.convertToCanonical(journal.nextState!!, journal.captureId!!, "2027-01-02", 2000L)
+        assertTrue(converted.succeeded)
+        assertEquals(1, converted.nextState!!.jr.size)
+        val event = CaptureInboxEngine.addCapture(AppState(), "Dentist Friday", "event", nowMs = 1000L)
+        val reminder = CaptureInboxEngine.convertToCanonical(event.nextState!!, event.captureId!!, "2027-01-02", 2000L)
+        assertTrue(reminder.nextState!!.rm.any { it.type == "event" })
+        val expense = CaptureInboxEngine.addCapture(AppState(), "Bus fare 60", "expense", nowMs = 1000L)
+        assertEquals("expense", CaptureInboxEngine.captures(expense.nextState!!).first().kindHint)
+    }
+
+    @Test
+    fun moneyCommitmentNeverAssignsMismatchedAccountAndDoubleLogIsBlocked() {
+        val state = MoneyPillarState(
+            accounts = listOf(MoneyAccount(id = "bdt", name = "BDT", currencyCode = "BDT")),
+            commitments = listOf(
+                MoneyCommitment(
+                    id = "cm1", title = "USD sub", amountMinor = 1000, currencyCode = "USD",
+                    nextDueDateStr = "2027-01-02", cadenceDays = 30
+                )
+            )
+        )
+        val once = MoneyPillarEngine.logCommitmentAsTransaction(state, "cm1", "bdt", "2027-01-02", 1000L)
+        assertEquals(1, once.transactions.size)
+        assertNull("mismatched account must not be assigned", once.transactions.first().accountId)
+        val twice = MoneyPillarEngine.logCommitmentAsTransaction(once, "cm1", null, "2027-01-02", 2000L)
+        assertEquals("sequential double-log blocked", 1, twice.transactions.size)
+    }
+
+    @Test
+    fun overnightBlockIsActiveAfterMidnightNotMissed() {
+        val block = TimeBlockTask(
+            id = "b1", title = "Night", date = "2027-01-01",
+            scheduledTime = "23:30", plannedEndTime = "00:30",
+            estimatedDurationMinutes = 60, inTimeline = true
+        )
+        val at0015 = TimeBlockLifecycleEngine.deriveCanonicalBlockState(
+            block, todayStr = "2027-01-02", nowMinutes = 15
+        )
+        assertEquals(CanonicalBlockState.ACTIVE, at0015.canonicalState)
+        val at0045 = TimeBlockLifecycleEngine.deriveCanonicalBlockState(
+            block, todayStr = "2027-01-02", nowMinutes = 45
+        )
+        assertEquals(CanonicalBlockState.MISSED, at0045.canonicalState)
+        val equal = block.copy(date = "2027-01-02", scheduledTime = "09:00", plannedEndTime = "09:00")
+        val equalState = TimeBlockLifecycleEngine.deriveCanonicalBlockState(
+            equal, todayStr = "2027-01-02", nowMinutes = 8 * 60
+        )
+        assertEquals(60, equalState.endMinute - equalState.startMinute)
     }
 }

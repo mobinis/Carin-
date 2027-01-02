@@ -305,7 +305,7 @@ fun VaultHubScreen(
                 onOpenCapture = { viewModel.setQuickAddOpen(true) },
                 onConvertToTask = { viewModel.convertCaptureToTask(it) },
                 onConvertToGoal = { viewModel.convertCaptureToGoal(it) },
-                onConvertToNote = { viewModel.convertCaptureToNote(it) },
+                onConvertToNote = { viewModel.convertCaptureToCanonical(it) },
                 onArchive = { viewModel.archiveCapture(it) },
                 onTrash = { viewModel.trashCapture(it) },
                 onRestore = { viewModel.restoreCapture(it) },

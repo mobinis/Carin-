@@ -176,7 +176,7 @@ object AiGatewayEngine {
     val SAFE_MODEL_ID_REGEX = Regex("^(?=.{1,128}$)[A-Za-z0-9]+(?:[._:/-][A-Za-z0-9]+)*$")
     private val CREDENTIAL_CONTROL_REGEX = Regex("[\\u0000-\\u001F\\u007F]")
     private val SOURCE_URL_REGEX = Regex("^https://\\S+$")
-    private val CAPTURE_KINDS = setOf("unsorted", "task", "note", "goal", "learning", "resource", "idea")
+    private val CAPTURE_KINDS = CaptureClass.entries.map { it.id }.toSet()
 
     val PROVIDERS: List<AiGatewayProviderSpec> = listOf(
         AiGatewayProviderSpec(
@@ -213,6 +213,40 @@ object AiGatewayEngine {
             models = listOf(
                 AiGatewayModelSpec("deepseek/deepseek-chat", "DeepSeek Chat (OpenRouter)", freeTier = false),
                 AiGatewayModelSpec("google/gemini-2.5-flash", "Gemini 2.5 Flash (OpenRouter)", freeTier = false)
+            ),
+            allowsCustomModelId = true
+        ),
+        AiGatewayProviderSpec(
+            id = "anthropic",
+            label = "Anthropic Claude (BYOK)",
+            protocol = "anthropic_messages",
+            defaultBaseUrl = "https://api.anthropic.com",
+            defaultModelId = "claude-sonnet-4-5",
+            models = listOf(
+                AiGatewayModelSpec("claude-sonnet-4-5", "Claude Sonnet 4.5", freeTier = false),
+                AiGatewayModelSpec("claude-haiku-4-5", "Claude Haiku 4.5", freeTier = false)
+            ),
+            allowsCustomModelId = true
+        ),
+        AiGatewayProviderSpec(
+            id = "groq",
+            label = "Groq (BYOK)",
+            protocol = "openai_compatible",
+            defaultBaseUrl = "https://api.groq.com/openai/v1",
+            defaultModelId = "llama-3.3-70b-versatile",
+            models = listOf(
+                AiGatewayModelSpec("llama-3.3-70b-versatile", "Llama 3.3 70B Versatile", freeTier = true)
+            ),
+            allowsCustomModelId = true
+        ),
+        AiGatewayProviderSpec(
+            id = "ollama_local",
+            label = "Ollama (localhost / emulator only)",
+            protocol = "openai_compatible",
+            defaultBaseUrl = "http://10.0.2.2:11434/v1",
+            defaultModelId = "llama3.1",
+            models = listOf(
+                AiGatewayModelSpec("llama3.1", "Llama 3.1 (local)", freeTier = true)
             ),
             allowsCustomModelId = true
         )
