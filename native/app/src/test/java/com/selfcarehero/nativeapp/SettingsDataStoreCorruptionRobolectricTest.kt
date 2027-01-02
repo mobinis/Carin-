@@ -163,9 +163,9 @@ class SettingsDataStoreCorruptionRobolectricTest {
             db.sanctuaryDao().getPrimaryVaultSync()
         )
 
-        val snapshot = repo.settingsStore.getSnapshot()
-        assertTrue(snapshot.isCorrupt)
-        assertTrue(snapshot.pinLockEnabled)
+        val finalSnapshot = repo.settingsStore.getSnapshot()
+        assertTrue(finalSnapshot.isCorrupt)
+        assertTrue(finalSnapshot.pinLockEnabled)
         assertArrayEquals(
             "Corrupt settings bytes must be preserved untouched",
             corruptBytes,
