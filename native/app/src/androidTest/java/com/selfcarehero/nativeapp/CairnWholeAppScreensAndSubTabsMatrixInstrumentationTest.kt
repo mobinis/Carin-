@@ -302,7 +302,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     @Test
-    fun insightsDeepAnalyticsHorizonsAndSubTabsCycleCleanly() {
+    fun insightsDeepAnalyticsHorizonsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
         ).use {
@@ -311,6 +311,17 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("7D", "14D", "30D", "90D").forEach { horizon ->
                 CairnUiTestDriver.requireClickTab(composeRule, horizon)
             }
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun insightsDeepAnalyticsSubTabsCycleCleanly() {
+        ActivityScenario.launch<MainActivity>(
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
+        ).use {
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
+            CairnUiTestDriver.requireClickTab(composeRule, "Deep Analytics")
             listOf("All Insights", "Wellness & Fuel", "Habits & Mood", "Targets & Growth").forEach { sub ->
                 CairnUiTestDriver.requireClickTab(composeRule, sub)
             }
