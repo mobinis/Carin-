@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
@@ -215,7 +216,7 @@ android {
                 // run 53319376472 hung in testDebugUnitTest for ~26 minutes).
                 // Normal suite time is ~4-6 minutes; 15 minutes is a hang
                 // detector, not a performance budget raise.
-                it.timeout.set(java.time.Duration.ofMinutes(15))
+                it.timeout.set(Duration.ofMinutes(15))
                 it.testLogging {
                     events("started", "passed", "failed", "skipped")
                     showExceptions = true
