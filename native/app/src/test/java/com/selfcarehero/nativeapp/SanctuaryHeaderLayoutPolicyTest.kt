@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.ui.components.resolveSanctuaryHeaderLayoutPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
