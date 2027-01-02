@@ -180,6 +180,7 @@ class EnglishPracticeStudioUiAndNavigationRobolectricTest {
         // Switch to Dialogues tab and verify multi-turn scenario works
         clickStudioTab(vm, label = "Dialogues", expectedMode = "scenarios")
         composeTestRule.waitForIdle()
+        scrollNodeIntoView("Choose how you respond:")
         composeTestRule.onAllNodesWithText("Choose how you respond:", substring = true)
             .onFirst()
             .assertIsDisplayed()
