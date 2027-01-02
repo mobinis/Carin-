@@ -84,7 +84,7 @@ class SettingsDataStoreCorruptionRobolectricTest {
     }
 
     @Test
-    fun corruptSettingsSnapshotFailsClosedAndRefusesSeeding() = runBlocking {
+    fun corruptSettingsFailClosedAndBlockSeedPersistAndImport() = runBlocking {
         val snapshot = repo.settingsStore.getSnapshot()
         assertTrue("Corrupt settings must be reported as corrupt", snapshot.isCorrupt)
         assertTrue(
@@ -120,10 +120,7 @@ class SettingsDataStoreCorruptionRobolectricTest {
             corruptBytes,
             settingsFile.readBytes()
         )
-    }
 
-    @Test
-    fun corruptSettingsBlockPersistAndNoSafeguardImportWithoutTouchingVaultOrFile() = runBlocking {
         // A genuinely valid import preview, so the only reason to block the
         // commit is the corrupt settings file.
         val importState = CairnTestFixtures.freshState().copy(coins = 4242)
