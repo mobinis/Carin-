@@ -32,6 +32,9 @@ runs:
       with:
         path: ~/.android-sdk
         key: ${{ runner.os }}-android-sdk-${{ inputs.compile-sdk }}-${{ inputs.build-tools }}-cmdline-11076708
+        restore-keys: |
+          ${{ runner.os }}-android-sdk-${{ inputs.compile-sdk }}-
+          ${{ runner.os }}-android-sdk-
 
     - name: Configure Android SDK ${{ inputs.compile-sdk }} (deterministic Google cmdline-tools)
       shell: bash
@@ -71,7 +74,11 @@ runs:
       if: ${{ inputs.enable-gradle-cache == 'true' }}
       uses: gradle/actions/setup-gradle@v6
       with:
-        cache-cleanup: on-success
+        # Only main writes the Gradle cache; PR/dispatch runs read the warmed cache
+        # instead of racing immutable cache saves. Cleanup always (not only on
+        # success) so a failed/cancelled run still leaves a usable cache behind.
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+        cache-cleanup: always
 
     - name: Configure runner-aware Gradle, Kotlin & unit-test JVM memory caps
       shell: bash

@@ -282,7 +282,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     @Test
-    fun insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly() {
+    fun insightsAllSixTabsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
         ).use {
@@ -297,8 +297,16 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             ).forEach { tab ->
                 CairnUiTestDriver.requireClickTab(composeRule, tab)
             }
+            composeRule.waitForIdle()
+        }
+    }
 
-            // Deep Analytics horizon chips and focus sub-tabs
+    @Test
+    fun insightsDeepAnalyticsHorizonsAndSubTabsCycleCleanly() {
+        ActivityScenario.launch<MainActivity>(
+            CairnUiTestDriver.routeIntent(context, SanctuaryRoute.INSIGHTS.route)
+        ).use {
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
             CairnUiTestDriver.requireClickTab(composeRule, "Deep Analytics")
             listOf("7D", "14D", "30D", "90D").forEach { horizon ->
                 CairnUiTestDriver.requireClickTab(composeRule, horizon)

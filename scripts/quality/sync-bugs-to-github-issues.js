@@ -245,7 +245,12 @@ function mergeBugReports(reports) {
   const allClean = list.length > 0 && bugs.length === 0 &&
     list.every((r) => r.status === 'CLEAN') &&
     !((counts.blocked || 0) > 0 || (counts.not_run || 0) > 0 || (counts.inconclusive || 0) > 0);
-  return { status: allClean ? 'CLEAN' : 'FINDINGS', bugs, counts };
+  const hasInfraFailure = list.some((r) => r.status === 'BUILD_OR_INFRA_FAILED');
+  return {
+    status: allClean ? 'CLEAN' : (hasInfraFailure ? 'BUILD_OR_INFRA_FAILED' : 'FINDINGS'),
+    bugs,
+    counts,
+  };
 }
 
 async function syncBugsToGitHubIssues({

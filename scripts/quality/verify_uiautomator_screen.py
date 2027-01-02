@@ -405,6 +405,26 @@ def inspect_dump(
 
     if require_package and require_package not in packages:
         fg_owner = sorted(packages)[0] if packages else "unknown"
+        # SystemUI notification shade / Quick Settings left open by Monkey is
+        # harness foreground state, not a Cairn crash. Classify it as
+        # recoverable infra so the harness closes the shade, relaunches Cairn,
+        # and only hard-fails if Cairn still does not render afterwards.
+        shade_markers = ("internet", "bluetooth", "flashlight", "do not disturb", "battery")
+        if packages == {"com.android.systemui"} and sum(m in lower_blob for m in shade_markers) >= 2:
+            return _base_result(
+                ok=False,
+                status="SYSTEM_SHADE",
+                classification="SYSTEM_SHADE",
+                reason="SystemUI notification shade/Quick Settings in foreground (harness state after Monkey)",
+                is_cairn_defect=False,
+                is_infra_defect=True,
+                should_recover_infra=True,
+                owner_process="com.android.systemui",
+                node_count=len(nodes),
+                text_count=len(texts),
+                packages=sorted(packages),
+                sample_texts=texts[:12],
+            )
         return _base_result(
             ok=False,
             status="WRONG_PACKAGE",
@@ -575,6 +595,22 @@ def _run_self_test() -> int:
         res = inspect_dump(other_pkg, ["Settings"], require_package=CAIRN_PKG)
         assert res["ok"] is False and res["status"] == "WRONG_PACKAGE" and res["classification"] == "WRONG_PACKAGE", res
         assert res["is_cairn_defect"] is True and res["owner_process"] == "com.android.settings", res
+
+        # 8b. SystemUI shade left open by Monkey: recoverable infra, not Cairn
+        shade = d / "system_shade.xml"
+        shade.write_text(
+            '<hierarchy rotation="0">'
+            '<node package="com.android.systemui" text="Internet" content-desc="" />'
+            '<node package="com.android.systemui" text="Bluetooth" content-desc="" />'
+            '<node package="com.android.systemui" text="Flashlight" content-desc="" />'
+            '<node package="com.android.systemui" text="Battery charging, 100 percent." content-desc="" />'
+            '</hierarchy>',
+            encoding="utf-8",
+        )
+        res = inspect_dump(shade, ["Cairn"], require_package=CAIRN_PKG)
+        assert res["ok"] is False and res["classification"] == "SYSTEM_SHADE", res
+        assert res["is_cairn_defect"] is False and res["is_infra_defect"] is True, res
+        assert res["should_recover_infra"] is True and res["owner_process"] == "com.android.systemui", res
 
         # Additional guards: wrong destination, malformed XML, system UI ANR
         wrong_dest = d / "wrong_dest.xml"

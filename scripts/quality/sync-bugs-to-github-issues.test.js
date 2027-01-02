@@ -651,4 +651,8 @@ test('mergeBugReports gives one verdict per run (issue #1 streak reset)', () => 
   assert.equal(mergeBugReports([clean, clean]).status, 'CLEAN');
   assert.equal(mergeBugReports([clean, { status: 'CLEAN', bugs: [], counts: { blocked: 1 } }]).status, 'FINDINGS');
   assert.equal(mergeBugReports([]).status, 'FINDINGS');
+  assert.equal(
+    mergeBugReports([clean, { status: 'BUILD_OR_INFRA_FAILED', bugs: [], counts: { blocked: 1 } }]).status,
+    'BUILD_OR_INFRA_FAILED'
+  );
 });

@@ -58,8 +58,8 @@ def scan_kotlin_tests(root: Path) -> tuple[int, int, list[str]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate Cairn test counts and discovery parity.")
-    parser.add_argument("--min-unit-tests", type=int, default=1400, help="Minimum JVM @Test methods required")
-    parser.add_argument("--min-android-tests", type=int, default=88, help="Minimum androidTest @Test methods required")
+    parser.add_argument("--min-unit-tests", type=int, default=1460, help="Minimum JVM @Test methods required")
+    parser.add_argument("--min-android-tests", type=int, default=90, help="Minimum androidTest @Test methods required")
     args = parser.parse_args(argv)
 
     unit_files, unit_tests, unit_errors = scan_kotlin_tests(UNIT_DIR)

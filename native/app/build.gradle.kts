@@ -43,14 +43,11 @@ fun sanitizeBuildIdentityToken(raw: String?, fallback: String): String {
     return cleaned.ifEmpty { fallback }
 }
 val nativeBuildTimeUtc: String = sanitizeBuildIdentityToken(System.getenv("CAIRN_BUILD_TIME_UTC"), "deterministic")
-val nativeGitCommitSha: String = sanitizeBuildIdentityToken(
-    System.getenv("CAIRN_GIT_COMMIT_SHA")?.takeIf { it.isNotBlank() } ?: System.getenv("GITHUB_SHA"),
-    "local"
-)
-val nativeBuildRunId: String = sanitizeBuildIdentityToken(
-    System.getenv("CAIRN_BUILD_RUN_ID")?.takeIf { it.isNotBlank() } ?: System.getenv("GITHUB_RUN_ID"),
-    "local"
-)
+// Do not fall back to GITHUB_SHA/GITHUB_RUN_ID: unit-test/lint/compile jobs would
+// get a new BuildConfig identity every run and never hit the Gradle build cache.
+// APK-producing steps pass CAIRN_* explicitly (see workflows).
+val nativeGitCommitSha: String = sanitizeBuildIdentityToken(System.getenv("CAIRN_GIT_COMMIT_SHA"), "local")
+val nativeBuildRunId: String = sanitizeBuildIdentityToken(System.getenv("CAIRN_BUILD_RUN_ID"), "local")
 val nativeDebugMarker: String = sanitizeBuildIdentityToken(System.getenv("CAIRN_DEBUG_MARKER"), "")
 val nativeSourceHash: String = computeNativeSourceHash(rootDir)
 
@@ -213,7 +210,24 @@ android {
                     ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
                 it.maxHeapSize = configuredMaxHeap
                 it.maxParallelForks = configuredMaxForks
-                it.jvmArgs("-XX:+UseG1GC", "-XX:+UseStringDeduplication")
+                // Fail fast and attributably on a hung suite instead of burning
+                // the whole 30-minute CI job with no per-test evidence (main
+                // run 53319376472 hung in testDebugUnitTest for ~26 minutes).
+                // Normal suite time is ~4-6 minutes; 15 minutes is a hang
+                // detector, not a performance budget raise.
+                it.timeout.set(java.time.Duration.ofMinutes(15))
+                it.testLogging {
+                    events("started", "passed", "failed", "skipped")
+                    showExceptions = true
+                    showCauses = true
+                    showStackTraces = true
+                }
+                it.jvmArgs(
+                    "-XX:+UseG1GC",
+                    "-XX:+UseStringDeduplication",
+                    "-XX:+HeapDumpOnOutOfMemoryError",
+                    "-XX:HeapDumpPath=${layout.buildDirectory.get().asFile.absolutePath}/reports/unit-test-heapdump.hprof"
+                )
                 it.extensions.configure(JacocoTaskExtension::class.java) {
                     isIncludeNoLocationClasses = true
                     excludes = listOf("jdk.internal.*")
@@ -350,7 +364,7 @@ tasks.register("cairnQaReport") {
             "--junit-dir", junitDir.absolutePath,
             "--output-dir", outputDir.absolutePath,
             "--variant", "debug",
-            "--min-tests", "1400"
+            "--min-tests", "1460"
         )
         if (lintXml.exists()) {
             cmd.addAll(listOf("--lint-xml", lintXml.absolutePath))

@@ -9,8 +9,8 @@
 Prerequisites (static phase): `git`, Python 3, and Node.js 22 (only for the two QA tooling `.js` self-tests). Android runtime verification additionally needs JDK 17 + Android SDK 36 + (for emulator) KVM; those are provided by GitHub Actions CI, not by this container.
 
 ```bash
-git clone https://github.com/mobinis/Self-care-and-life-changing-v3.git
-cd Self-care-and-life-changing-v3
+git clone https://github.com/mobinis/Carin-.git
+cd Carin-
 bash scripts/quality/run-qa.sh --tier 1   # native static/syntax/inventory + QA self-tests
 ```
 

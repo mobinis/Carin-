@@ -343,6 +343,10 @@ close_system_shade() {
   sleep 0.4
   adb shell cmd statusbar collapse >/dev/null 2>&1 || true
   sleep 0.4
+  # HOME dismisses the shade on API 31 where BACK/collapse alone did not
+  # (dispatch run 53323861076 reproduced WRONG_PACKAGE on all profiles).
+  adb shell input keyevent 3 >/dev/null 2>&1 || true
+  sleep 0.6
 }
 
 attempt_infra_modal_recovery() {
@@ -474,7 +478,7 @@ except Exception:
       WRONG_DESTINATION)
         sleep 0.6
         ;;
-      WRONG_PACKAGE)
+      WRONG_PACKAGE|SYSTEM_SHADE)
         close_system_shade
         if [ -n "$hub_arg" ]; then
           adb shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$hub_arg" >/dev/null 2>&1 || true

@@ -106,6 +106,7 @@ jobs:
 
       - name: Run unit tests and generate JaCoCo coverage
         id: unit_tests
+        timeout-minutes: 20
         if: ${{ inputs.skip_tests != true }}
         shell: bash
         run: |
@@ -125,6 +126,7 @@ jobs:
 
       - name: Run Android Lint (debug)
         id: android_lint
+        timeout-minutes: 12
         if: ${{ inputs.skip_tests != true && (success() || steps.unit_tests.outcome == 'failure') }}
         shell: bash
         run: |
@@ -144,6 +146,7 @@ jobs:
 
       - name: Generate Cairn QA Report
         id: cairn_qa_verify
+        timeout-minutes: 5
         if: ${{ inputs.skip_tests != true && steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' }}
         shell: bash
         run: |
@@ -152,7 +155,12 @@ jobs:
 
       - name: Build Debug APK
         id: build_debug
+        timeout-minutes: 12
         if: ${{ success() || inputs.skip_tests == true }}
+        env:
+          CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
+          CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
+          CAIRN_BUILD_TIME_UTC: ${{ github.run_started_at }}
         shell: bash
         run: |
           set +e
@@ -249,8 +257,12 @@ jobs:
 
       - name: Build signed Release APK (if keystore secret is configured)
         id: release_apk
+        timeout-minutes: 15
         if: ${{ inputs.skip_tests != true && steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' && steps.cairn_qa_verify.outcome == 'success' && steps.package_apk.outcome == 'success' }}
         env:
+          CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
+          CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
+          CAIRN_BUILD_TIME_UTC: ${{ github.run_started_at }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -370,7 +382,7 @@ jobs:
           fi
 
       - name: Upload build logs and failure reports
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: Cairn-Failure-Reports
@@ -411,6 +423,7 @@ jobs:
           python3 scripts/check_kotlin_syntax.py app/src
 
       - name: Compile androidTest Kotlin separately from app APK
+        timeout-minutes: 15
         shell: bash
         run: |
           set +e
@@ -429,7 +442,7 @@ jobs:
           echo "Instrumentation test compilation verified cleanly (:app:compileDebugAndroidTestKotlin)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload androidTest compile failure log
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: Cairn-AndroidTest-Compile-Failure

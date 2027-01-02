@@ -6,13 +6,13 @@
 
 ## 1. Prerequisites
 
-- Network access to clone `https://github.com/mobinis/Self-care-and-life-changing-v3.git`.
+- Network access to clone `https://github.com/mobinis/Carin-.git`.
 - `git`, `bash`, Python 3 (for `scripts/quality/run-qa.sh`), Node/Bun for web checks (until preview removal).
 
 ## 2. Clean Clone
 
 ```bash
-git clone https://github.com/mobinis/Self-care-and-life-changing-v3.git /tmp/cairn-acceptance
+git clone https://github.com/mobinis/Carin-.git /tmp/cairn-acceptance
 cd /tmp/cairn-acceptance
 git status --porcelain   # must be empty
 ```
