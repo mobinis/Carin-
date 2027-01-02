@@ -85,7 +85,7 @@ class PersistenceAndProcessDeathRecoveryRobolectricTest {
         awaitLoaded(vm)
 
         vm.selectGrowthHub(GrowthHub.LIFE_ATLAS)
-        vm.selectLabTab("skills")
+        vm.selectLabTab("analytics")
         vm.selectBecomingPathway("deep_focus")
         vm.selectRemindersSubTab("multiday")
         vm.toggleDarkMode()
@@ -133,7 +133,7 @@ class PersistenceAndProcessDeathRecoveryRobolectricTest {
         awaitLoaded(recreated)
 
         assertEquals(GrowthHub.LIFE_ATLAS, recreated.selectedGrowthHub.value)
-        assertEquals("skills", recreated.selectedLabTab.value)
+        assertEquals("analytics", recreated.selectedLabTab.value)
         assertEquals("deep_focus", recreated.selectedBecomingPathwayId.value)
         assertEquals("multiday", recreated.selectedRemindersSubTab.value)
         assertEquals(expectedDarkMode, recreated.appState.value.isDarkMode)

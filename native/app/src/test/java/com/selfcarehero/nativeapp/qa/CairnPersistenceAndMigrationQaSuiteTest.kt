@@ -861,7 +861,10 @@ class CairnPersistenceAndMigrationQaSuiteTest {
     /** CAIRN-DB-071 */
     @Test
     fun cairnDb071_learnedItemsProjectionTablePopulatedOnPersistFullState() = runBlocking {
+        // Seed explicitly: current-version persist no longer fabricates learned items
+        // (SEED-RESURRECT-01), so the projection is proven with real input data.
         val st = SeedDataFactory.createInitialState(fixedClock)
+            .copy(learnedItems = SeedDataFactory.initialLearnedItems(fixedClock))
         repo.persistFullState(st, nowMs = nowMs)
         assertTrue(db.sanctuaryDao().getLearnedItemsSync().isNotEmpty())
     }
