@@ -481,7 +481,7 @@ class TimeBlockLifecycleParityTest {
         val blockCardHeader = rwSrc.substringAfter("private fun HierarchicalTimelineBlockCard(").substringBefore("CanonicalStatePill(derived = derived)")
         assertTrue(blockCardHeader.contains("CairnStatusWarn"))
         assertFalse(blockCardHeader.contains("CairnTimeAlertRed"))
-        assertFalse(uhSrc.contains("CairnTimeAlertRed"))
+        assertFalse(almanacViews.contains("CairnTimeAlertRed"))
     }
 
     @Test
@@ -674,6 +674,7 @@ class TimeBlockLifecycleParityTest {
         val (_, added2) = TimeBlockLifecycleEngine.copyDayPlan(copiedOnce, today, nextDay, nowMs = 1700000002000L)
         assertEquals(0, added2)
 
+        val screenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt").readText()
         assertFalse(screenSrc.contains("GOOGLE-STYLE HOURLY GRID"))
     }
 }
