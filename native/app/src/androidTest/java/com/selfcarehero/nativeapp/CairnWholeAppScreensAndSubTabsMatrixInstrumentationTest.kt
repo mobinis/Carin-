@@ -240,7 +240,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     @Test
-    fun growthLibraryAllSixSubTabsAndBodyAllSixSubTabsCycleCleanly() {
+    fun growthLibraryAllSixSubTabsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.GROWTH.route, GrowthHub.LIBRARY.id)
         ).use {
@@ -250,7 +250,10 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             }
             composeRule.waitForIdle()
         }
+    }
 
+    @Test
+    fun growthBodyAllSixSubTabsCycleCleanly() {
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.GROWTH.route, GrowthHub.BODY.id)
         ).use {

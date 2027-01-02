@@ -75,10 +75,15 @@ class CrossSpaceLinksInstrumentationTest {
                     appState = appState,
                     modules = modules,
                     onListEdges = { kind, id ->
-                        withContext(Dispatchers.IO) { store.edgesForEndpoint(kind, id) }
+                        val edges = withContext(Dispatchers.IO) { store.edgesForEndpoint(kind, id) }
+                        // Resume on Main before the panel writes Compose state:
+                        // under the compose test frame clock the IO continuation
+                        // can otherwise recompose on a DefaultDispatcher worker
+                        // and trip CalledFromWrongThreadException (API 35).
+                        withContext(Dispatchers.Main) { edges }
                     },
                     onAddEdge = { sourceKind, sourceId, targetKind, targetId, note ->
-                        withContext(Dispatchers.IO) {
+                        val saved = withContext(Dispatchers.IO) {
                             store.addEdge(
                                 sourceKind = sourceKind,
                                 sourceId = sourceId,
@@ -87,6 +92,7 @@ class CrossSpaceLinksInstrumentationTest {
                                 note = note
                             ).isSuccess
                         }
+                        withContext(Dispatchers.Main) { saved }
                     },
                     onRemoveEdge = { edgeId ->
                         // Mirror the production VM helper: disk writes happen
