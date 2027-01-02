@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
+import com.selfcarehero.nativeapp.data.SettingsDataStore
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
@@ -37,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
 
 /**
  * Regression coverage for the Data Safeguards "Data Hygiene" factory-purge gate:
@@ -64,6 +66,7 @@ class DataSafeguardsPinGateRobolectricTest {
 
     @After
     fun tearDown() {
+        runCatching { runBlocking { SettingsDataStore(app).resetPinAttempts() } }
         CairnTestFixtures.resetRobolectricAppStorage(app)
     }
 
