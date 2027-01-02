@@ -503,7 +503,7 @@ class AuditFixRegressionTest {
             cancelled, "del1", MoneyTxStatus.RECEIVED, null, "2027-01-04", 3000L
         )
         assertEquals(2, relogged.transactions.size)
-        assertTrue(reloggedFee?.id?.contains("_r3000") == true)
+        assertEquals("mtx_del_del1_received", reloggedFee?.id)
     }
 
     @Test
