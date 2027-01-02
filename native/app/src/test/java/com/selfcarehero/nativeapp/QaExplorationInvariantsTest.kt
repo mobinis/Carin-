@@ -17,6 +17,8 @@ class QaExplorationInvariantsTest {
     @Test
     fun deviceMatrixMatchesRealGradleSdkAndCoversRequiredViewports() {
         assertEquals("io.github.mobinis.cairn", QaExplorationInvariants.APP_ID)
+        assertEquals(BuildConfig.VERSION_NAME, QaExplorationInvariants.VERSION_NAME)
+        assertEquals(BuildConfig.VERSION_CODE, QaExplorationInvariants.VERSION_CODE)
         assertEquals(26, QaExplorationInvariants.MIN_SDK)
         assertEquals(36, QaExplorationInvariants.TARGET_SDK)
         assertTrue(QaExplorationInvariants.CI_API_LEVELS.contains(QaExplorationInvariants.MIN_SDK))
