@@ -316,10 +316,20 @@ object BackupEngine {
 
     fun collectExtensionBundle(
         files: Map<String, ByteArray>,
-        maxBytes: Long = MAX_EXTENSION_EXPORT_BYTES
+        maxBytes: Long = MAX_EXTENSION_EXPORT_BYTES,
+        complete: Boolean = true
     ): ExportedExtensionBundle {
-        if (files.isEmpty()) return ExportedExtensionBundle(included = false)
         require(maxBytes > 0L) { "Extension backup limit must be positive." }
+        if (!complete) {
+            // A partial bundle must never masquerade as a complete snapshot:
+            // restoring it would erase files the export silently skipped.
+            return ExportedExtensionBundle(
+                files = emptyMap(),
+                included = false,
+                warning = "Extension data exceeded the backup limit or could not be read completely and was not included. Export extensions separately before restore."
+            )
+        }
+        if (files.isEmpty()) return ExportedExtensionBundle(included = false)
         val total = files.values.sumOf { it.size.toLong() }
         if (total > maxBytes) {
             return ExportedExtensionBundle(
@@ -344,13 +354,33 @@ object BackupEngine {
             "Review installed extensions before enabling."
     }
 
+    /**
+     * Decodes an extension bundle all-or-nothing. Invalid paths, duplicate
+     * paths, invalid base64, or an over-limit payload throw instead of being
+     * silently dropped, so a restore can never report success for a subset.
+     */
     fun decodeExtensionBundle(bundle: ExportedExtensionBundle?): Map<String, ByteArray> {
         if (bundle == null || !bundle.included || bundle.files.isEmpty()) return emptyMap()
-        return bundle.files.mapNotNull { (path, b64) ->
+        val out = linkedMapOf<String, ByteArray>()
+        var totalBytes = 0L
+        for ((path, b64) in bundle.files) {
             val clean = path.replace('\\', '/').trim().trimStart('/')
-            if (clean.isBlank() || clean.contains("..")) return@mapNotNull null
-            runCatching { clean to java.util.Base64.getDecoder().decode(b64) }.getOrNull()
-        }.toMap()
+            require(clean.isNotBlank() && !clean.contains("..") && !clean.contains('\u0000')) {
+                "Invalid extension path in bundle: $path"
+            }
+            require(!out.containsKey(clean)) { "Duplicate extension path in bundle: $clean" }
+            val bytes = try {
+                java.util.Base64.getDecoder().decode(b64)
+            } catch (err: IllegalArgumentException) {
+                throw IllegalArgumentException("Invalid base64 for extension file: $clean", err)
+            }
+            totalBytes += bytes.size.toLong()
+            require(totalBytes <= MAX_EXTENSION_EXPORT_BYTES) {
+                "Extension bundle exceeds the ${MAX_EXTENSION_EXPORT_BYTES / (1024 * 1024)} MB safety limit."
+            }
+            out[clean] = bytes
+        }
+        return out
     }
 
     fun createExportPayload(

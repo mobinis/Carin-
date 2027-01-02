@@ -93,6 +93,9 @@ RUNNER_ARGS=(
 if [ -n "$SHUFFLE_SEED" ]; then
   RUNNER_ARGS+=(--shuffle-seed "$SHUFFLE_SEED")
 fi
+if [ "${CAIRN_ISOLATE_METHODS:-}" = "1" ]; then
+  RUNNER_ARGS+=(--isolate-methods)
+fi
 
 python3 "$SCRIPT_DIR/run-android-instrumentation-fast.py" "${RUNNER_ARGS[@]}"
 INSTR_RC=$?

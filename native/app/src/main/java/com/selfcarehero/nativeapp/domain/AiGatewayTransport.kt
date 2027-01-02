@@ -60,6 +60,11 @@ object AiGatewayTransport {
         return "$cleanBase/v1beta/models/$modelId:generateContent"
     }
 
+    fun buildAnthropicUrl(baseUrl: String): String {
+        val cleanBase = baseUrl.trim().trimEnd('/')
+        return if (cleanBase.endsWith("/v1/messages")) cleanBase else "$cleanBase/v1/messages"
+    }
+
     fun buildOpenAiCompatibleUrl(baseUrl: String): String {
         val cleanBase = baseUrl.trim().trimEnd('/')
         return if (cleanBase.endsWith("/chat/completions")) cleanBase else "$cleanBase/chat/completions"
@@ -117,17 +122,52 @@ object AiGatewayTransport {
         return SafeJsonSupport.json.encodeToString(payload)
     }
 
-    fun buildOpenAiCompatiblePayload(modelId: String, systemPrompt: String, userPrompt: String): String {
+    fun buildOpenAiCompatiblePayload(
+        modelId: String,
+        systemPrompt: String,
+        userPrompt: String,
+        includeJsonResponseFormat: Boolean = true
+    ): String {
         val payload = buildJsonObject {
             put("model", modelId)
             put("temperature", 0.3)
-            put("response_format", buildJsonObject { put("type", "json_object") })
+            if (includeJsonResponseFormat) {
+                put("response_format", buildJsonObject { put("type", "json_object") })
+            }
             put("messages", buildJsonArray {
                 add(buildJsonObject { put("role", "system"); put("content", systemPrompt) })
                 add(buildJsonObject { put("role", "user"); put("content", userPrompt) })
             })
         }
         return SafeJsonSupport.json.encodeToString(payload)
+    }
+
+    fun buildAnthropicPayload(modelId: String, systemPrompt: String, userPrompt: String): String {
+        val payload = buildJsonObject {
+            put("model", modelId)
+            put("max_tokens", 1024)
+            put("temperature", 0.3)
+            put("system", systemPrompt + "\nRespond with a single JSON object only.")
+            put("messages", buildJsonArray {
+                add(buildJsonObject { put("role", "user"); put("content", userPrompt) })
+            })
+        }
+        return SafeJsonSupport.json.encodeToString(payload)
+    }
+
+    internal fun parseAnthropicReply(rawJson: String): String {
+        if (SafeJsonSupport.exceedsJsonNestingDepth(rawJson)) {
+            throw IOException("Provider response exceeded safe JSON nesting depth.")
+        }
+        val root = SafeJsonSupport.json.parseToJsonElement(rawJson) as? JsonObject
+            ?: throw IOException("Provider response was not a JSON object.")
+        val blocks = root["content"] as? JsonArray
+            ?: throw IOException("Provider returned no content blocks.")
+        return blocks.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            if ((obj["type"] as? JsonPrimitive)?.contentOrNull != "text") return@mapNotNull null
+            (obj["text"] as? JsonPrimitive)?.contentOrNull
+        }.joinToString("\n").trim()
     }
 
     internal fun parseGeminiReply(rawJson: String): String {
@@ -187,34 +227,46 @@ object AiGatewayTransport {
         }
 
         val isGemini = request.protocol == "google_gemini"
-        val urlStr = if (isGemini) {
-            buildGeminiUrl(request.baseUrl, request.modelId)
-        } else {
-            buildOpenAiCompatibleUrl(request.baseUrl)
+        val isAnthropic = request.protocol == "anthropic_messages"
+        val urlStr = when {
+            isGemini -> buildGeminiUrl(request.baseUrl, request.modelId)
+            isAnthropic -> buildAnthropicUrl(request.baseUrl)
+            else -> buildOpenAiCompatibleUrl(request.baseUrl)
         }
-        if (!SensitiveDataSanitizer.isSafeGatewayBaseUrl(urlStr.substringBefore(if (isGemini) "/v1beta/" else "/chat/completions"))) {
+        if (!SensitiveDataSanitizer.isSafeGatewayBaseUrl(request.baseUrl)) {
             return fail(AiGatewayErrorCategory.UNSAFE_URL, "Provider URL rejected by safety check.")
         }
         if (!SensitiveDataSanitizer.isSafeGatewayBaseUrl(request.baseUrl)) {
             return fail(AiGatewayErrorCategory.UNSAFE_URL, "Base URL rejected by safety check.")
         }
-        val headers = if (isGemini) {
-            mapOf(
-                "Content-Type" to "application/json; charset=utf-8",
-                "Accept" to "application/json",
-                "x-goog-api-key" to request.credential
-            )
-        } else {
-            mapOf(
-                "Content-Type" to "application/json; charset=utf-8",
-                "Accept" to "application/json",
-                "Authorization" to "Bearer ${request.credential}"
-            )
+        // No-key local providers never receive a credential header, even if a
+        // legacy config still carries one.
+        val sendCredential = request.credential.isNotBlank() && request.providerId != "ollama_local"
+        val headers = buildMap {
+            put("Content-Type", "application/json; charset=utf-8")
+            put("Accept", "application/json")
+            if (sendCredential) {
+                when {
+                    isGemini -> put("x-goog-api-key", request.credential)
+                    isAnthropic -> {
+                        put("x-api-key", request.credential)
+                        put("anthropic-version", "2023-06-01")
+                    }
+                    else -> put("Authorization", "Bearer ${request.credential}")
+                }
+            } else if (isAnthropic) {
+                put("anthropic-version", "2023-06-01")
+            }
         }
-        val bodyJson = if (isGemini) {
-            buildGeminiPayload(request.systemPrompt, request.userPrompt)
-        } else {
-            buildOpenAiCompatiblePayload(request.modelId, request.systemPrompt, request.userPrompt)
+        val bodyJson = when {
+            isGemini -> buildGeminiPayload(request.systemPrompt, request.userPrompt)
+            isAnthropic -> buildAnthropicPayload(request.modelId, request.systemPrompt, request.userPrompt)
+            else -> buildOpenAiCompatiblePayload(
+                request.modelId,
+                request.systemPrompt,
+                request.userPrompt,
+                includeJsonResponseFormat = request.providerId != "ollama_local"
+            )
         }
         if (bodyJson.toByteArray(StandardCharsets.UTF_8).size > MAX_PROMPT_BYTES) {
             return fail(AiGatewayErrorCategory.RESPONSE_TOO_LARGE, "Prompt package exceeds the ${MAX_PROMPT_BYTES / 1024}KB safety limit.")
@@ -231,6 +283,20 @@ object AiGatewayTransport {
                 doInput = true
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
+            // Blocking HttpURLConnection I/O cannot be interrupted by coroutine
+            // cancellation or flag polling, so a watcher disconnects the live
+            // connection as soon as the user cancels.
+            val finished = AtomicBoolean(false)
+            val watcher = Thread {
+                while (!finished.get()) {
+                    if (cancelFlag.get()) {
+                        runCatching { conn.disconnect() }
+                        break
+                    }
+                    java.util.concurrent.locks.LockSupport.parkNanos(50_000_000L)
+                    if (Thread.currentThread().isInterrupted) break
+                }
+            }.apply { isDaemon = true; name = "cairn-ai-cancel-watcher"; start() }
             try {
                 if (cancelFlag.get()) {
                     return fail(AiGatewayErrorCategory.CANCELLED, "Request cancelled before sending.")
@@ -246,14 +312,22 @@ object AiGatewayTransport {
                 val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
                 val responseBody = readStreamBounded(stream, MAX_RESPONSE_BYTES)
                 if (code in 200..299) {
-                    val replyText = if (isGemini) parseGeminiReply(responseBody) else parseOpenAiReply(responseBody)
+                    val replyText = when {
+                        isGemini -> parseGeminiReply(responseBody)
+                        isAnthropic -> parseAnthropicReply(responseBody)
+                        else -> parseOpenAiReply(responseBody)
+                    }
                     if (replyText.isBlank()) {
                         fail(AiGatewayErrorCategory.PROVIDER_ERROR, "Provider returned an empty reply.")
                     } else {
                         AiGatewayTransportResult.Success(
                             replyText = replyText,
                             latencyMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(0L),
-                            protocolUsed = if (isGemini) "google_gemini_rest" else "openai_compatible",
+                            protocolUsed = when {
+                                isGemini -> "google_gemini_rest"
+                                isAnthropic -> "anthropic_messages"
+                                else -> "openai_compatible"
+                            },
                             modelUsed = request.modelId
                         )
                     }
@@ -268,6 +342,8 @@ object AiGatewayTransport {
                     }
                 }
             } finally {
+                finished.set(true)
+                watcher.interrupt()
                 conn.disconnect()
             }
         } catch (err: SocketTimeoutException) {

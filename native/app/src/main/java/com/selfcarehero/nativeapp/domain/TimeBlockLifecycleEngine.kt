@@ -378,12 +378,17 @@ object TimeBlockLifecycleEngine {
             else -> 0
         }
         val unwrappedEnd = if (hasTimelinePlacement) {
-            if (parsedEndRaw <= startMinute && (hasExactSlot || !task.windowEnd.isNullOrBlank())) {
-                // Midnight-crossing block or window (e.g., 23:30 to 00:30)
-                parsedEndRaw + 1440
-            } else {
-                max(startMinute + 5, parsedEndRaw)
+            val raw = when {
+                parsedEndRaw == startMinute && (hasExactSlot || !task.windowEnd.isNullOrBlank()) ->
+                    // Equal start/end is a typo, not a 24h block: use the estimate.
+                    startMinute + durationMinutes
+                parsedEndRaw < startMinute && (hasExactSlot || !task.windowEnd.isNullOrBlank()) ->
+                    // Midnight-crossing block or window (e.g., 23:30 to 00:30)
+                    parsedEndRaw + 1440
+                else -> max(startMinute + 5, parsedEndRaw)
             }
+            // No derived window may exceed the 480m duration sanity bound.
+            min(raw, startMinute + 480)
         } else 0
 
         val endTimeLabel = when {
@@ -524,9 +529,19 @@ object TimeBlockLifecycleEngine {
             )
         }
 
-        val isInTimeWindow = !hasFlexWindow && isToday && nowMinutes in startMinute until unwrappedEnd
+        // Absolute-time comparison: a block dated yesterday that unwraps past
+        // midnight is still running at 00:15 today (now = 1440 + 15 relative
+        // to the block date), not MISSED.
+        val dayOffset = when {
+            isToday -> 0
+            blockDate == DateTimeUtils.addDays(todayStr, -1) -> 1440
+            blockDate == DateTimeUtils.addDays(todayStr, 1) -> -1440
+            else -> if (isPastDay) 2880 else -2880
+        }
+        val relativeNow = nowMinutes + dayOffset
+        val isInTimeWindow = !hasFlexWindow && relativeNow in startMinute until unwrappedEnd
         val isExplicitlyActive = task.status == "inProgress" && !isPaused
-        val isPastScheduledEnd = (isToday && nowMinutes >= unwrappedEnd) || isPastDay
+        val isPastScheduledEnd = relativeNow >= unwrappedEnd
 
         if (isExplicitlyActive || (isInTimeWindow && !isPaused)) {
             val activeLabel = when {
@@ -549,7 +564,7 @@ object TimeBlockLifecycleEngine {
             )
         }
 
-        if (isPastScheduledEnd && !hasFlexWindow) {
+        if (isPastScheduledEnd) {
             return DerivedBlockStateInfo(
                 canonicalState = CanonicalBlockState.MISSED,
                 isPaused = isPaused,
@@ -573,7 +588,7 @@ object TimeBlockLifecycleEngine {
             )
         }
 
-        val isReadyNow = isToday && !hasFlexWindow && !isPaused && (startMinute - nowMinutes) in 0..15
+        val isReadyNow = !hasFlexWindow && !isPaused && (startMinute - relativeNow) in 0..15
         return DerivedBlockStateInfo(
             canonicalState = CanonicalBlockState.SCHEDULED,
             isPaused = isPaused,

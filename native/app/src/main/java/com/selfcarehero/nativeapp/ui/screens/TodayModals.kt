@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,23 +67,29 @@ fun TodayQuickAddDialog(
     onSaveCapture: (text: String) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var mode by remember { mutableIntStateOf(3) } // 0=Practice, 1=Task, 2=Horizon, 3=Inbox Capture
-    var name by remember { mutableStateOf("") }
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var emoji by remember { mutableStateOf("🌿") }
-    var anchor by remember { mutableStateOf("") }
-    var essential by remember { mutableStateOf(false) }
-    var cue by remember { mutableStateOf("") }
+    var mode by rememberSaveable { mutableIntStateOf(3) } // 0=Practice, 1=Task, 2=Horizon, 3=Inbox Capture
+    var name by rememberSaveable { mutableStateOf("") }
+    var nameError by rememberSaveable { mutableStateOf<String?>(null) }
+    var emoji by rememberSaveable { mutableStateOf("🌿") }
+    var anchor by rememberSaveable { mutableStateOf("") }
+    var essential by rememberSaveable { mutableStateOf(false) }
+    var cue by rememberSaveable { mutableStateOf("") }
 
-    var duration by remember { mutableIntStateOf(30) }
+    var duration by rememberSaveable { mutableIntStateOf(30) }
 
-    var startDate by remember { mutableStateOf(today) }
-    var isRange by remember { mutableStateOf(false) }
-    var endDate by remember { mutableStateOf(today) }
-    var startTime by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
+    var startDate by rememberSaveable { mutableStateOf(today) }
+    var isRange by rememberSaveable { mutableStateOf(false) }
+    var endDate by rememberSaveable { mutableStateOf(today) }
+    var startTime by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnClickOutside = name.isBlank(),
+            dismissOnBackPress = name.isBlank()
+        )
+    ) {
         Surface(
             shape = RoundedCornerShape(style.cardCorner),
             color = style.surfaceRaised,
@@ -220,7 +227,7 @@ fun TodayQuickAddDialog(
                         }
                     }
 
-                    else -> {
+                    2 -> {
                         OutlinedTextField(
                             value = startDate,
                             onValueChange = { startDate = it },
@@ -319,9 +326,9 @@ fun FrictionLogDialog(
     onSave: (reason: String, adjustment: String) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var reason by remember { mutableStateOf("Energy dip") }
-    var customReason by remember { mutableStateOf("") }
-    var adjustment by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("Energy dip") }
+    var customReason by rememberSaveable { mutableStateOf("") }
+    var adjustment by rememberSaveable { mutableStateOf("") }
     val presetReasons = listOf("Energy dip", "Scope too large", "External interruption", "Unclear first step")
 
     Dialog(onDismissRequest = onDismiss) {
@@ -422,13 +429,13 @@ fun HorizonPlanDialog(
     ) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var title by remember { mutableStateOf(initialPlan?.title ?: "") }
-    var titleError by remember { mutableStateOf<String?>(null) }
-    var startDate by remember { mutableStateOf(initialPlan?.startDate ?: defaultDate) }
-    var isRange by remember { mutableStateOf(initialPlan?.isRange == true) }
-    var endDate by remember { mutableStateOf(initialPlan?.endDate ?: defaultDate) }
-    var startTime by remember { mutableStateOf(initialPlan?.startTime ?: "") }
-    var location by remember { mutableStateOf(initialPlan?.location ?: "") }
+    var title by rememberSaveable { mutableStateOf(initialPlan?.title ?: "") }
+    var titleError by rememberSaveable { mutableStateOf<String?>(null) }
+    var startDate by rememberSaveable { mutableStateOf(initialPlan?.startDate ?: defaultDate) }
+    var isRange by rememberSaveable { mutableStateOf(initialPlan?.isRange == true) }
+    var endDate by rememberSaveable { mutableStateOf(initialPlan?.endDate ?: defaultDate) }
+    var startTime by rememberSaveable { mutableStateOf(initialPlan?.startTime ?: "") }
+    var location by rememberSaveable { mutableStateOf(initialPlan?.location ?: "") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -546,10 +553,10 @@ fun BreathPacerDialog(
     onDismiss: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var pattern by remember { mutableStateOf("Cyclic Sighing") }
-    var running by remember { mutableStateOf(true) }
-    var phase by remember { mutableStateOf("Inhale deeply") }
-    var secondsRemaining by remember { mutableIntStateOf(4) }
+    var pattern by rememberSaveable { mutableStateOf("Cyclic Sighing") }
+    var running by rememberSaveable { mutableStateOf(true) }
+    var phase by rememberSaveable { mutableStateOf("Inhale deeply") }
+    var secondsRemaining by rememberSaveable { mutableIntStateOf(4) }
 
     LaunchedEffect(running, pattern) {
         if (!running) return@LaunchedEffect
@@ -661,7 +668,7 @@ fun RoutinePlayerDialog(
     onComplete: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var stepIndex by remember { mutableIntStateOf(0) }
+    var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val step = routine.steps.getOrNull(stepIndex)
     var remaining by remember(stepIndex) { mutableIntStateOf(step?.durationSeconds ?: 30) }
 

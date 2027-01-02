@@ -248,7 +248,11 @@ fun TodayScreen(
     var showQuickAddModal by rememberSaveable { mutableStateOf(false) }
     var frictionTarget by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
     var showHorizonModal by rememberSaveable { mutableStateOf(false) }
-    var editingHorizonPlan by remember { mutableStateOf<FutureHorizonPlan?>(null) }
+    // The editing target must share the draft fields' saved-state lifetime:
+    // rememberSaveable fields + in-memory target turned rotation into a duplicate.
+    var editingHorizonPlanId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingHorizonPlan = appState.futureHorizonPlans.orEmpty()
+        .firstOrNull { it.id == editingHorizonPlanId }
     var activeRoutine by remember { mutableStateOf<RoutineFlow?>(null) }
     var confirmDeleteHorizonId by remember { mutableStateOf<String?>(null) }
     var showOemGuide by rememberSaveable { mutableStateOf(false) }
@@ -3207,7 +3211,7 @@ fun TodayScreen(
                                 )
                                 CairnSecondaryButton(
                                     onClick = {
-                                        editingHorizonPlan = null
+                                        editingHorizonPlanId = null
                                         showHorizonModal = true
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -3267,7 +3271,7 @@ fun TodayScreen(
                                                         .size(48.dp)
                                                         .clip(RoundedCornerShape(style.smallCorner))
                                                         .clickable {
-                                                            editingHorizonPlan = plan
+                                                            editingHorizonPlanId = plan.id
                                                             showHorizonModal = true
                                                         },
                                                     contentAlignment = Alignment.Center
@@ -3637,12 +3641,20 @@ fun TodayScreen(
             defaultDate = today,
             onDismiss = {
                 showHorizonModal = false
-                editingHorizonPlan = null
+                editingHorizonPlanId = null
             },
             onSave = { title, startDate, isRange, endDate, startTime, loc, id ->
                 val now = System.currentTimeMillis()
-                val existing = editingHorizonPlan
-                val plan = if (id != null && existing != null) {
+                val existing = id?.let { targetId ->
+                    appState.futureHorizonPlans.orEmpty().firstOrNull { it.id == targetId }
+                }
+                if (id != null && existing == null) {
+                    viewModel.showToast("That plan no longer exists; nothing was saved.")
+                    showHorizonModal = false
+                    editingHorizonPlanId = null
+                    return@HorizonPlanDialog
+                }
+                val plan = if (existing != null) {
                     existing.copy(
                         title = title,
                         startDate = startDate,
@@ -3667,7 +3679,7 @@ fun TodayScreen(
                 }
                 viewModel.addFutureHorizonPlan(plan)
                 showHorizonModal = false
-                editingHorizonPlan = null
+                editingHorizonPlanId = null
             }
         )
     }

@@ -1,5 +1,8 @@
 package com.selfcarehero.nativeapp.ui.screens.studio
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -319,7 +322,7 @@ internal fun AssessmentCard(
         assessment.scales.forEach { scale ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(scale.label, style = MaterialTheme.typography.bodySmall, color = style.text2)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     (scale.min..scale.max).forEach { n ->
                         val active = values[scale.id] == n
                         Surface(
@@ -330,8 +333,14 @@ internal fun AssessmentCard(
                                 if (active) style.ember else style.line
                             ),
                             modifier = Modifier
-                                .size(36.dp)
-                                .clickable { values = values + (scale.id to n) }
+                                .size(48.dp)
+                                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                    values = values + (scale.id to n)
+                                }
+                                .semantics {
+                                    selected = active
+                                    contentDescription = "${scale.label}: $n of ${scale.max}"
+                                }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(

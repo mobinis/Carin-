@@ -199,7 +199,18 @@ object LearnWorkspaceEngine {
         val moneyDone = moneyState.lessonProgress.values.count { it.exercisePassed }
         val moneyTracks = MoneyPillarCurriculumCatalog.tracks.size
 
+        // Dedupe: a PDE lesson creates both a review-queue item
+        // (pdr_lesson_<id>) and, on save-to-recall, a mirror learned card
+        // (pd_recall_<id>) with the same prompt/due date. Count it once.
+        val pdeDueLessonIds = state.learningEcosystem?.reviewQueue.orEmpty()
+            .filter { it.dueDateStr <= todayStr }
+            .mapNotNull { it.id.removePrefix("pdr_lesson_").takeIf { id -> id != it.id } }
+            .toSet()
         val dueLearnedItems = SpacedRepetitionEngine.getDueLearnedItems(state.learnedItems.orEmpty(), todayStr)
+            .filterNot { item ->
+                item.id.startsWith("pd_recall_") &&
+                    item.id.removePrefix("pd_recall_") in pdeDueLessonIds
+            }
         val totalLearnedItems = state.learnedItems.orEmpty().size
 
         val curriculumReport = buildCurriculumDepthReport()
@@ -245,7 +256,11 @@ object LearnWorkspaceEngine {
             englishSpeakingSessions = engState.speakingHistory.size,
             feynmanDueRecall = dueLearnedItems.size,
             feynmanTotalItems = totalLearnedItems,
-            totalDueNow = ecoSummary.dueReviewCountTotal + engDue + dueLearnedItems.size
+            // Session headline respects the daily cap per queue; full backlog
+            // remains visible in the per-queue counts above.
+            totalDueNow = ecoSummary.cappedDueReviewCount +
+                minOf(engDue, PersonalDevelopmentEcosystemEngine.MAX_DAILY_REVIEW_CAP) +
+                minOf(dueLearnedItems.size, PersonalDevelopmentEcosystemEngine.MAX_DAILY_REVIEW_CAP)
         )
 
         val hasRealSavedProgress = continueItems.isNotEmpty() ||
@@ -549,7 +564,8 @@ object LearnWorkspaceEngine {
         val clxLib = state.clxLibrary
         if (clxLib != null) {
             val startedEntry = clxLib.progressByPackage.entries.firstOrNull { (pkgId, prog) ->
-                pkgId in clxLib.packages && prog.completedUnitIds.isNotEmpty()
+                val pkg = clxLib.packages[pkgId]
+                pkg != null && ClxLearningEngine.currentCompletedCount(pkg, prog) > 0
             }
             if (startedEntry != null) {
                 val pkg = clxLib.packages[startedEntry.key]
@@ -561,7 +577,7 @@ object LearnWorkspaceEngine {
                         kind = LearnContinueKind.CLX_UNIT,
                         sourceLabel = ".clx Pack · ${pkg.manifest.title}",
                         title = nextUnit.title,
-                        subtitle = "${startedEntry.value.completedUnitIds.size}/${units.size} units done",
+                        subtitle = "${ClxLearningEngine.currentCompletedCount(pkg, startedEntry.value)}/${units.size} units done",
                         actionLabel = "Open Pack",
                         targetPackageId = pkg.manifest.packageId
                     )
@@ -650,7 +666,7 @@ object LearnWorkspaceEngine {
         val clxLib = state.clxLibrary
         clxLib?.packages?.values.orEmpty().forEach { pkg ->
             val units = ClxLearningEngine.listUnits(pkg)
-            val doneCount = clxLib?.progressByPackage?.get(pkg.manifest.packageId)?.completedUnitIds?.size ?: 0
+            val doneCount = ClxLearningEngine.currentCompletedCount(pkg, clxLib?.progressByPackage?.get(pkg.manifest.packageId))
             val comp = when {
                 units.isNotEmpty() && doneCount >= units.size -> LearnCompletionFilter.COMPLETED
                 doneCount > 0 -> LearnCompletionFilter.IN_PROGRESS

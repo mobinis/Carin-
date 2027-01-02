@@ -19,7 +19,17 @@ enum class CaptureClass(val id: String, val label: String) {
     GOAL("goal", "Goal"),
     LEARNING("learning", "Learning"),
     RESOURCE("resource", "Resource"),
-    IDEA("idea", "Idea");
+    IDEA("idea", "Idea"),
+    BOOK("book", "Book / article"),
+    PRACTICE("practice", "Practice"),
+    JOURNAL("journal", "Journal"),
+    MOOD("mood", "Mood"),
+    EXPENSE("expense", "Expense / income"),
+    VENTURE("venture", "Venture idea"),
+    PERSON("person", "Person note"),
+    EVENT("event", "Event / milestone"),
+    VOICE("voice", "Voice memo"),
+    ATTACHMENT("attachment", "Photo / document");
 
     companion object {
         fun fromId(raw: String?): CaptureClass =
@@ -362,7 +372,7 @@ object CaptureInboxEngine {
         )
         val updatedCapture = record.copy(
             status = CaptureStatus.CONVERTED.id,
-            convertedKind = "note",
+            convertedKind = CaptureClass.fromId(record.kindHint).id,
             convertedRecordId = note.id,
             updatedAtMs = nowMs
         )
@@ -371,6 +381,80 @@ object CaptureInboxEngine {
             captureInbox = replaceCapture(captures(state), updatedCapture)
         )
         return CaptureInboxMutation(next, "Capture saved as a note", record.id, note.id)
+    }
+
+    fun convertToJournal(
+        state: AppState,
+        captureId: String,
+        dateStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): CaptureInboxMutation {
+        val capture = requireConvertible(state, captureId)
+        if (capture is CaptureCheck.Rejected) return CaptureInboxMutation(null, capture.message)
+        val record = (capture as CaptureCheck.Ready).record
+        val entry = JournalEntry(
+            id = uniqueId("jr", state.jr.map { it.id }.toSet(), nowMs),
+            d = dateStr,
+            m = 3,
+            t = record.text,
+            g = listOf("inbox", CaptureClass.fromId(record.kindHint).id)
+        )
+        val updated = record.copy(
+            status = CaptureStatus.CONVERTED.id,
+            convertedKind = CaptureClass.fromId(record.kindHint).id,
+            convertedRecordId = entry.id,
+            updatedAtMs = nowMs
+        )
+        return CaptureInboxMutation(
+            state.copy(jr = listOf(entry) + state.jr, captureInbox = replaceCapture(captures(state), updated)),
+            "Capture saved to Journal", record.id, entry.id
+        )
+    }
+
+    fun convertToReminder(
+        state: AppState,
+        captureId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): CaptureInboxMutation {
+        val capture = requireConvertible(state, captureId)
+        if (capture is CaptureCheck.Rejected) return CaptureInboxMutation(null, capture.message)
+        val record = (capture as CaptureCheck.Ready).record
+        val reminder = AlertItem(
+            id = uniqueId("rm", state.rm.map { it.id }.toSet(), nowMs),
+            n = summaryTitle(record.text),
+            type = "event",
+            active = true,
+            tm = "09:00"
+        )
+        val updated = record.copy(
+            status = CaptureStatus.CONVERTED.id,
+            convertedKind = "event",
+            convertedRecordId = reminder.id,
+            updatedAtMs = nowMs
+        )
+        return CaptureInboxMutation(
+            state.copy(rm = state.rm + reminder, captureInbox = replaceCapture(captures(state), updated)),
+            "Capture saved as an event reminder", record.id, reminder.id
+        )
+    }
+
+    /** Route a capture to its canonical owner by class. Voice/attachment text
+     * placeholders convert to notes until media capture is owner-enabled. */
+    fun convertToCanonical(
+        state: AppState,
+        captureId: String,
+        dateStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): CaptureInboxMutation {
+        val record = findCapture(state, captureId)
+            ?: return CaptureInboxMutation(null, "Capture not found.")
+        return when (CaptureClass.fromId(record.kindHint)) {
+            CaptureClass.TASK -> convertToTask(state, captureId, dateStr = dateStr, nowMs = nowMs)
+            CaptureClass.GOAL -> convertToGoal(state, captureId, nowMs = nowMs)
+            CaptureClass.JOURNAL, CaptureClass.MOOD -> convertToJournal(state, captureId, dateStr, nowMs)
+            CaptureClass.EVENT -> convertToReminder(state, captureId, nowMs)
+            else -> convertToNote(state, captureId, dateStr, nowMs)
+        }
     }
 
     fun summaryTitle(text: String): String {

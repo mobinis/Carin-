@@ -186,6 +186,12 @@ class SanctuaryRepository(
         }
         val seed = SeedDataFactory.createInitialState()
         val existingPrefs = settingsStore.getSnapshot()
+        if (existingPrefs.isCorrupt) {
+            throw IllegalStateException(
+                "Settings storage is corrupt and no readable vault exists. " +
+                    "Refusing to seed a PIN-less state; the corrupt file was left untouched for recovery."
+            )
+        }
         val initial = if (
             existingPrefs.pinLockEnabled &&
             existingPrefs.pinHash.isNotBlank() &&
@@ -215,6 +221,11 @@ class SanctuaryRepository(
         nowMs: Long = System.currentTimeMillis(),
         syncSettings: Boolean = true
     ) {
+        if (syncSettings && settingsStore.getSnapshot().isCorrupt) {
+            throw IllegalStateException(
+                "Settings storage is corrupt; refusing to commit the vault when settings cannot be synced."
+            )
+        }
         val migrated = BackupEngine.migrateToLatest(state, nowMs = nowMs)
         val fullJson = SanctuaryJson.encodeToString(migrated)
         val sealedVaultJson = atRestCipher.encrypt(fullJson)
@@ -441,6 +452,11 @@ class SanctuaryRepository(
         dao.deleteCompanionStore(key)
     }
 
+    suspend fun clearAlarmHistoryForFactoryReset() {
+        dao.clearAlarmInstances()
+        dao.clearAlarmEvents()
+    }
+
     suspend fun toggleHabitById(habitId: String, customXp: Int = 15): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val updated = XpAndStreakEngine.toggleHabit(current, habitId, customXp = customXp)
@@ -649,6 +665,18 @@ class SanctuaryRepository(
                 IllegalArgumentException("Backup integrity checksum mismatch. Import rejected to protect your vault.")
             )
         }
+        // Preflight before creating safeguard artifacts: persistFullState
+        // fail-closed throws on corrupt settings, and callers of this Result
+        // API must receive a blocked-import result, not a crash.
+        val settingsSnapshot = settingsStore.getSnapshot()
+        if (settingsSnapshot.isCorrupt) {
+            return@withLock Result.failure(
+                VaultReplacementBlockedException(
+                    "Settings storage is corrupt, so the device PIN and settings cannot be synced safely. Import blocked; nothing was changed and the corrupt file was left untouched for recovery.",
+                    null
+                )
+            )
+        }
         val existingVault = dao.getPrimaryVaultSync()
         var existingHealthyState: AppState? = null
         val safeguard: VaultSafeguardStatus = if (existingVault == null) {
@@ -730,7 +758,7 @@ class SanctuaryRepository(
                 preserved
             }
         }
-        val settings = settingsStore.getSnapshot()
+        val settings = settingsSnapshot
         val securityTemplate = existingHealthyState?.let { healthy ->
             healthy
         } ?: AppState(
@@ -773,6 +801,15 @@ class SanctuaryRepository(
             ).map { it.restoredState }
         } else {
             writeMutex.withLock {
+                val settings = settingsStore.getSnapshot()
+                if (settings.isCorrupt) {
+                    return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Settings storage is corrupt, so the device PIN and settings cannot be synced safely. Import blocked; nothing was changed and the corrupt file was left untouched for recovery.",
+                            null
+                        )
+                    )
+                }
                 val existingVault = dao.getPrimaryVaultSync()
                 var healthyExisting: AppState? = null
                 if (existingVault != null) {
@@ -790,7 +827,6 @@ class SanctuaryRepository(
                         )
                     }
                 }
-                val settings = settingsStore.getSnapshot()
                 val securityTemplate = healthyExisting ?: AppState(
                     pinLockEnabled = settings.pinLockEnabled,
                     pinHash = settings.pinHash,

@@ -962,10 +962,13 @@ private fun MoneyLedgerTab(
         activeAccounts.filter { it.currencyCode.equals(txCurrency, ignoreCase = true) }
     }
     val selectedFromAccount = activeAccounts.firstOrNull { it.id == txAccountId }
-    val scopeMismatchWarning = selectedFromAccount != null && selectedFromAccount.scope != txScope
     val needsDestinationAccount = txDirection == MoneyTxDirection.TRANSFER ||
         txDirection == MoneyTxDirection.OWNER_CONTRIBUTION ||
         txDirection == MoneyTxDirection.OWNER_DRAW
+    // Two-sided entries may legitimately cross personal/business scope; only
+    // income/expense must post to an account in the entry's own scope.
+    val scopeMismatchWarning = !needsDestinationAccount &&
+        selectedFromAccount != null && selectedFromAccount.scope != txScope
 
     val budgetRows = remember(money.budgetCaps, money.transactions, today) {
         MoneyPillarEngine.computeBudgetStatuses(money, today.take(7))

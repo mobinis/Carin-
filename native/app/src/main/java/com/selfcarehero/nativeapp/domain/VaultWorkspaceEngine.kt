@@ -450,7 +450,7 @@ object VaultWorkspaceEngine {
         val clxLib = state.clxLibrary
         clxLib?.packages?.values.orEmpty().forEach { pkg ->
             val unitCount = ClxLearningEngine.listUnits(pkg).size
-            val doneCount = clxLib?.progressByPackage?.get(pkg.manifest.packageId)?.completedUnitIds?.size ?: 0
+            val doneCount = ClxLearningEngine.currentCompletedCount(pkg, clxLib?.progressByPackage?.get(pkg.manifest.packageId))
             val (bucket, statusLabel) = when {
                 unitCount > 0 && doneCount >= unitCount -> VaultResourceStatusFilter.COMPLETED to "Completed"
                 doneCount > 0 -> VaultResourceStatusFilter.IN_PROGRESS to "$doneCount/$unitCount units"

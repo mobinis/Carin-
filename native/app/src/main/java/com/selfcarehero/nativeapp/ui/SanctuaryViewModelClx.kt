@@ -58,7 +58,8 @@ fun SanctuaryViewModel.toggleClxUnitComplete(packageId: String, unitId: String) 
     val nowMs = System.currentTimeMillis()
     updateState(rescheduleAlarms = false) { s ->
         val lib = ClxLearningEngine.sanitizeLibrary(s.clxLibrary)
-        if (!lib.packages.containsKey(packageId)) return@updateState s
+        val pkg = lib.packages[packageId] ?: return@updateState s
+        if (ClxLearningEngine.listUnits(pkg).none { it.id == unitId }) return@updateState s
         val prog = lib.progressByPackage[packageId] ?: ClxPackageProgress(updatedAtMs = nowMs)
         val nextDone = if (unitId in prog.completedUnitIds) {
             prog.completedUnitIds.filter { it != unitId }
@@ -91,7 +92,8 @@ fun SanctuaryViewModel.addClxTimestampNote(
     val noteId = DateTimeUtils.nextUniqueId("clx_note")
     updateState(rescheduleAlarms = false) { s ->
         val lib = ClxLearningEngine.sanitizeLibrary(s.clxLibrary)
-        if (!lib.packages.containsKey(packageId)) return@updateState s
+        val pkg = lib.packages[packageId] ?: return@updateState s
+        if (ClxLearningEngine.listUnits(pkg).none { it.id == unitId }) return@updateState s
         val prog = lib.progressByPackage[packageId] ?: ClxPackageProgress(updatedAtMs = nowMs)
         val note = ClxTimestampNote(
             id = noteId,

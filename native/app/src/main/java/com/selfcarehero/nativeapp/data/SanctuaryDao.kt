@@ -176,6 +176,9 @@ interface SanctuaryDao {
     @Query("DELETE FROM alarm_events")
     suspend fun clearAlarmEvents()
 
+    @Query("DELETE FROM alarm_instances")
+    suspend fun clearAlarmInstances()
+
     @Query("DELETE FROM alarm_instances WHERE instanceId = :instanceId")
     suspend fun deleteAlarmInstanceById(instanceId: String)
 

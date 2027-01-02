@@ -1,10 +1,10 @@
 package com.selfcarehero.nativeapp.data
 
 import android.content.Context
+import androidx.datastore.core.CorruptionException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -49,7 +49,10 @@ data class UserPreferencesSnapshot(
     val lastImportSource: String = "",
     val userName: String = "Cairn Explorer",
     val stylePreset: String = "ink_ember_default",
-    val userAvatarPath: String = ""
+    val userAvatarPath: String = "",
+    /** True when the preferences file is corrupt/unreadable. Security consumers
+     * must fail closed instead of treating this as a fresh install. */
+    val isCorrupt: Boolean = false
 )
 
 class SettingsDataStore(context: Context) {
@@ -88,14 +91,7 @@ class SettingsDataStore(context: Context) {
     }
 
     val preferencesFlow: Flow<UserPreferencesSnapshot> = dataStore.data
-        .catch { err ->
-            if (err is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw err
-            }
-        }
-        .map { prefs: Preferences ->
+        .map<Preferences, UserPreferencesSnapshot> { prefs: Preferences ->
         UserPreferencesSnapshot(
             isDarkMode = if (prefs[Keys.HAS_DARK_PREF] == true) prefs[Keys.IS_DARK_MODE] else null,
             mvdModeEnabled = prefs[Keys.MVD_MODE_ENABLED] ?: false,
@@ -124,7 +120,16 @@ class SettingsDataStore(context: Context) {
             stylePreset = prefs[Keys.STYLE_PRESET] ?: "ink_ember_default",
             userAvatarPath = prefs[Keys.USER_AVATAR_PATH] ?: ""
         )
-    }
+        }
+        .catch { err ->
+            if (err is IOException) {
+                // Fail closed: corruption is not a fresh install. The corrupt
+                // file is preserved untouched for diagnosis/recovery.
+                emit(UserPreferencesSnapshot(isCorrupt = true, pinLockEnabled = true))
+            } else {
+                throw err
+            }
+        }
 
     suspend fun getSnapshot(): UserPreferencesSnapshot = preferencesFlow.first()
 

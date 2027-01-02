@@ -65,6 +65,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -1101,7 +1103,7 @@ fun SanctuaryBottomBar(
                 // Expand/collapse handle (keeps floating_dock_toggle test tag / semantics).
                 Surface(
                     modifier = Modifier
-                        .sizeIn(minWidth = 40.dp, minHeight = 48.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .testTag("floating_dock_toggle")
                         .clickable(role = Role.Button) {
@@ -1117,7 +1119,7 @@ fun SanctuaryBottomBar(
                     color = if (isDockExpanded) style.emberSoft else style.surfaceSunken,
                     border = BorderStroke(1.dp, if (isDockExpanded) style.ember else style.line)
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 48.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(
                             imageVector = if (isDockExpanded) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
                             contentDescription = null,
@@ -1180,8 +1182,10 @@ fun SanctuaryExpandableSpaceDock(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    role = Role.Button,
                     onClick = onDismiss
                 )
+                .semantics { contentDescription = "Close spaces menu" }
                 .navigationBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 84.dp),
             contentAlignment = Alignment.BottomCenter
@@ -1200,6 +1204,10 @@ fun SanctuaryExpandableSpaceDock(
                             indication = null,
                             onClick = {}
                         )
+                        .semantics {
+                            paneTitle = "Your 5 spaces"
+                            isTraversalGroup = true
+                        }
                         .testTag("expanded_space_dock"),
                     shape = RoundedCornerShape(style.sheetCorner),
                     color = style.surfaceRaised,

@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -207,7 +209,10 @@ fun GlobalSearchOverlay(
         (if (!resourceQuickFilter.isNullOrBlank()) 1 else 0)
 
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().semantics {
+            paneTitle = "Search Cairn"
+            isTraversalGroup = true
+        },
         color = style.bg
     ) {
         Box(

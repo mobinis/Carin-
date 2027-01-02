@@ -809,7 +809,7 @@ object GlobalSearchEngine {
 
         state.clxLibrary?.packages?.values.orEmpty().forEach { pkg ->
             val units = ClxLearningEngine.listUnits(pkg)
-            val doneCount = state.clxLibrary?.progressByPackage?.get(pkg.manifest.packageId)?.completedUnitIds?.size ?: 0
+            val doneCount = ClxLearningEngine.currentCompletedCount(pkg, state.clxLibrary?.progressByPackage?.get(pkg.manifest.packageId))
             val sub = pkg.manifest.subtitle.ifBlank { "${units.size} units · ${pkg.manifest.domainTags.joinToString(", ")}" }
             consider(
                 id = "res_clx_${pkg.manifest.packageId}",

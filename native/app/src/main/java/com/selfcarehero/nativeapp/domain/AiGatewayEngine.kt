@@ -41,7 +41,8 @@ data class AiGatewayProviderSpec(
     val defaultBaseUrl: String,
     val defaultModelId: String,
     val models: List<AiGatewayModelSpec>,
-    val allowsCustomModelId: Boolean = false
+    val allowsCustomModelId: Boolean = false,
+    val requiresCredential: Boolean = true
 )
 
 data class AiGatewayModelSpec(
@@ -176,7 +177,7 @@ object AiGatewayEngine {
     val SAFE_MODEL_ID_REGEX = Regex("^(?=.{1,128}$)[A-Za-z0-9]+(?:[._:/-][A-Za-z0-9]+)*$")
     private val CREDENTIAL_CONTROL_REGEX = Regex("[\\u0000-\\u001F\\u007F]")
     private val SOURCE_URL_REGEX = Regex("^https://\\S+$")
-    private val CAPTURE_KINDS = setOf("unsorted", "task", "note", "goal", "learning", "resource", "idea")
+    private val CAPTURE_KINDS = CaptureClass.entries.map { it.id }.toSet()
 
     val PROVIDERS: List<AiGatewayProviderSpec> = listOf(
         AiGatewayProviderSpec(
@@ -215,6 +216,41 @@ object AiGatewayEngine {
                 AiGatewayModelSpec("google/gemini-2.5-flash", "Gemini 2.5 Flash (OpenRouter)", freeTier = false)
             ),
             allowsCustomModelId = true
+        ),
+        AiGatewayProviderSpec(
+            id = "anthropic",
+            label = "Anthropic Claude (BYOK)",
+            protocol = "anthropic_messages",
+            defaultBaseUrl = "https://api.anthropic.com",
+            defaultModelId = "claude-sonnet-4-5",
+            models = listOf(
+                AiGatewayModelSpec("claude-sonnet-4-5", "Claude Sonnet 4.5", freeTier = false),
+                AiGatewayModelSpec("claude-haiku-4-5", "Claude Haiku 4.5", freeTier = false)
+            ),
+            allowsCustomModelId = true
+        ),
+        AiGatewayProviderSpec(
+            id = "groq",
+            label = "Groq (BYOK)",
+            protocol = "openai_compatible",
+            defaultBaseUrl = "https://api.groq.com/openai/v1",
+            defaultModelId = "llama-3.3-70b-versatile",
+            models = listOf(
+                AiGatewayModelSpec("llama-3.3-70b-versatile", "Llama 3.3 70B Versatile", freeTier = true)
+            ),
+            allowsCustomModelId = true
+        ),
+        AiGatewayProviderSpec(
+            id = "ollama_local",
+            label = "Ollama (localhost / emulator only)",
+            protocol = "openai_compatible",
+            defaultBaseUrl = "http://10.0.2.2:11434/v1",
+            defaultModelId = "llama3.1",
+            models = listOf(
+                AiGatewayModelSpec("llama3.1", "Llama 3.1 (local)", freeTier = true)
+            ),
+            allowsCustomModelId = true,
+            requiresCredential = false
         )
     )
 
@@ -419,7 +455,8 @@ object AiGatewayEngine {
 
     fun canSendOfflineFallbackNotice(config: AiGatewayConfig): String? = when {
         !config.enabled -> "AI Gateway is disabled (offline). Use the offline prompt package or enable AI explicitly."
-        config.credential.isBlank() -> "No API key configured (offline). Add a key in the encrypted vault or copy the offline prompt."
+        providerById(config.providerId)?.requiresCredential != false && config.credential.isBlank() ->
+            "No API key configured (offline). Add a key in the encrypted vault or copy the offline prompt."
         else -> null
     }
 
@@ -429,7 +466,7 @@ object AiGatewayEngine {
         if (!config.enabled) {
             return AiGatewayPermissionDecision(false, "AI Gateway is disabled (offline mode).")
         }
-        if (config.credential.isBlank()) {
+        if (providerById(config.providerId)?.requiresCredential != false && config.credential.isBlank()) {
             return AiGatewayPermissionDecision(false, "Add a provider API key before sending.")
         }
         validateConfig(config)?.let { err ->
@@ -514,7 +551,9 @@ object AiGatewayEngine {
         val provider = providerById(raw.providerId) ?: PROVIDERS.firstOrNull() ?: return AiGatewayConfig()
         val modelId = raw.modelId.trim().take(128).ifBlank { provider.defaultModelId }
         val baseUrl = raw.baseUrl.trim().take(MAX_BASE_URL_CHARS)
-        val credential = raw.credential.trim().let { candidate ->
+        // A no-key local provider must never retain a cloud credential that a
+        // provider switch or legacy config carried into it.
+        val credential = if (!provider.requiresCredential) "" else raw.credential.trim().let { candidate ->
             if (candidate.isEmpty() || candidate.length > MAX_CREDENTIAL_CHARS || CREDENTIAL_CONTROL_REGEX.containsMatchIn(candidate) || candidate.any { it.isWhitespace() }) {
                 if (candidate.isNotEmpty() && candidate.length <= MAX_CREDENTIAL_CHARS && CREDENTIAL_CONTROL_REGEX.containsMatchIn(candidate)) {
                     ""
@@ -567,22 +606,79 @@ object AiGatewayEngine {
     fun withEnabled(config: AiGatewayConfig, enabled: Boolean, nowMs: Long = System.currentTimeMillis()): AiGatewayConfig =
         appendEvent(config.copy(enabled = enabled), if (enabled) "GATEWAY_ENABLED" else "GATEWAY_DISABLED", "AI Gateway ${if (enabled) "enabled" else "disabled"}", nowMs)
 
+    private fun endpointIdentity(baseUrl: String): String {
+        val uri = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase().orEmpty()
+        val host = uri?.host?.lowercase().orEmpty()
+        if (scheme.isBlank() || host.isBlank()) return baseUrl.trim().trimEnd('/').lowercase()
+        val port = if (uri != null && uri.port >= 0) ":${uri.port}" else ""
+        return "$scheme://$host$port"
+    }
+
     fun withProvider(config: AiGatewayConfig, providerId: String, modelId: String, baseUrl: String, nowMs: Long = System.currentTimeMillis()): AiGatewayConfig {
         val provider = providerById(providerId) ?: PROVIDERS.firstOrNull() ?: return config
+        val nextBaseUrl = baseUrl.trim().take(MAX_BASE_URL_CHARS)
+        val nextConfig = config.copy(
+            providerId = provider.id,
+            modelId = modelId.trim().take(128).ifBlank { provider.defaultModelId },
+            baseUrl = nextBaseUrl
+        )
+        // A credential belongs to one provider endpoint. Changing provider or
+        // endpoint host clears it instead of sending a cloud key to a local or
+        // unrelated listener; the user re-enters a key for the new endpoint.
+        val endpointChanged = provider.id != config.providerId ||
+            endpointIdentity(effectiveBaseUrl(nextConfig)) != endpointIdentity(effectiveBaseUrl(config))
+        val credentialCleared = endpointChanged && config.credential.isNotBlank()
         return appendEvent(
-            config.copy(
-                providerId = provider.id,
-                modelId = modelId.trim().take(128).ifBlank { provider.defaultModelId },
-                baseUrl = baseUrl.trim().take(MAX_BASE_URL_CHARS)
-            ),
+            nextConfig.copy(credential = if (endpointChanged) "" else config.credential),
             "PROVIDER_UPDATED",
-            "Provider set to ${provider.label}",
+            "Provider set to ${provider.label}" +
+                if (credentialCleared) "; previous credential cleared" else "",
             nowMs
         )
     }
 
+    /**
+     * Merges a stored config under edits made before hydration finished.
+     * An explicit credential deletion wins over the stored key; a provider or
+     * endpoint change never inherits the stored key; other pre-hydration edits
+     * keep the stored credential for the same endpoint.
+     */
+    fun mergeHydratedConfig(
+        current: AiGatewayConfig,
+        loaded: AiGatewayConfig,
+        credentialExplicitlyCleared: Boolean
+    ): AiGatewayConfig {
+        val cleanLoaded = sanitizeConfig(loaded)
+        if (current == defaultConfig() && !credentialExplicitlyCleared) return cleanLoaded
+        val onlyDeletionEdit = credentialExplicitlyCleared &&
+            current.copy(credential = "", consentHistory = emptyList()) == defaultConfig()
+        if (onlyDeletionEdit) {
+            return sanitizeConfig(
+                cleanLoaded.copy(
+                    credential = "",
+                    consentHistory = (cleanLoaded.consentHistory + current.consentHistory)
+                        .takeLast(MAX_CONSENT_HISTORY)
+                )
+            )
+        }
+        val credential = when {
+            current.credential.isNotBlank() -> current.credential
+            credentialExplicitlyCleared -> ""
+            current.providerId != cleanLoaded.providerId -> ""
+            endpointIdentity(effectiveBaseUrl(current)) !=
+                endpointIdentity(effectiveBaseUrl(cleanLoaded)) -> ""
+            else -> cleanLoaded.credential
+        }
+        return sanitizeConfig(current.copy(credential = credential))
+    }
+
     fun withCredential(config: AiGatewayConfig, rawCredential: String, nowMs: Long = System.currentTimeMillis()): AiGatewayConfig {
-        val clean = rawCredential.trim()
+        val clean = if (providerById(config.providerId)?.requiresCredential == false) {
+            ""
+        } else {
+            rawCredential.trim()
+        }
         return appendEvent(
             config.copy(credential = clean),
             "CREDENTIAL_SET",

@@ -39,6 +39,31 @@ class BackupExtensionBundleTest {
         assertTrue(oversized.files.isEmpty())
         assertTrue(oversized.warning?.contains("not included") == true)
         assertTrue(runCatching { BackupEngine.collectExtensionBundle(files, maxBytes = 0L) }.isFailure)
+
+        // Incomplete collection (a file skipped for budget/read failure) is
+        // excluded loudly, never exported as a partial snapshot.
+        val incomplete = BackupEngine.collectExtensionBundle(files, complete = false)
+        assertFalse(incomplete.included)
+        assertTrue(incomplete.files.isEmpty())
+        assertTrue(incomplete.warning?.contains("not included") == true)
+    }
+
+    @Test
+    fun decodeRejectsInvalidBase64AndDuplicatePathsAllOrNothing() {
+        val badBase64 = ExportedExtensionBundle(
+            files = mapOf("cairn_plugins_v2/registry.json" to "%%%not-base64%%%"),
+            included = true
+        )
+        assertTrue(runCatching { BackupEngine.decodeExtensionBundle(badBase64) }.isFailure)
+
+        val duplicates = ExportedExtensionBundle(
+            files = mapOf(
+                "cairn_plugins_v2/registry.json" to java.util.Base64.getEncoder().encodeToString("{}".toByteArray()),
+                "/cairn_plugins_v2/registry.json" to java.util.Base64.getEncoder().encodeToString("{}".toByteArray())
+            ),
+            included = true
+        )
+        assertTrue(runCatching { BackupEngine.decodeExtensionBundle(duplicates) }.isFailure)
     }
 
     @Test
@@ -70,8 +95,8 @@ class BackupExtensionBundleTest {
         val payload = BackupEngine.createExportPayload(state, nowMs = 1_000L, extensions = bundle)
         assertEquals(bundle, payload.extensions)
 
-        val decoded = BackupEngine.decodeExtensionBundle(payload.extensions)
-        assertFalse(decoded.keys.any { it.contains("..") })
-        assertTrue(decoded.containsKey("cairn_extensions_v3/registry.json"))
+        // All-or-nothing: a traversal entry rejects the whole bundle instead
+        // of silently restoring a subset.
+        assertTrue(runCatching { BackupEngine.decodeExtensionBundle(payload.extensions) }.isFailure)
     }
 }

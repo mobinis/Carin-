@@ -81,17 +81,12 @@ object CxextPlatformEngine {
         "alarm.exact_hijack"
     )
 
+    // Only capabilities with a real runtime enforcement point are grantable.
+    // Declaring inert capabilities would misstate the security posture.
     val GRANTABLE_CAPABILITIES: Set<String> = setOf(
         "storage.extension_kv",
-        "today.card_slot",
-        "plan.create_task",
-        "vault.append_note",
-        "learn.emit_practice_evidence",
-        "reminder.request_schedule",
-        "ai.scoped_prompt"
+        "learn.emit_practice_evidence"
     )
-
-    private val TAGGED_VAULT_RE = Regex("^vault\\.read_tagged:[a-z0-9_-]{1,40}$")
     // Keep this set identical to the operations implemented by evaluateRule.
     // Unsupported manifest operations must fail validation/evaluation, not no-op.
     private val VALID_OPS = setOf("set_state", "increment", "append_log", "emit_evidence")
@@ -138,7 +133,7 @@ object CxextPlatformEngine {
             summary = "Weigh reversibility, downside cap, and 72-hour test.",
             provenance = "BUILTIN",
             templateKind = "decision_matrix",
-            capabilities = listOf("storage.extension_kv", "vault.append_note"),
+            capabilities = listOf("storage.extension_kv"),
             stateKeys = listOf("decisions_logged"),
             rules = listOf(
                 CxextActionRule("rule_dm_log", "Log Check", "increment", targetKey = "decisions_logged", delta = 1)
@@ -150,7 +145,7 @@ object CxextPlatformEngine {
             summary = "Clear tabs, pick one outcome, silence distractions.",
             provenance = "BUILTIN",
             templateKind = "checklist",
-            capabilities = listOf("storage.extension_kv", "plan.create_task"),
+            capabilities = listOf("storage.extension_kv"),
             stateKeys = listOf("launches"),
             rules = listOf(
                 CxextActionRule("rule_ck_go", "Mark Launched", "increment", targetKey = "launches", delta = 1)
@@ -162,7 +157,7 @@ object CxextPlatformEngine {
             summary = "Wind down cleanly with a 1-tap note and tomorrow anchor.",
             provenance = "BUILTIN",
             templateKind = "habit_companion",
-            capabilities = listOf("storage.extension_kv", "today.card_slot"),
+            capabilities = listOf("storage.extension_kv"),
             stateKeys = listOf("shutdowns"),
             rules = listOf(
                 CxextActionRule("rule_hc_ok", "Complete Shutdown", "increment", targetKey = "shutdowns", delta = 1)
@@ -178,12 +173,12 @@ object CxextPlatformEngine {
     fun isCapabilityGrantable(cap: String): Boolean {
         val norm = cap.trim().lowercase()
         if (isCapabilityDenied(norm)) return false
-        return norm in GRANTABLE_CAPABILITIES || TAGGED_VAULT_RE.matches(norm)
+        return norm in GRANTABLE_CAPABILITIES
     }
 
     fun computePermissionDiff(requested: List<String>, existing: List<String>): CxextPermissionDiff {
-        val denied = requested.filter { isCapabilityDenied(it) }
-        val safe = requested.filter { !isCapabilityDenied(it) }
+        val denied = requested.filter { !isCapabilityGrantable(it) }
+        val safe = requested.filter { isCapabilityGrantable(it) }
         val prev = existing.toSet()
         return CxextPermissionDiff(
             added = safe.filter { it !in prev },
@@ -194,12 +189,16 @@ object CxextPlatformEngine {
 
     fun instantiate(
         manifest: CxextManifest,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        approvedCapabilities: Collection<String> = emptyList()
     ): CxextInstalledExtension {
         val initialNums = manifest.stateKeys.associateWith { 0 }
         return CxextInstalledExtension(
             manifest = manifest,
-            grantedCapabilities = manifest.capabilities.filter { isCapabilityGrantable(it) },
+            // Consent is explicit: nothing is granted unless the user approved it.
+            grantedCapabilities = manifest.capabilities.filter {
+                isCapabilityGrantable(it) && it in approvedCapabilities
+            },
             status = "ACTIVE",
             errorCount = 0,
             numericState = initialNums,
@@ -256,6 +255,36 @@ object CxextPlatformEngine {
                 )
             )
         }
+        val requiredCapability = when (rule.op) {
+            "emit_evidence" -> "learn.emit_practice_evidence"
+            else -> "storage.extension_kv"
+        }
+        if (requiredCapability !in ext.grantedCapabilities) {
+            val count = ext.errorCount + 1
+            val msg = "Missing capability: $requiredCapability"
+            return CxextEvalOutcome(
+                ok = false, opsUsed = 1, error = msg,
+                nextExtension = ext.copy(
+                    errorCount = count, lastError = msg,
+                    status = if (count >= QUARANTINE_ERROR_THRESHOLD) "QUARANTINED" else ext.status,
+                    updatedAtMs = nowMs
+                )
+            )
+        }
+        if ((rule.op == "increment" || rule.op == "set_state") &&
+            (rule.targetKey.isNullOrBlank() || rule.targetKey !in ext.manifest.stateKeys)
+        ) {
+            val count = ext.errorCount + 1
+            val msg = "Rule target key is not declared in manifest stateKeys."
+            return CxextEvalOutcome(
+                ok = false, opsUsed = 1, error = msg,
+                nextExtension = ext.copy(
+                    errorCount = count, lastError = msg,
+                    status = if (count >= QUARANTINE_ERROR_THRESHOLD) "QUARANTINED" else ext.status,
+                    updatedAtMs = nowMs
+                )
+            )
+        }
         val nums = ext.numericState.toMutableMap()
         val texts = ext.textState.toMutableMap()
         val logs = ext.logs.toMutableList()
@@ -271,27 +300,13 @@ object CxextPlatformEngine {
             }
             "append_log" -> logs += (rule.valueText ?: rule.triggerLabel).take(200)
             "emit_evidence" -> {
-                if ("learn.emit_practice_evidence" !in ext.grantedCapabilities) {
-                    val count = ext.errorCount + 1
-                    return CxextEvalOutcome(
-                        ok = false,
-                        opsUsed = 1,
-                        error = "Missing capability: learn.emit_practice_evidence",
-                        nextExtension = ext.copy(
-                            errorCount = count,
-                            lastError = "Missing capability: learn.emit_practice_evidence",
-                            status = if (count >= QUARANTINE_ERROR_THRESHOLD) "QUARANTINED" else ext.status,
-                            updatedAtMs = nowMs
-                        )
-                    )
-                }
                 evidence = rule.valueText ?: "${ext.manifest.name}: practiced"
                 logs += "Evidence: $evidence"
             }
         }
         return CxextEvalOutcome(
             ok = true,
-            opsUsed = 2,
+            opsUsed = 1,
             emittedEvidence = evidence,
             nextExtension = ext.copy(
                 numericState = nums,
@@ -309,13 +324,23 @@ object CxextPlatformEngine {
         // An empty map is a legitimate user state (all extensions removed); never resurrect
         // the starter extension. Grants are re-derived from the manifest so an imported or
         // tampered grant list cannot exceed what was requested and is grantable.
-        val safeExts = state.extensions
-            .filterValues { ext -> ext.manifest.capabilities.none { isCapabilityDenied(it) } }
-            .mapValues { (_, ext) ->
-                ext.copy(
+        val safeExts = state.extensions.entries.take(64)
+            .filter { (key, ext) ->
+                key == ext.manifest.id && ext.manifest.capabilities.none { isCapabilityDenied(it) }
+            }
+            .associate { (key, ext) ->
+                val declared = ext.manifest.stateKeys.take(64).toSet()
+                key to ext.copy(
                     grantedCapabilities = ext.grantedCapabilities.filter { granted ->
                         granted in ext.manifest.capabilities && isCapabilityGrantable(granted)
-                    }
+                    }.distinct(),
+                    status = if (ext.status in setOf("ACTIVE", "DISABLED", "QUARANTINED")) ext.status else "DISABLED",
+                    errorCount = ext.errorCount.coerceIn(0, 1000),
+                    numericState = ext.numericState.filterKeys { it in declared },
+                    textState = ext.textState.filterKeys { it in declared }
+                        .mapValues { it.value.take(200) },
+                    logs = ext.logs.takeLast(40).map { it.take(200) },
+                    remindersSentToday = ext.remindersSentToday.coerceIn(0, MAX_REMINDERS_PER_DAY)
                 )
             }
         val active = if (state.activeExtensionId != null && safeExts.containsKey(state.activeExtensionId)) {

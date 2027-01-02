@@ -550,7 +550,7 @@ private fun CaptureInboxCard(
                         Text("Make Goal")
                     }
                     CairnSecondaryButton(onClick = { onConvertToNote(capture.id) }) {
-                        Text("Make Note")
+                        Text("Convert as ${cls.label}")
                     }
                     CairnSecondaryButton(onClick = { onArchive(capture.id) }) {
                         Text("Archive")

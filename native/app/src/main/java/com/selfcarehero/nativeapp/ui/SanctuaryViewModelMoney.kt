@@ -176,7 +176,18 @@ fun SanctuaryViewModel.addMoneyTransaction(
         return
     }
     val curr = MoneyCurrencyHelper.normalizeCode(currencyCode)
+    val currentMoney = MoneyPillarEngine.sanitizeState(appState.value.moneyPillar)
+    if (MoneyPillarEngine.validateTransactionAccounts(
+            currentMoney, direction, scope, curr, accountId, toAccountId
+        ) == null
+    ) {
+        showToast("Selected account does not match this entry's currency or scope")
+        return
+    }
     mutateMoney { m, now ->
+        val selection = MoneyPillarEngine.validateTransactionAccounts(
+            m, direction, scope, curr, accountId, toAccountId
+        ) ?: return@mutateMoney m
         val tx = MoneyTransaction(
             id = DateTimeUtils.nextUniqueId("mtx", now),
             dateStr = dateStr.ifBlank { DateTimeUtils.todayStr() },
@@ -186,8 +197,8 @@ fun SanctuaryViewModel.addMoneyTransaction(
             amountMinor = amountMinor,
             currencyCode = curr,
             category = category.trim().ifBlank { direction.label },
-            accountId = accountId,
-            toAccountId = toAccountId,
+            accountId = selection.accountId,
+            toAccountId = selection.toAccountId,
             ventureId = ventureId,
             counterparty = counterparty.trim(),
             note = note.trim(),
@@ -219,7 +230,18 @@ fun SanctuaryViewModel.updateMoneyTransaction(
         return
     }
     val curr = MoneyCurrencyHelper.normalizeCode(currencyCode)
+    val currentMoney = MoneyPillarEngine.sanitizeState(appState.value.moneyPillar)
+    if (MoneyPillarEngine.validateTransactionAccounts(
+            currentMoney, direction, scope, curr, accountId, toAccountId
+        ) == null
+    ) {
+        showToast("Selected account does not match this entry's currency or scope")
+        return
+    }
     mutateMoney { m, now ->
+        val selection = MoneyPillarEngine.validateTransactionAccounts(
+            m, direction, scope, curr, accountId, toAccountId
+        ) ?: return@mutateMoney m
         m.copy(
             transactions = m.transactions.map { tx ->
                 if (tx.id == txId) {
@@ -231,8 +253,8 @@ fun SanctuaryViewModel.updateMoneyTransaction(
                         amountMinor = amountMinor,
                         currencyCode = curr,
                         category = category.trim().ifBlank { direction.label },
-                        accountId = accountId,
-                        toAccountId = toAccountId,
+                        accountId = selection.accountId,
+                        toAccountId = selection.toAccountId,
                         note = note.trim(),
                         isEssential = isEssential,
                         updatedAtMs = now
