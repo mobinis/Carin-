@@ -26,6 +26,7 @@ import java.util.Locale
  * - Enforces 10 MB PDF and 2 MB text read ceilings.
  */
 object ShareIntentResourceExtractor {
+    const val MAX_SHARED_URIS = 20
 
     private val LINE_URL_DETECT_REGEX = Regex("(https?://\\S+|(?:javascript|data|file|ftp)://?\\S*)", RegexOption.IGNORE_CASE)
 
@@ -165,7 +166,7 @@ object ShareIntentResourceExtractor {
                 clip.getItemAt(i)?.uri?.let(uris::add)
             }
         }
-        return uris.toList()
+        return uris.toList().take(MAX_SHARED_URIS) // cap hostile SEND_MULTIPLE payloads
     }
 
     internal fun extractUriSafely(context: Context, uri: Uri, state: AppState): ImportStagePreview {

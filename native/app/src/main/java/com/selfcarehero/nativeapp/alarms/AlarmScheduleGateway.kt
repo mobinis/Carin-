@@ -131,7 +131,7 @@ class AndroidAlarmScheduleGateway(
 
     override fun scheduleNudge(instance: ScheduledAlarmInstance, delayMs: Long) {
         // Cancel any lingering AlarmManager entry for this key if user switched mode -> nudge
-        cancelAlarmManagerOnly(instance.requestCode)
+        cancelAlarmManagerOnly(instance.uniqueKey, instance.requestCode)
         val input = Data.Builder()
             .putString(AlarmReceiver.EXTRA_UNIQUE_KEY, instance.uniqueKey)
             .putString(AlarmReceiver.EXTRA_SOURCE_ID, instance.sourceId)
@@ -169,15 +169,16 @@ class AndroidAlarmScheduleGateway(
     }
 
     override fun cancelScheduled(uniqueKey: String, requestCode: Int) {
-        cancelAlarmManagerOnly(requestCode)
+        cancelAlarmManagerOnly(uniqueKey, requestCode)
         runCatching {
             WorkManager.getInstance(appContext).cancelUniqueWork(nudgeWorkName(uniqueKey))
         }
     }
 
-    private fun cancelAlarmManagerOnly(requestCode: Int) {
+    private fun cancelAlarmManagerOnly(uniqueKey: String, requestCode: Int) {
         val intent = Intent(appContext, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_TRIGGER_ALARM
+            data = android.net.Uri.parse("cairn-alarm://trigger/" + android.net.Uri.encode(uniqueKey))
         }
         val pi = PendingIntent.getBroadcast(
             appContext,
@@ -194,6 +195,9 @@ class AndroidAlarmScheduleGateway(
     private fun buildTriggerPendingIntent(instance: ScheduledAlarmInstance): PendingIntent {
         val triggerIntent = Intent(appContext, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_TRIGGER_ALARM
+            // Unique data URI: PendingIntent identity ignores extras, so hash requestCode
+            // collisions must not let one alarm replace/cancel another.
+            data = android.net.Uri.parse("cairn-alarm://trigger/" + android.net.Uri.encode(instance.uniqueKey))
             addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, instance.uniqueKey)
             putExtra(AlarmReceiver.EXTRA_SOURCE_ID, instance.sourceId)

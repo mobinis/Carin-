@@ -162,11 +162,9 @@ fun SanctuaryViewModel.submitClxExercise(
         val lib = ClxLearningEngine.sanitizeLibrary(s.clxLibrary)
         val pkg = lib.packages[packageId] ?: return@updateState s
         val unit = ClxLearningEngine.listUnits(pkg).firstOrNull { it.exercise.id == exerciseId }
-        val passed = if (unit?.exercise?.correctIndex != null) {
-            chosenIndex == unit.exercise.correctIndex
-        } else {
-            true
-        }
+            ?: return@updateState s
+        // Never fabricate a pass: missing answer key means not passed.
+        val passed = unit.exercise.correctIndex != null && chosenIndex == unit.exercise.correctIndex
         val prog = lib.progressByPackage[packageId] ?: ClxPackageProgress(updatedAtMs = nowMs)
         s.copy(
             clxLibrary = lib.copy(
