@@ -1,4 +1,10 @@
 # Cairn Test Gaps & Environment Blockers
+
+## Current state (2027-01-02)
+
+- Inventory: 161 unit files / 1438 @Test (+8 audit regression tests in this change), 18 androidTest files / 88 @Test. HEAD `7088ed4` CI all green (JVM 1438/1438, lint 0, API-31 instrumentation 88/88, Bug Log CLEAN). Local Tier 1 QA 20/20; no local JDK/Android SDK/emulator, so Kotlin compile/JVM/lint/APK verification is CI-only and audit fixes are PARTIALLY VERIFIED until the PR runs.
+- Still open: nightly API 34/35 timeout cascade (§11), signed R8 release (owner keystore secrets), physical-device biometrics/Direct Boot/OEM Doze/SAF/TalkBack ATF, live AI endpoints, device perf budgets, V3 Studio/runner Compose + compile→run instrumentation, pixel-diff goldens. Sections below are a historical ledger; where they contradict this header, this header wins.
+
 Honest record of execution checks **blocked in this container** and remaining test-coverage gaps across the native-only Android repository.
 
 > **Phase 2 update (`2026-12-26`):** The React/Vite preview (`src/`), web tests, root JS manifests/lockfiles, `docs/site/`, and `pages.yml` were deleted under Blueprint Prompt 2. Historical Web Companion notes below are retained as historical evidence only and no longer describe tracked code.

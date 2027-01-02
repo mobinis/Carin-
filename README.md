@@ -2,9 +2,9 @@
 
 > **Small stones, steady days.** A local-first, offline-capable Android sanctuary for whole-life planning, learning, reflection, and private records.
 
-[![Repository Checks](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/repo-checks.yml/badge.svg)](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/repo-checks.yml)
-[![Native Android APK](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml/badge.svg)](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml)
-[![Cairn Android Emulator QA Lab](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/cairn-qa-emulator.yml/badge.svg)](https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/cairn-qa-emulator.yml)
+[![Repository Checks](https://github.com/mobinis/Carin-/actions/workflows/repo-checks.yml/badge.svg)](https://github.com/mobinis/Carin-/actions/workflows/repo-checks.yml)
+[![Native Android APK](https://github.com/mobinis/Carin-/actions/workflows/native.yml/badge.svg)](https://github.com/mobinis/Carin-/actions/workflows/native.yml)
+[![Cairn Android Emulator QA Lab](https://github.com/mobinis/Carin-/actions/workflows/cairn-qa-emulator.yml/badge.svg)](https://github.com/mobinis/Carin-/actions/workflows/cairn-qa-emulator.yml)
 
 **Package ID:** `io.github.mobinis.cairn` · **Version:** `3.6.0` (`versionCode = 37`) · **Android:** `minSdk 26` / `targetSdk 36` · **License:** None committed yet
 
@@ -12,7 +12,7 @@
 
 ## Download
 
-- **Latest prerelease APK:** [Cairn v3.6.0 Debug APK (`latest-apk`)](https://github.com/mobinis/Self-care-and-life-changing-v3/releases/tag/latest-apk) — includes `.sha256` checksum. *(Debug build, not Play Store signed.)*
+- **Latest prerelease APK:** [Cairn v3.6.0 Debug APK (`latest-apk`)](https://github.com/mobinis/Carin-/releases/tag/latest-apk) — includes `.sha256` checksum. *(Debug build, not Play Store signed.)*
 
 ---
 
@@ -27,7 +27,7 @@
 | **You** | Implemented | Profile, whole-life domains, insights/reviews, settings, appearance/accessibility. |
 | **Direct-Boot Alarms & Cues** | Implemented | Device-protected alarm storage, `AlarmReceiver` / `BootReceiver`, health check panel, hard lockscreen & gentle cues. Zero `SYSTEM_ALERT_WINDOW`. |
 | **Privacy & Local Vault** | Implemented | Room schema `v5`, Android Keystore AES-256-GCM encryption, PBKDF2 rate-limited PIN lock, optional biometric unlock, `FLAG_SECURE`, checksum-verified SAF backups & encrypted archives. |
-| **Optional BYOK AI** | Implemented | User-supplied keys only (Gemini, OpenRouter PKCE, Anthropic, Groq, Ollama). Core app works offline without configuration. |
+| **Optional BYOK AI** | Implemented | User-supplied keys only (Gemini, OpenRouter, and generic OpenAI-compatible endpoints; other providers such as Groq can be reached via a custom base URL, Anthropic native protocol and Ollama LAN are not built in). Core app works offline without configuration. |
 | **Plugins & Visual Studio** | Legacy/optional | Local plugin registry and visual studio remain under audit for Phase 9 simplification. |
 
 ---

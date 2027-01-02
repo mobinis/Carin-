@@ -305,7 +305,12 @@ def main() -> int:
         elif p.is_dir():
             kt_files.extend(sorted(p.rglob("*.kt")))
         else:
-            print(f"WARN: skipping missing/non-kt path: {p}", file=sys.stderr)
+            # Fail closed: a missing/renamed source tree must not pass as "0 traps".
+            print(f"ERROR: missing/non-kt path: {p}", file=sys.stderr)
+            return 2
+    if not kt_files:
+        print("ERROR: no Kotlin files found in the given paths", file=sys.stderr)
+        return 2
 
     all_errors: list[str] = []
     for kt in kt_files:

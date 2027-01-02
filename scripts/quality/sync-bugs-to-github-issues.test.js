@@ -12,6 +12,7 @@ const {
   evaluateIssueCleanReconciliation,
   evaluateHistoricalIssuePreservation,
   filterRedundantGradleSummaryBugs,
+  mergeBugReports,
 } = require('./sync-bugs-to-github-issues.js');
 
 function writeTempBugReport(dir, payload) {
@@ -640,3 +641,14 @@ test('onlyUmbrellaInfra collapses multiple infra failures into max 1 umbrella is
   }
 });
 
+
+test('mergeBugReports gives one verdict per run (issue #1 streak reset)', () => {
+  const clean = { status: 'CLEAN', bugs: [], counts: { blocked: 0, not_run: 0 } };
+  const infra = { status: 'FINDINGS', bugs: [{ signature: 'CI Infra Umbrella' }], counts: {} };
+  const mixed = mergeBugReports([clean, infra, clean]);
+  assert.equal(mixed.status, 'FINDINGS');
+  assert.equal(mixed.bugs.length, 1);
+  assert.equal(mergeBugReports([clean, clean]).status, 'CLEAN');
+  assert.equal(mergeBugReports([clean, { status: 'CLEAN', bugs: [], counts: { blocked: 1 } }]).status, 'FINDINGS');
+  assert.equal(mergeBugReports([]).status, 'FINDINGS');
+});

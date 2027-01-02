@@ -535,13 +535,14 @@ object ClxLearningEngine {
     }
 
     fun sanitizeLibrary(state: ClxLibraryState?): ClxLibraryState {
-        if (state == null || state.packages.isEmpty()) return defaultLibraryState()
-        val mergedPackages = defaultLibraryState().packages + state.packages
-        val active = if (mergedPackages.containsKey(state.activePackageId)) {
+        if (state == null) return defaultLibraryState()
+        // Do not re-merge starter packages: an empty library is a legitimate user state and
+        // deleted starters must stay deleted.
+        val active = if (state.packages.containsKey(state.activePackageId)) {
             state.activePackageId
         } else {
-            mergedPackages.keys.firstOrNull() ?: "clx.boundaries.defense"
+            state.packages.keys.firstOrNull() ?: ""
         }
-        return state.copy(activePackageId = active, packages = mergedPackages)
+        return state.copy(activePackageId = active)
     }
 }

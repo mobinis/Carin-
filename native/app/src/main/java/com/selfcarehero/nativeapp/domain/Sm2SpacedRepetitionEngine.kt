@@ -50,7 +50,7 @@ private const val MAX_INTERVAL_DAYS = 3650
 private fun sanitizeEaseFactor(raw: Double): Double =
     if (!raw.isFinite() || raw <= 0.0) DEFAULT_EASE_FACTOR else raw.coerceIn(MIN_EASE_FACTOR, MAX_EASE_FACTOR)
 
-private fun sanitizeRepetitions(raw: Int): Int = raw.coerceAtLeast(0)
+private fun sanitizeRepetitions(raw: Int): Int = raw.coerceIn(0, 100_000)
 
 private fun sanitizeIntervalDays(raw: Int): Int = raw.coerceIn(1, MAX_INTERVAL_DAYS)
 

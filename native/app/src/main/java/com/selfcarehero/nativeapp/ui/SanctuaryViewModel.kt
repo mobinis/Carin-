@@ -959,9 +959,14 @@ class SanctuaryViewModel(
         savedStateHandle["growthHub"] = hub.id
     }
 
+    private val LAB_TAB_IDS = setOf("targets", "workouts", "reading", "digital", "impact", "log", "analytics")
+
     fun selectLabTab(tabId: String) {
-        _selectedLabTab.value = tabId
-        savedStateHandle["labTab"] = tabId
+        // Only real Progression Lab tabs may be selected/persisted; unknown ids (e.g. the
+        // old "milestones" related-tool key) fall back to Targets instead of no tab.
+        val valid = if (tabId in LAB_TAB_IDS) tabId else "targets"
+        _selectedLabTab.value = valid
+        savedStateHandle["labTab"] = valid
     }
 
     fun openProgressionLabTab(tabId: String) {

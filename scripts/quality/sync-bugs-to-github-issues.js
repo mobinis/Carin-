@@ -225,6 +225,29 @@ function extractHistoryMetadata(issueBody, comments, currentSha, nowIso) {
   };
 }
 
+/**
+ * Merge per-lane bug reports from one CI run into a single verdict. Syncing each lane
+ * separately under one job label posts both "still reproduced" and "CLEAN" comments for
+ * the same run, resetting the clean streak forever (issue #1). The merged report is
+ * CLEAN only when every lane is CLEAN with no bugs and no blocked/not-run counts.
+ */
+function mergeBugReports(reports) {
+  const list = (Array.isArray(reports) ? reports : []).filter((r) => r && typeof r === 'object');
+  const bugs = list.flatMap((r) => (Array.isArray(r.bugs) ? r.bugs : []));
+  const counts = {};
+  for (const r of list) {
+    if (r.counts && typeof r.counts === 'object') {
+      for (const [k, v] of Object.entries(r.counts)) {
+        counts[k] = (Number(counts[k]) || 0) + (Number(v) || 0);
+      }
+    }
+  }
+  const allClean = list.length > 0 && bugs.length === 0 &&
+    list.every((r) => r.status === 'CLEAN') &&
+    !((counts.blocked || 0) > 0 || (counts.not_run || 0) > 0 || (counts.inconclusive || 0) > 0);
+  return { status: allClean ? 'CLEAN' : 'FINDINGS', bugs, counts };
+}
+
 async function syncBugsToGitHubIssues({
   github,
   context,
@@ -540,6 +563,7 @@ async function syncBugsToGitHubIssues({
 
 module.exports = {
   syncBugsToGitHubIssues,
+  mergeBugReports,
   getBugFingerprint,
   slugifyJobLabel,
   extractReproLanes,

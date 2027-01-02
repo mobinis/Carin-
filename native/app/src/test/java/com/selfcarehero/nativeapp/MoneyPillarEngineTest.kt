@@ -66,7 +66,7 @@ class MoneyPillarEngineTest {
     fun minorUnitParsingAndFormattingAvoidFloatingPointDrift() {
         assertEquals(125050L, MoneyCurrencyHelper.parseToMinorUnits("৳1,250.50", "BDT"))
         assertEquals(20000L, MoneyCurrencyHelper.parseToMinorUnits("$200", "USD"))
-        assertEquals(500L, MoneyCurrencyHelper.parseToMinorUnits("¥500.99", "JPY"))
+        assertNull(MoneyCurrencyHelper.parseToMinorUnits("¥500.99", "JPY")) // excess precision rejected, never truncated (MONEY-PRECISION-01)
         assertNull(MoneyCurrencyHelper.parseToMinorUnits("abc", "BDT"))
         assertNull(MoneyCurrencyHelper.parseToMinorUnits("", "USD"))
         assertEquals("৳1,250.50", MoneyCurrencyHelper.formatMinor(125050L, "BDT"))

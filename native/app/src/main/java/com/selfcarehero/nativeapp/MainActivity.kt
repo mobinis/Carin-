@@ -173,6 +173,16 @@ class MainActivity : FragmentActivity() {
     private val pendingOpenNonce = mutableStateOf(0)
     private val pendingShareIntent = mutableStateOf<Intent?>(null)
     private val pendingShareNonce = mutableStateOf(0)
+    private val pendingAuthCallbackNonce = mutableStateOf(0)
+
+    private fun noteAuthCallback(intent: Intent?) {
+        // cairn://auth/callback is browsable, but no OAuth provider flow is implemented.
+        // Acknowledge it honestly instead of silently dropping the code/state; never log the URI.
+        val data = intent?.data ?: return
+        if (data.scheme == "cairn" && data.host == "auth") {
+            pendingAuthCallbackNonce.value = pendingAuthCallbackNonce.value + 1
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -190,6 +200,7 @@ class MainActivity : FragmentActivity() {
             pendingShareIntent.value = Intent(intent)
             pendingShareNonce.value = pendingShareNonce.value + 1
         }
+        noteAuthCallback(intent)
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()
@@ -198,6 +209,14 @@ class MainActivity : FragmentActivity() {
             val pendingRouteNonce by pendingOpenNonce
             val shareIntent by pendingShareIntent
             val shareNonce by pendingShareNonce
+            val authCallbackNonce by pendingAuthCallbackNonce
+            LaunchedEffect(authCallbackNonce) {
+                if (authCallbackNonce > 0) {
+                    viewModel.showToast(
+                        "OAuth sign-in is not supported in Cairn yet. Add your provider API key in AI settings instead."
+                    )
+                }
+            }
             SanctuaryAppRoot(
                 viewModel = viewModel,
                 pendingRoute = pendingRoute,
@@ -228,6 +247,7 @@ class MainActivity : FragmentActivity() {
             pendingShareIntent.value = Intent(intent)
             pendingShareNonce.value = pendingShareNonce.value + 1
         }
+        noteAuthCallback(intent)
     }
 
     companion object {
