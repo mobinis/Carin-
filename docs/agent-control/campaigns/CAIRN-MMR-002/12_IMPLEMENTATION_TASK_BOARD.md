@@ -311,3 +311,14 @@ This section records implementation status honestly. "VERIFIED" requires a green
 - With that fix, the Native Android APK and Repository Checks runs for `e44613b` are green (unit tests, lint, APK build). The Visual QA run for `e44613b` was red on emulator-infra instability (adb daemon connect errors, GLES buffer errors) plus the known flaky `CairnShareAndResourceImportInstrumentationTest#inAppCaptureFromQuickActionsAndIdempotentReimport`; nightly API 34/35 matrix red on emulator-under-load timeouts.
 - `CairnShareAndResourceImportInstrumentationTest` waits for the text "Review Staged Import" with a 6 s window in two places; under load the review dialog transition can lag, causing `still not satisfied after 6000 ms`. Widened those two waits to 20 s (commit `c6fe3a3`, EL-084), matching the existing 20 s window used for the subsequent "Skip duplicate" assertion.
 - VERIFIED still requires a green Visual QA run on the final tree; do not mark EXT-T6/EXT-T11 VERIFIED until then.
+
+### Status Update (2027-01-02) — finishing polish chunks (N-POLISH-01, N-POLISH-02)
+
+| Item | Status | Evidence |
+|---|---|---|
+| EXT-T12 expanded adversarial/migration/perf suite | **VERIFIED** | Commit `e54f07d` (18 tests, +882 lines). CI: Repository `53168666603`, Native APK `53168666436`, Visual QA `53168666422` — JVM 1431/1431, lint 0, API-31 emulator 88/88, Bug Log CLEAN/0. |
+| N-BUG-53 flake root-cause fix | **VERIFIED** | Commit `d3d479d`: Compose node-placement `waitUntil` helper instead of relying on ViewModel state; original `assertIsDisplayed` preserved. CI: `53170942251` / `53170942202` / `53170942135`. `EL-099`. |
+| N-POLISH-01 Home header / chip / dock polish | **VERIFIED** | Commit `53a38cd`: honest `Domains n/12` confidence projection + positive-value chips only, full-width greeting, weighted Plan title, font-scale-aware hero banner, 1.3× visual cap on dock/segment labels with full semantics. CI: Repository `53230344747`, Native APK `53230344631`, Visual QA `53230344629` — JVM 1435/1435, lint 0, emulator 88/88, Bug Log CLEAN/0; post-fix screenshots inspected. `EL-100`. |
+| N-POLISH-02 shared sub-screen header truncation | **VERIFIED** | Commit `bc6e803`: `resolveSanctuaryHeaderLayoutPolicy` hides decorative category tile below 430 dp and allows 2-line titles; `SanctuaryHeaderLayoutPolicyTest` added. CI: Repository `53239068875`, Native APK `53239068845`, Visual QA `53239068997` — JVM 1438/1438, lint 0, emulator 88/88, Bug Log CLEAN/0; post-fix `route_plugins.png` / `route_timeblocking.png` / `route_reminders.png` inspected. `EL-101`. |
+
+Docs-only commit `4057ab7` passed Repository Checks (`53236785617`); its Native/VQA runs were superseded the same day by the header test commit. EXT-T9 generic non-module parity remains intentionally deferred per owner scope; EXT-T8 dedicated test expansion remains deferred (production slice CI-green per `62df90f`).
